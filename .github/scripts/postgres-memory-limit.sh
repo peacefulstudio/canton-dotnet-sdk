@@ -74,8 +74,6 @@ raise() {
     return 1
   }
   echo "postgres mem_limit raised to ${current} in ${file}"
-  awk '/^    mem_limit:/ { print $2 }' "${file}" | while read -r limit; do to_bytes "${limit}"; done |
-    LC_ALL=C awk '{ total += $1 } END { printf "sum of every mem_limit in the file: %.2f GiB\n", total / 1073741824 }'
 }
 
 verify() {

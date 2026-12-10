@@ -73,7 +73,6 @@ YAML
 
 constraints 2g >"${work_dir}/two.yaml"
 expect_status "raise 2g to 4g succeeds" 0 "${limit_script}" raise "${work_dir}/two.yaml" 4g
-expect_file_contains "${work_dir}/last.out" "sum of every mem_limit in the file" "raise reports the sum of limits"
 constraints 4g >"${work_dir}/expected.yaml"
 if diff -q "${work_dir}/two.yaml" "${work_dir}/expected.yaml" >/dev/null; then
   pass "only the postgres limit changed"
@@ -87,6 +86,14 @@ for already in 4g 8g 4096mb; do
   cp "${work_dir}/high.yaml" "${work_dir}/high.before"
   expect_status "raise leaves ${already} alone" 0 "${limit_script}" raise "${work_dir}/high.yaml" 4g
   if diff -q "${work_dir}/high.yaml" "${work_dir}/high.before" >/dev/null; then pass "${already} file untouched"; else fail "${already} file untouched"; fi
+done
+
+for other in 3.5g '"5g"' 1t; do
+  printf 'services:\n  postgres:\n    mem_limit: 2g\n  canton:\n    mem_limit: %s\n' "${other}" >"${work_dir}/other.yaml"
+  expect_status "raise ignores an unparseable limit on another service (${other})" 0 "${limit_script}" raise "${work_dir}/other.yaml" 4g
+  expect_file_contains "${work_dir}/last.out" "postgres mem_limit raised to 4g" "raise still reports the postgres change (${other})"
+  printf 'services:\n  postgres:\n    mem_limit: 4g\n  canton:\n    mem_limit: %s\n' "${other}" >"${work_dir}/other.expected"
+  if diff -q "${work_dir}/other.yaml" "${work_dir}/other.expected" >/dev/null; then pass "only the postgres line changed (${other})"; else fail "only the postgres line changed (${other})"; fi
 done
 
 printf 'services:\n  nginx:\n    mem_limit: 32mb\n' >"${work_dir}/none.yaml"
