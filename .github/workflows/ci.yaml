@@ -63,6 +63,8 @@ jobs:
         run: .github/scripts/resolve-inputs.test.sh
       - name: Self-test the registry client pack version
         run: .github/scripts/pack-registry-client.test.sh
+      - name: Self-test the LocalNet memory limit and evidence scripts
+        run: .github/scripts/localnet-memory.test.sh
 
   intermediate-oracle:
     runs-on: ubuntu-latest
