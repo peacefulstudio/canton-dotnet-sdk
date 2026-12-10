@@ -22,8 +22,8 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - {order: 1, cell: 'Canton 3.7.1 (SDK baseline)', localnet-ref: v0.10.0-1, image-tag: '', protocol-version: '', expected-canton: 3.7.1, gating: true}
-          - {order: 2, cell: 'Canton 3.7.1 @ PV36', localnet-ref: v0.10.0-1, image-tag: '', protocol-version: '36', expected-canton: 3.7.1, gating: true}
+          - {order: 1, cell: 'Canton 3.7.7 (SDK baseline)', localnet-ref: v0.10.6-1, image-tag: '', protocol-version: '', expected-canton: 3.7.7, gating: true}
+          - {order: 2, cell: 'Canton 3.7.7 @ PV36', localnet-ref: v0.10.6-1, image-tag: '', protocol-version: '36', expected-canton: 3.7.7, gating: true}
           - {order: 9, cell: 'LocalNet unreleased (dev)', localnet-ref: dev, image-tag: '', protocol-version: '', expected-canton: '', gating: false}
     env:
       LOCALNET_DIR: ${{ github.workspace }}/canton-localnet
