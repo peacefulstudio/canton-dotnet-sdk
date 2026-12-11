@@ -22,8 +22,8 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - {order: 1, cell: 'Canton 3.7.1 (SDK baseline)', localnet-ref: v0.10.0-1, image-tag: '', protocol-version: '', expected-canton: 3.7.1, gating: true}
-          - {order: 2, cell: 'Canton 3.7.1 @ PV36', localnet-ref: v0.10.0-1, image-tag: '', protocol-version: '36', expected-canton: 3.7.1, gating: true}
+          - {order: 1, cell: 'Canton 3.7.7 (SDK baseline)', localnet-ref: v0.10.6-1, image-tag: '', protocol-version: '', expected-canton: 3.7.7, gating: true}
+          - {order: 2, cell: 'Canton 3.7.7 @ PV36', localnet-ref: v0.10.6-1, image-tag: '', protocol-version: '36', expected-canton: 3.7.7, gating: true}
           - {order: 9, cell: 'LocalNet unreleased (dev)', localnet-ref: dev, image-tag: '', protocol-version: '', expected-canton: '', gating: false}
     env:
       LOCALNET_DIR: ${{ github.workspace }}/canton-localnet
@@ -31,6 +31,7 @@ jobs:
       LOCALNET_JSON_API_URL: http://localhost:11975
       LOCALNET_TOKEN_URL: http://localhost:8082/realms/AValidator1/protocol/openid-connect/token
       CELL_RESULTS_DIR: ${{ github.workspace }}/cross-version-cell
+      MEMORY_EVIDENCE_DIR: ${{ github.workspace }}/cross-version-memory
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -131,6 +132,14 @@ jobs:
             pqs: true
           YAML
 
+      # Workaround: canton-localnet fixes the Postgres memory limit at 2g in
+      # compose/modules/localnet/resource-constraints.yaml and offers no switch for it.
+      - name: Raise the Postgres memory limit to 4g
+        run: |
+          set -euo pipefail
+          .github/scripts/postgres-memory-limit.sh raise \
+            "${LOCALNET_DIR}/compose/modules/localnet/resource-constraints.yaml" 4g
+
       - name: Bring up LocalNet (one retry on the splice bootstrap race)
         working-directory: canton-localnet
         run: |
@@ -147,6 +156,17 @@ jobs:
         run: |
           set -euo pipefail
           "${LOCALNET_DIR}/canton-localnet" wait-ready --timeout 15m --interval 5s
+
+      - name: Verify Postgres runs with the raised memory limit
+        run: .github/scripts/postgres-memory-limit.sh verify 4g
+
+      - name: Start sampling container memory
+        run: |
+          set -euo pipefail
+          mkdir -p "${MEMORY_EVIDENCE_DIR}"
+          nohup timeout 3400 .github/scripts/localnet-memory-evidence.sh sample "${MEMORY_EVIDENCE_DIR}" 10 3300 \
+            >"${MEMORY_EVIDENCE_DIR}/sampler.log" 2>&1 &
+          echo $! > "${RUNNER_TEMP}/memory-sampler.pid"
 
       - name: Assert the participant runs the cell's Canton version
         id: canton
@@ -255,6 +275,26 @@ jobs:
             -- --filter-trait "Category=Integration" \
             --minimum-expected-tests 1 \
             --output Detailed 2>&1 | tee "${CELL_RESULTS_DIR}/parity.log"
+
+      - name: Stop sampling container memory
+        if: always()
+        run: |
+          if [ -f "${RUNNER_TEMP}/memory-sampler.pid" ]; then
+            kill "$(cat "${RUNNER_TEMP}/memory-sampler.pid")" || echo "sampler had already stopped"
+          fi
+
+      - name: Collect container memory evidence
+        if: always()
+        run: .github/scripts/localnet-memory-evidence.sh collect "${MEMORY_EVIDENCE_DIR}"
+
+      - name: Upload the memory evidence
+        if: always()
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: cross-version-memory-${{ matrix.order }}
+          path: ${{ env.MEMORY_EVIDENCE_DIR }}
+          if-no-files-found: warn
+          retention-days: 90
 
       - name: Record the cell result
         if: always()
