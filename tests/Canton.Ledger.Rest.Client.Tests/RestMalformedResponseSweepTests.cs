@@ -146,13 +146,18 @@ public sealed class RestMalformedResponseSweepTests : MalformedResponseSweepTest
             """{"participantPrunedUpToInclusive": "-1"}""",
         ("GetLatestPrunedOffsetsAsync(2)", MalformedField.OffsetNonNumeric) =>
             """{"participantPrunedUpToInclusive": "not-an-offset"}""",
+        ("ConvertRecordTimeToOffsetAsync(4)", MalformedField.OffsetNegative) => """{"offset": "-1"}""",
+        ("ConvertRecordTimeToOffsetAsync(4)", MalformedField.OffsetNonNumeric) => """{"offset": "not-an-offset"}""",
         ("GetActiveContractsPageAsync(7)", MalformedField.OffsetNegative) =>
             """{"activeContracts": [], "activeAtOffset": "-1"}""",
         ("SubmitAndWaitAsync(4)" or "ExecuteSubmissionAndWaitAsync(3)", MalformedField.OffsetNegative) =>
             """{"updateId": "u-1", "completionOffset": "-1"}""",
 
-        ("GetUpdateByOffsetAsync(4)" or "GetUpdateByIdAsync(4)" or "GetUpdateTreeByOffsetAsync(4)", _) =>
+        ("GetUpdateByOffsetAsync(4)" or "GetUpdateByIdAsync(4)" or "GetUpdateByHashAsync(4)" or "GetUpdateTreeByOffsetAsync(4)", _) =>
             UpdateResponseOf(TransactionMalformedIn(field)),
+        ("GetCompletionByHashAsync(3)", MalformedField.ResultMissing) => "{}",
+        ("GetCompletionByHashAsync(3)", MalformedField.OffsetNegative) =>
+            """{"acceptedCompletion": {"commandId": "cmd-1", "updateId": "u-1", "offset": "-1"}}""",
         ("ExecuteSubmissionAndWaitForTransactionAsync(4)", MalformedField.ResultMissing) => "{}",
         ("ExecuteSubmissionAndWaitForTransactionAsync(4)", _) =>
             $$"""{"transaction": {{TransactionMalformedIn(field)}}}""",

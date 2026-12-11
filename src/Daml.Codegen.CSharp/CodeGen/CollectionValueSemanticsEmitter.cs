@@ -200,7 +200,7 @@ internal sealed class CollectionValueSemanticsEmitter(CodeGenOptions options)
         }
         clauses.AddRange(members.Select(MemberEqualityClause));
 
-        indent.AppendLine($"public bool Equals({selfType}? other) =>");
+        indent.AppendLine($"public bool Equals({options.NullableReference(selfType)} other) =>");
         indent.Indent();
         for (var index = 0; index < clauses.Count; index++)
         {

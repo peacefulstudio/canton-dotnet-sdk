@@ -80,9 +80,9 @@ public class FakeLedgerClientPerCallTimeoutGuardTests
     }
 
     [Fact]
-    public void TimeoutTakingMembers_are_the_twenty_nine_the_fake_publishes()
+    public void TimeoutTakingMembers_are_the_thirty_three_the_fake_publishes()
     {
-        TimeoutTakingMembers().Should().HaveCount(29);
+        TimeoutTakingMembers().Should().HaveCount(33);
     }
 
     [Theory]

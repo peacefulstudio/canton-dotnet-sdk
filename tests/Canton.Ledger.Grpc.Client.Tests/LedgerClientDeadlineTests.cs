@@ -35,6 +35,7 @@ public sealed class LedgerClientDeadlineTests : IDisposable
     private readonly ProtoV2.CommandSubmissionService.CommandSubmissionServiceClient _submissionService;
     private readonly ProtoV2.CommandCompletionService.CommandCompletionServiceClient _completionService;
     private readonly ProtoV2.VersionService.VersionServiceClient _versionService;
+    private readonly ProtoV2.JoseService.JoseServiceClient _joseService;
     private readonly ITokenProvider _tokenProvider = new StaticTokenProvider("test-token");
 
     public LedgerClientDeadlineTests()
@@ -56,6 +57,7 @@ public sealed class LedgerClientDeadlineTests : IDisposable
         _completionService =
             Substitute.ForPartsOf<ProtoV2.CommandCompletionService.CommandCompletionServiceClient>(callInvoker);
         _versionService = Substitute.ForPartsOf<ProtoV2.VersionService.VersionServiceClient>(callInvoker);
+        _joseService = Substitute.ForPartsOf<ProtoV2.JoseService.JoseServiceClient>(callInvoker);
     }
 
     public void Dispose() => _channel.Dispose();
@@ -69,7 +71,8 @@ public sealed class LedgerClientDeadlineTests : IDisposable
         _submissionService,
         _completionService,
         _tokenProvider,
-        _versionService);
+        _versionService,
+        joseService: _joseService);
 
     private static RuntimeCommands.CommandsSubmission Create() =>
         RuntimeCommands.CommandsSubmission
@@ -399,6 +402,95 @@ public sealed class LedgerClientDeadlineTests : IDisposable
         var before = DateTime.UtcNow;
         var client = CreateClient();
         _ = await client.GetLedgerApiVersionAsync(timeout, TestContext.Current.CancellationToken);
+
+        captured.Should().NotBeNull();
+        captured!.Value.Should().BeCloseTo(before.Add(timeout), TimeSpan.FromSeconds(30));
+    }
+
+    [Fact]
+    public async Task GetJwksAsync_maps_per_call_timeout_to_call_deadline()
+    {
+        DateTime? captured = null;
+        _joseService
+            .GetJwksAsync(
+                Arg.Any<ProtoV2.GetJwksRequest>(),
+                Arg.Any<Metadata>(),
+                Arg.Do<DateTime?>(d => captured = d),
+                Arg.Any<CancellationToken>())
+            .Returns(Ok(new ProtoV2.GetJwksResponse()));
+        var timeout = TimeSpan.FromMinutes(7);
+
+        var before = DateTime.UtcNow;
+        var client = CreateClient();
+        _ = await client.GetJwksAsync(
+            new SynchronizerId("sync::a"), new Party("alice::ns1"), timeout, TestContext.Current.CancellationToken);
+
+        captured.Should().NotBeNull();
+        captured!.Value.Should().BeCloseTo(before.Add(timeout), TimeSpan.FromSeconds(30));
+    }
+
+    [Fact]
+    public async Task ConvertRecordTimeToOffsetAsync_maps_per_call_timeout_to_call_deadline()
+    {
+        DateTime? captured = null;
+        _stateService
+            .ConvertRecordTimeToOffsetAsync(
+                Arg.Any<ProtoV2.ConvertRecordTimeToOffsetRequest>(),
+                Arg.Any<Metadata>(),
+                Arg.Do<DateTime?>(d => captured = d),
+                Arg.Any<CancellationToken>())
+            .Returns(Ok(new ProtoV2.ConvertRecordTimeToOffsetResponse { Offset = 9L }));
+        var timeout = TimeSpan.FromMinutes(7);
+
+        var before = DateTime.UtcNow;
+        var client = CreateClient();
+        _ = await client.ConvertRecordTimeToOffsetAsync(
+            DateTimeOffset.UnixEpoch, new SynchronizerId("sync::a"), timeout, TestContext.Current.CancellationToken);
+
+        captured.Should().NotBeNull();
+        captured!.Value.Should().BeCloseTo(before.Add(timeout), TimeSpan.FromSeconds(30));
+    }
+
+    [Fact]
+    public async Task GetUpdateByHashAsync_maps_per_call_timeout_to_call_deadline()
+    {
+        DateTime? captured = null;
+        _updateService
+            .GetUpdateByHashAsync(
+                Arg.Any<ProtoV2.GetUpdateByHashRequest>(),
+                Arg.Any<Metadata>(),
+                Arg.Do<DateTime?>(d => captured = d),
+                Arg.Any<CancellationToken>())
+            .Returns(Ok(new ProtoV2.GetUpdateResponse { Transaction = new ProtoV2.Transaction { UpdateId = "u-1", Offset = 1L } }));
+        var timeout = TimeSpan.FromMinutes(7);
+
+        var before = DateTime.UtcNow;
+        var client = CreateClient();
+        _ = await client.GetUpdateByHashAsync(new byte[] { 1 }, ActAs, timeout, TestContext.Current.CancellationToken);
+
+        captured.Should().NotBeNull();
+        captured!.Value.Should().BeCloseTo(before.Add(timeout), TimeSpan.FromSeconds(30));
+    }
+
+    [Fact]
+    public async Task GetCompletionByHashAsync_maps_per_call_timeout_to_call_deadline()
+    {
+        DateTime? captured = null;
+        _completionService
+            .GetCompletionByHashAsync(
+                Arg.Any<ProtoV2.GetCompletionByHashRequest>(),
+                Arg.Any<Metadata>(),
+                Arg.Do<DateTime?>(d => captured = d),
+                Arg.Any<CancellationToken>())
+            .Returns(Ok(new ProtoV2.GetCompletionByHashResponse
+            {
+                AcceptedCompletion = new ProtoV2.Completion { CommandId = "cmd-1", UpdateId = "u-1", Offset = 1L },
+            }));
+        var timeout = TimeSpan.FromMinutes(7);
+
+        var before = DateTime.UtcNow;
+        var client = CreateClient();
+        _ = await client.GetCompletionByHashAsync(new byte[] { 1 }, timeout, TestContext.Current.CancellationToken);
 
         captured.Should().NotBeNull();
         captured!.Value.Should().BeCloseTo(before.Add(timeout), TimeSpan.FromSeconds(30));

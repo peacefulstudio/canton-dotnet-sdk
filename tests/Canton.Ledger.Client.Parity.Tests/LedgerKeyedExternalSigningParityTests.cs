@@ -4,6 +4,7 @@
 using System.Security.Cryptography;
 using AwesomeAssertions;
 using Canton.Ledger.Abstractions;
+using Canton.Ledger.Testing.Helpers;
 using Daml.Codegen.Testing.Conformance.ContractKeys;
 using Daml.Runtime.Commands;
 using Daml.Runtime.Data;
@@ -95,8 +96,5 @@ public abstract class LedgerKeyedExternalSigningParityTests
         ECDsa key,
         ExternalPartyTopology generated,
         ExternalSigningScenario scenario) =>
-        new(
-            prepared,
-            [new PartySignatures(party, [ExternalSigningSteps.Sign(key, prepared.Hash, generated.PublicKeyFingerprint)])],
-            scenario.SubmissionId);
+        ExternalSigningFlow.SignSubmission(prepared, party, key, generated, scenario.SubmissionId);
 }

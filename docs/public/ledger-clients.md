@@ -12,8 +12,12 @@ Back to the [README](../../README.md).
 - Submit batched commands atomically
 - Stream transactions and active-contract snapshots as typed events
 - Read a contract's disclosure by id (`GetDisclosureAsync<T>`) to attach it to a submission
+- Convert a synchronizer's record time to a ledger offset (`ConvertRecordTimeToOffsetAsync`)
+- Look up the transaction and the completions of an externally signed submission by its prepared transaction hash (`GetUpdateByHashAsync`, `GetCompletionByHashAsync`)
+- Read the JSON Web Keys a participant holds for a party on a synchronizer (`GetJwksAsync`)
 - One failure contract on both transports: `LedgerOperationException` from throwing calls, `ExerciseOutcome<T>` from `Try*` calls, a terminal `StreamError` from streams
 - Full async/await support
+- Typed gRPC coverage of every Ledger API RPC except the three of the experimental `PartyManagementAlphaService` (`GeneratePartyTopologyUpdate`, `AuthorizePartyUpdate`, `GetAddPartyStatus`), which stay reachable through the raw stubs
 
 ### Admin Client (`Canton.Ledger.Grpc.Client`, `Canton.Ledger.Rest.Client`)
 - Allocate and manage parties

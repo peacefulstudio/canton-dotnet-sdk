@@ -44,7 +44,9 @@ public static class ServiceCollectionExtensions
     /// as a <see cref="Refit.ApiException"/> carrying the <c>3xx</c> status. Every call is bounded to
     /// 30 seconds through <see cref="HttpClient.Timeout"/>. A response body above 16 MiB
     /// (16,777,216 bytes) fails with a <see cref="Refit.ApiRequestException"/> whose inner
-    /// <see cref="HttpRequestException"/> names the limit, before it reaches the deserializer.
+    /// <see cref="HttpRequestException"/> names the limit, before it reaches the deserializer. A
+    /// success status with an empty or literal <c>null</c> body fails with a
+    /// <see cref="Refit.ApiException"/> carrying that status.
     /// </para>
     /// <para>
     /// Hosts customize the client through the returned builder, and their settings win:
@@ -70,12 +72,14 @@ public static class ServiceCollectionExtensions
 
         AddRedirectRefusingPrimaryHandler(services);
         services.TryAddTransient<ResponseBodyLimitHandler>();
+        services.TryAddTransient<EmptySuccessBodyHandler>();
 
         return services.AddHttpClient(HttpClientName, client =>
             {
                 client.BaseAddress = registryBaseAddress;
                 client.Timeout = RequestTimeout;
             })
+            .AddHttpMessageHandler<EmptySuccessBodyHandler>()
             .AddHttpMessageHandler<ResponseBodyLimitHandler>();
     }
 

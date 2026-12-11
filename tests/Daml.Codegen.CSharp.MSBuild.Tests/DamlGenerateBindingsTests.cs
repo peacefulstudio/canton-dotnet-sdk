@@ -263,6 +263,20 @@ public class DamlGenerateBindingsTests : DamlGenerateBindingsAdapterContractTest
     }
 
     [Fact]
+    public void DamlGenerateBindings_tool_working_directory_without_a_trailing_separator_keeps_the_pin_inside_it()
+    {
+        ConsumerProjectWriter.Write(ProjectDir, _fx.PropsFile, _fx.TargetsFile, GeneratedDir, [_fx.FixtureDar],
+            damlCodegenMode: "Dpm", damlCodegenBundleDigest: BundleDigest);
+
+        var (exit, stdout, stderr) = Build("--target DamlGenerateBindings -p:DamlCodegenToolWorkingDirectory=dpm-pin --verbosity minimal");
+
+        exit.Should().Be(0,
+            $"fake-dpm asserts a daml.yaml pin exists in its working directory.\nSTDOUT:\n{stdout}\nSTDERR:\n{stderr}");
+        File.Exists(Path.Combine(ProjectDir, "dpm-pin", "daml.yaml")).Should().BeTrue();
+        File.Exists(Path.Combine(ProjectDir, "dpm-pindaml.yaml")).Should().BeFalse();
+    }
+
+    [Fact]
     public void DamlGenerateBindings_stamp_records_the_bundle_version()
     {
         var generatedDir = Path.Combine(ProjectDir, "DamlGenerated") + Path.DirectorySeparatorChar;

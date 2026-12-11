@@ -31,6 +31,19 @@ public class FilterFieldPathTests
     }
 
     [Fact]
+    public void Field_reads_a_wire_name_damlc_mangled_from_a_primed_field()
+    {
+        RenderSql(Filter.Field<MangledFields>(x => x.Owner_u0027, "alice")).Should().Be("payload->>'owner$u0027' = @p0");
+    }
+
+    [Fact]
+    public void Field_reads_a_wire_name_damlc_mangled_to_a_leading_dollar()
+    {
+        RenderSql(Filter.Field<MangledFields>(x => x.Operator_u003a_u002b_u003a, "x"))
+            .Should().Be("payload->>'$u003a$u002b$u003a' = @p0");
+    }
+
+    [Fact]
     public void Field_reads_wire_name_for_value_type_property_with_boxing()
     {
         RenderSql(Filter.Field<CleanFields>(x => x.Count, "3")).Should().Be("(payload->>'count')::bigint = @p0");
@@ -129,6 +142,10 @@ public class FilterFieldPathTests
     private sealed record DivergentFields(
         [property: DamlFieldAttribute("created_label")] string Label,
         [property: DamlFieldAttribute("operator")] string Operator) : TestTemplate;
+
+    private sealed record MangledFields(
+        [property: DamlFieldAttribute("owner$u0027")] string Owner_u0027,
+        [property: DamlFieldAttribute("$u003a$u002b$u003a")] string Operator_u003a_u002b_u003a) : TestTemplate;
 
     private sealed record MissingMetadata(string Unmarked) : TestTemplate;
 

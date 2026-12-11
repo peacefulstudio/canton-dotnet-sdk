@@ -287,6 +287,7 @@ public static class ServiceCollectionExtensions
         AddApi<IEventQueryServiceApi>(services);
         AddApi<IIdentityProviderConfigServiceApi>(services);
         AddApi<IInteractiveSubmissionServiceApi>(services);
+        AddApi<IJoseServiceApi>(services);
         AddApi<IPackageManagementServiceApi>(services);
         AddApi<IPackageServiceApi>(services);
         AddApi<IPartyManagementServiceApi>(services);
@@ -336,9 +337,20 @@ public static class ServiceCollectionExtensions
     }
 
     private static void AddApi<TApi>(IServiceCollection services) where TApi : class =>
-        services.TryAddTransient(static sp => RestService.ForGenerated<TApi>(
-            sp.GetRequiredService<IHttpClientFactory>().CreateClient(HttpClientName),
-            RestRefitSettings.Create()));
+        services.TryAddTransient(static sp =>
+        {
+            var client = sp.GetRequiredService<IHttpClientFactory>().CreateClient(HttpClientName);
+            var maxResponseBodyBytes = sp.GetRequiredService<IOptions<RestLedgerClientOptions>>().Value.MaxResponseBodyBytes;
+            return RestService.ForGenerated<TApi>(client, CreateRefitSettings(client, maxResponseBodyBytes));
+        });
+
+    internal static RefitSettings CreateRefitSettings(HttpClient client, long maxResponseBodyBytes)
+    {
+        var settings = RestRefitSettings.Create();
+        settings.ResponseBodyTimeout = client.Timeout == Timeout.InfiniteTimeSpan ? null : client.Timeout;
+        settings.MaxResponseContentLength = (int)Math.Min(maxResponseBodyBytes, int.MaxValue);
+        return settings;
+    }
 
     private static void AddRestLedgerOptions(IServiceCollection services, IConfiguration configuration)
     {

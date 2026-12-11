@@ -7,7 +7,7 @@ It works with both MVC controllers and minimal APIs. It does not register the le
 ## Installation
 
 ```bash
-dotnet add package Canton.Ledger.AspNetCore --version 0.8.2
+dotnet add package Canton.Ledger.AspNetCore --version 0.8.3
 ```
 
 ## Key Types

@@ -9,7 +9,7 @@ tracing and in-memory test doubles alongside.
 
 - [Getting started](articles/getting-started.md): install the tools and generate C# from a DAR.
 - [Using the ledger clients](articles/ledger-clients-quickstart.md): connect, authenticate and submit.
-- [Packages](articles/packages.md): which of the 16 NuGet packages you need.
+- [Packages](articles/packages.md): which of the 18 NuGet packages you need.
 - [API reference](api/index.md): every public type in the packaged assemblies.
 
 ## Guides

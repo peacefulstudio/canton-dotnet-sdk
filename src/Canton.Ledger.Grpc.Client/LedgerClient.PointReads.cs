@@ -1,12 +1,14 @@
 // Copyright 2026 Peaceful Studio OÜ
 // SPDX-License-Identifier: Apache-2.0
 
+using Canton.Ledger.Abstractions;
 using Canton.Ledger.Kernel.Resilience;
 using Canton.Ledger.Kernel.Telemetry;
 using Canton.Ledger.Kernel.Wire;
 using Com.Daml.Ledger.Api.V2;
 using Daml.Runtime;
 using Daml.Runtime.Contracts;
+using Google.Protobuf;
 using RuntimeCommands = Daml.Runtime.Commands;
 
 namespace Canton.Ledger.Grpc.Client;
@@ -96,6 +98,65 @@ internal sealed partial class LedgerClient
                 activity.SetSubmitterTags(submitter, _options);
             });
     }
+
+    /// <inheritdoc />
+    public Task<TransactionResult> GetUpdateByHashAsync(
+        ReadOnlyMemory<byte> transactionHash,
+        RuntimeCommands.SubmitterInfo submitter,
+        TimeSpan? timeout = null,
+        CancellationToken cancellationToken = default)
+    {
+        PerCallTimeout.ThrowIfInvalid(timeout);
+
+        TransactionHashArgument.ThrowIfEmpty(transactionHash, nameof(transactionHash));
+
+        var request = new GetUpdateByHashRequest
+        {
+            TransactionHash = ByteString.CopyFrom(transactionHash.Span),
+            UpdateFormat = GrpcSubscribeRequestBuilder.BuildTransactionUpdateFormat(submitter),
+        };
+
+        return _invoker.InvokeTracedAsync<LedgerClient, GetUpdateResponse, TransactionResult>(
+            LedgerCallKind.Read,
+            LedgerCallInvoker.Source,
+            UpdateService.Descriptor,
+            "GetUpdateByHash",
+            (headers, deadline, token) => _updateService.GetUpdateByHashAsync(request, headers, deadline, token),
+            response => ProjectPointReadTransaction(response, $"hash {Convert.ToHexString(transactionHash.Span)}"),
+            cancellationToken,
+            timeout: timeout,
+            configureActivity: activity => activity.SetSubmitterTags(submitter, _options));
+    }
+
+    /// <inheritdoc />
+    public Task<CompletionByHashResult> GetCompletionByHashAsync(
+        ReadOnlyMemory<byte> transactionHash,
+        TimeSpan? timeout = null,
+        CancellationToken cancellationToken = default)
+    {
+        PerCallTimeout.ThrowIfInvalid(timeout);
+
+        TransactionHashArgument.ThrowIfEmpty(transactionHash, nameof(transactionHash));
+
+        var request = new GetCompletionByHashRequest { TransactionHash = ByteString.CopyFrom(transactionHash.Span) };
+
+        return _invoker.InvokeTracedAsync<LedgerClient, GetCompletionByHashResponse, CompletionByHashResult>(
+            LedgerCallKind.Read,
+            LedgerCallInvoker.Source,
+            CommandCompletionService.Descriptor,
+            "GetCompletionByHash",
+            (headers, deadline, token) => _commandCompletionService.GetCompletionByHashAsync(request, headers, deadline, token),
+            ProjectCompletionByHash,
+            cancellationToken,
+            timeout: timeout);
+    }
+
+    private static CompletionByHashResult ProjectCompletionByHash(GetCompletionByHashResponse response) =>
+        MalformedResponse.Decoding(
+            response,
+            wire => CompletionByHashAssembly.Assemble(
+                wire.AcceptedCompletion is null ? null : GrpcCompletionProjector.Project(wire.AcceptedCompletion),
+                wire.LastRejectedCompletions.Select(GrpcCompletionProjector.Project)));
 
     /// <inheritdoc />
     public Task<TransactionTree> GetUpdateTreeByOffsetAsync(

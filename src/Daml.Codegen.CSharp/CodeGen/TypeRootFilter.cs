@@ -59,6 +59,10 @@ internal sealed class TypeRootFilter(string? pattern, IReadOnlySet<string> closu
     {
         try
         {
+            return new Regex(pattern, RegexOptions.NonBacktracking | RegexOptions.CultureInvariant, Regex.InfiniteMatchTimeout);
+        }
+        catch (NotSupportedException)
+        {
             return new Regex(pattern, RegexOptions.Compiled | RegexOptions.CultureInvariant, MatchTimeout);
         }
         catch (ArgumentException ex)

@@ -19,6 +19,7 @@ public sealed class DalfReaderOrderingTests
             Controllers = DalfTestFixtures.DeclaredNoParties(),
             Observers = DalfTestFixtures.DeclaredNoParties(),
             Consuming = true,
+            ArgBinder = DalfTestFixtures.UnitArgumentBinder(),
             RetType = new Type { Builtin = new Type.Types.Builtin { Builtin_ = BuiltinType.Int64 } },
         };
 
@@ -57,6 +58,7 @@ public sealed class DalfReaderOrderingTests
         {
             TyconInternedDname = builder.DottedName("I"),
             ParamInternedStr = builder.Intern("this"),
+            View = DalfTestFixtures.UnitType(),
         };
         foreach (var name in new[] { "Withdraw", "alpha", "Archive", "Cancel" })
             iface.Choices.Add(ChoiceNamed(builder, name));

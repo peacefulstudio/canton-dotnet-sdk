@@ -135,7 +135,7 @@ internal sealed partial class ChoiceEmitter
         SubmissionParameters.WriteExerciseDocs(indent);
     }
 
-    private static void WriteByKeyExerciserSignature(IndentWriter indent, ByKeyExerciserSite site, bool namedControllers)
+    private void WriteByKeyExerciserSignature(IndentWriter indent, ByKeyExerciserSite site, bool namedControllers)
     {
         var asyncModifier = namedControllers ? string.Empty : "async ";
         var outcome = TypeReferenceQualifier.Qualify(RuntimeTypeNames.ExerciseOutcome);
@@ -161,7 +161,7 @@ internal sealed partial class ChoiceEmitter
             indent.AppendLine($"{TypeReferenceQualifier.Qualify(RuntimeTypeNames.SubmitterInfo)} submitter,");
         }
 
-        SubmissionParameters.WriteAndCloseSignature(indent);
+        SubmissionParameters.WriteAndCloseSignature(indent, options);
         indent.Dedent();
     }
 

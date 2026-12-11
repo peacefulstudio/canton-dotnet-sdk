@@ -34,6 +34,9 @@ public partial interface IIdentityProviderConfigServiceApi { }
 public partial interface IInteractiveSubmissionServiceApi { }
 
 [Experimental(CantonRestDiagnostics.ExperimentalDiagnosticId)]
+public partial interface IJoseServiceApi { }
+
+[Experimental(CantonRestDiagnostics.ExperimentalDiagnosticId)]
 public partial interface IPackageServiceApi { }
 
 [Experimental(CantonRestDiagnostics.ExperimentalDiagnosticId)]

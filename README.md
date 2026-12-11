@@ -119,7 +119,7 @@ SDK's NuGet packages share one version, so pin them together:
 name: quickstart-codegen
 version: 0.0.1
 components:
-  - oci://ghcr.io/peacefulstudio/dpm-codegen-cs:0.8.2
+  - oci://ghcr.io/peacefulstudio/dpm-codegen-cs:0.8.3
 ```
 
 Other versions are on the [releases page](https://github.com/peacefulstudio/canton-dotnet-sdk/releases);

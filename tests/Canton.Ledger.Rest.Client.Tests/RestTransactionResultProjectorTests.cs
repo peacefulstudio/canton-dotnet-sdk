@@ -752,6 +752,44 @@ public class RestTransactionResultProjectorTests
         record.GetRequiredField("amount").Should().Be(new DamlNumeric(10.5m));
     }
 
+    [Fact]
+    public void ExerciseResult_on_a_projected_transaction_whose_Numeric_return_overflows_decimal_throws_a_committed_LedgerOperationException()
+    {
+        var transaction = TransactionFrom(
+            """
+            {
+              "transaction": {
+                "updateId": "upd-oversize",
+                "offset": "1",
+                "events": [
+                  {
+                    "ExercisedEvent": {
+                      "offset": "1",
+                      "contractId": "00factory",
+                      "packageName": "richtypes-h07285b495f9e",
+                      "templateId": {"packageId": "3acb9f11503a1c56db40eb057c7f630247329f66bde28d381d31955a1b334a2c", "moduleName": "SubmitShapes", "entityName": "EphemeralFactory"},
+                      "choice": "Churn",
+                      "choiceArgument": {"retiring": "00ephemeral"},
+                      "actingParties": ["alice::ns1"],
+                      "consuming": false,
+                      "witnessParties": ["alice::ns1"],
+                      "exerciseResult": "12345678901234567890.1234567891"
+                    }
+                  }
+                ]
+              }
+            }
+            """);
+        var result = RestTransactionResultProjector.Project(transaction);
+
+        var act = () => result.ExerciseResult<decimal>("Churn");
+
+        var thrown = act.Should().Throw<Daml.Ledger.Abstractions.LedgerOperationException>().Which;
+        thrown.CommitState.Should().Be(Daml.Ledger.Abstractions.CommitState.Committed);
+        thrown.UpdateId.Should().Be("upd-oversize");
+        thrown.InnerException.Should().BeOfType<OverflowException>();
+    }
+
     private const string BareEmptyObjectExerciseResultTransaction =
         """
         {

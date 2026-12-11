@@ -48,7 +48,8 @@ internal static class GrpcClientHarness
             new VersionService.VersionServiceClient(invoker),
             new Interactive.InteractiveSubmissionService.InteractiveSubmissionServiceClient(invoker),
             new ContractService.ContractServiceClient(invoker),
-            new EventQueryService.EventQueryServiceClient(invoker));
+            new EventQueryService.EventQueryServiceClient(invoker),
+            joseService: new JoseService.JoseServiceClient(invoker));
         var admin = new AdminClient(
             Options,
             Channel,

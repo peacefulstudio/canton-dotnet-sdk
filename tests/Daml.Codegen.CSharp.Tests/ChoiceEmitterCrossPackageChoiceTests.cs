@@ -36,7 +36,7 @@ public class ChoiceEmitterCrossPackageChoiceTests
             TestPackages.ModuleOf("Other.Module", recordNames.Select(name => TestPackages.Record(name)).ToArray()));
 
     private static ChoiceEmitter Emitter(RealResolution resolution) =>
-        new(resolution.Context, resolution.Resolver, Options, new DamlTypeMapper(resolution.Context, resolution.Resolver), new PartyAnalysis());
+        new(resolution.Context, resolution.Resolver, Options, new DamlTypeMapper(resolution.Context, resolution.Resolver, new CodeGenOptions()), new PartyAnalysis());
 
     private static string EmitNonContract(DamlTemplate template, DamlPackage[] dependencies, params DamlDataType[] dataTypes)
     {

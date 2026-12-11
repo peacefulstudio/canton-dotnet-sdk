@@ -36,7 +36,7 @@ internal sealed partial class TemplateEmitter(
     CodeGenOptions options,
     ILogger? logger = null)
 {
-    private readonly DamlTypeMapper mapper = new(context, resolver);
+    private readonly DamlTypeMapper mapper = new(context, resolver, options);
 
     private const string KeyMemberName = "Key";
     private const string ChoicesMemberName = "Choices";
@@ -244,7 +244,7 @@ internal sealed partial class TemplateEmitter(
         {
             if (options.GenerateXmlDocs)
                 indent.AppendLine("/// <summary>Gets the package ID that this package upgrades.</summary>");
-            indent.AppendLine($"public static string? UpgradedPackageId => \"{package.UpgradedPackageId}\";");
+            indent.AppendLine($"public static {options.NullableReference("string")} UpgradedPackageId => \"{package.UpgradedPackageId}\";");
             indent.AppendLine();
         }
     }

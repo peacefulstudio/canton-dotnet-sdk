@@ -30,8 +30,8 @@ public static class DalfReader
     /// carries no payload, so its reader checks an id's shape and cannot verify it.
     /// </summary>
     /// <exception cref="InvalidDataException">
-    /// The DALF declares a hash function other than SHA256, declares a non-empty hash that is not
-    /// 64 lowercase hexadecimal characters, or declares one that does not match its own payload.
+    /// The DALF declares a hash function other than SHA256, declares no hash, declares a hash that is
+    /// not 64 lowercase hexadecimal characters, or declares one that does not match its own payload.
     /// </exception>
     /// <exception cref="NotSupportedException">The DALF is a Daml-LF 1.x archive, or a Daml-LF 2.x archive whose minor version this reader does not support.</exception>
     /// <remarks>
@@ -56,22 +56,26 @@ public static class DalfReader
 
         var payloadBytes = archive.Payload.ToByteArray();
         var packageId = ComputePackageId(payloadBytes);
-        if (!string.IsNullOrEmpty(archive.Hash))
+        if (string.IsNullOrEmpty(archive.Hash))
         {
-            if (!IsPackageIdShaped(archive.Hash))
-            {
-                throw new InvalidDataException(
-                    $"DALF declares package id '{archive.Hash}', which is not the {PackageIdHexLength} lowercase " +
-                    "hexadecimal characters Daml-LF specifies for a package id. Package references are resolved by " +
-                    "exact match, so a package id in any other form parses here and then silently fails to resolve.");
-            }
+            throw new InvalidDataException(
+                $"DALF declares no package id, but its payload hashes to '{packageId}'. " +
+                "Every well-formed DALF declares the hash of its own payload bytes.");
+        }
 
-            if (!archive.Hash.Equals(packageId, StringComparison.Ordinal))
-            {
-                throw new InvalidDataException(
-                    $"DALF declares package id '{archive.Hash}' but its payload hashes to '{packageId}'. " +
-                    "A package id is the hash of the payload bytes, so a well-formed DALF declares the hash its own bytes produce.");
-            }
+        if (!IsPackageIdShaped(archive.Hash))
+        {
+            throw new InvalidDataException(
+                $"DALF declares package id '{archive.Hash}', which is not the {PackageIdHexLength} lowercase " +
+                "hexadecimal characters Daml-LF specifies for a package id. Package references are resolved by " +
+                "exact match, so a package id in any other form parses here and then silently fails to resolve.");
+        }
+
+        if (!archive.Hash.Equals(packageId, StringComparison.Ordinal))
+        {
+            throw new InvalidDataException(
+                $"DALF declares package id '{archive.Hash}' but its payload hashes to '{packageId}'. " +
+                "A package id is the hash of the payload bytes, so a well-formed DALF declares the hash its own bytes produce.");
         }
 
         var payload = ParseWithRecursionLimit<ArchivePayload>(payloadBytes, recursionLimit);
@@ -446,6 +450,12 @@ public static class DalfReader
         return clause;
     }
 
+    private static InvalidDataException ChoiceArgumentBinderAbsent(string choiceName) =>
+        new($"Daml-LF choice '{choiceName}' declares no argument binder. Every choice declares one, and reading none as Unit would make the generated exerciser submit an empty record where the ledger expects the choice's argument. The archive is malformed.");
+
+    private static InvalidDataException ChoiceReturnTypeAbsent(string choiceName) =>
+        new($"Daml-LF choice '{choiceName}' declares no return type. Every choice declares one, and reading none as Unit would type the exercise result as a shape the archive never declared. The archive is malformed.");
+
     private static DamlChoice BuildChoice(
         TemplateChoice choice,
         string name,
@@ -457,12 +467,8 @@ public static class DalfReader
         {
             Name = name,
             Consuming = choice.Consuming,
-            ArgumentType = choice.ArgBinder != null
-                ? ctx.ConvertType(choice.ArgBinder.Type)
-                : new DamlPrimitiveType(DamlPrimitive.Unit),
-            ReturnType = choice.RetType != null
-                ? ctx.ConvertType(choice.RetType)
-                : new DamlPrimitiveType(DamlPrimitive.Unit),
+            ArgumentType = ctx.ConvertType((choice.ArgBinder ?? throw ChoiceArgumentBinderAbsent(name)).Type),
+            ReturnType = ctx.ConvertType(choice.RetType ?? throw ChoiceReturnTypeAbsent(name)),
             Controllers = controllers,
             Observers = observers,
         };
@@ -486,11 +492,7 @@ public static class DalfReader
             .OrderBy(method => method.Name, StringComparer.Ordinal)
             .ToList();
 
-        DamlType? viewType = null;
-        if (defInterface.View != null)
-        {
-            viewType = ctx.ConvertType(defInterface.View);
-        }
+        var viewType = ctx.ConvertType(defInterface.View ?? throw InterfaceViewAbsent(name));
 
         return new DamlInterface
         {
@@ -500,6 +502,9 @@ public static class DalfReader
             ViewType = viewType
         };
     }
+
+    private static InvalidDataException InterfaceViewAbsent(string interfaceName) =>
+        new($"Daml-LF interface '{interfaceName}' declares no view type. Every interface declares one, and reading none as a viewless interface would accept an archive the ledger cannot load. The archive is malformed.");
 
     private static DamlTypeRef ConvertTypeConIdToRef(TypeConId typeConId, PackageContext ctx)
     {

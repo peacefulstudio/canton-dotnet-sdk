@@ -24,7 +24,7 @@ Before `0.6.0` the `Canton.Ledger.*` packages had their own version line:
 | 0.2.x | 3.4.x |
 | 0.1.x | 3.4.x |
 
-The clients support Canton 3.7 only. Running them against a participant older than 3.7 is untested and unsupported. If you're still on 3.6, use 0.7.x. This release's vendored protos and JSON Ledger API spec are pinned at Canton `3.7.4`. Any `3.7.x` patch works for both clients, because the vendored surface is stable within the minor. The clients are exercised on synchronizers at protocol version 36 and 37.
+The clients support Canton 3.7 only. Running them against a participant older than 3.7 is untested and unsupported. If you're still on 3.6, use 0.7.x. This release's vendored protos and JSON Ledger API spec are pinned at Canton `3.7.7`. Any `3.7.x` patch works for both clients, because the vendored surface is stable within the minor. The clients are exercised on synchronizers at protocol version 36 and 37.
 
 A weekly cross-version matrix, described below, runs the live-ledger suites against every Canton 3.7 patch that's live on a Canton Network (MainNet, TestNet or DevNet), plus a non-gating LocalNet unreleased (`dev`) cell. It publishes a results table per run.
 
@@ -38,16 +38,19 @@ two kinds:
   A cell is added when a patch goes live on a network, and removed when no network runs it any
   more. The baseline (`<CantonVersion>` in `Directory.Build.props`) is one of these. These cells
   run the synchronizer at protocol version 37, LocalNet's default.
-- **Protocol version 36.** A gating `Canton 3.7.1 @ PV36` cell runs the baseline Canton patch
-  on a synchronizer at protocol version 36, so the clients are exercised on both protocol
-  versions.
+- **Protocol version 36.** A gating cell named `Canton 3.7.N @ PV36`, with `3.7.N` the baseline
+  patch (`<CantonVersion>`), runs that patch on a synchronizer at protocol version 36, so the
+  clients are exercised on both protocol versions.
 - **LocalNet unreleased (`dev`).** Runs canton-localnet's unreleased `dev` branch with no
   version expectation, as an early warning for the next LocalNet release. It is non-gating, so
   a red result never fails the run.
 
 Each cell:
 
-1. checks out canton-localnet at its ref and brings the stack up with PQS enabled;
+1. checks out canton-localnet at its ref, raises its Postgres memory limit from 2g to 4g
+   (`.github/scripts/postgres-memory-limit.sh`, failing if the limit cannot be found, and
+   leaving a limit that is already 4g or more alone), and brings the stack up with PQS
+   enabled, then fails unless the running Postgres container really has that limit;
 2. reads the participant's `GET /v2/version` and fails unless it reports the cell's expected
    Canton version, so a cell cannot silently run a different patch than it claims;
 3. runs the gRPC integration suite, the PQS round-trip test, the REST (JSON Ledger API)
@@ -67,6 +70,13 @@ Splice images.
   (succeeded, failed, skipped, total) to its summary.
 - **Artifact.** The same job uploads the raw results as the `cross-version-matrix` artifact,
   kept for 90 days.
+- **Memory evidence.** Every cell, green or red, uploads a `cross-version-memory-<order>`
+  artifact (kept for 90 days). `docker-stats.tsv` and `postgres-processes.tsv` sample every
+  container's memory and the number of Postgres server processes while the suites run, waiting
+  ten seconds between samples. `memory-cgroups.tsv` records, per container, Docker's OOM flag and restart count,
+  and the cgroup's `memory.max`, `memory.peak` and `memory.events` (`oom_kill` above zero means
+  the kernel killed a process in that container). `kernel-oom.log` holds the kernel log lines
+  about OOM kills and `kernel-log-status.txt` says whether the kernel log was readable.
 - **Release notes.** `scripts/cross-version-matrix-table.sh fetch` renders the latest completed
   `main` run's tables as Markdown, with a link to that run; pass `--run <run-id>` to render a
   specific run.

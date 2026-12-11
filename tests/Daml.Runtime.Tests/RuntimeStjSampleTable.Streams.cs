@@ -35,7 +35,11 @@ internal static partial class RuntimeStjSampleTable
             new ContractStreamEvent<SampleTemplate>.Unassigned(contractId, LedgerOffset.At(15), GlobalSynchronizer, PrivateSynchronizer, "reassignment-1", 3, Witnesses),
             new ContractStreamEvent<SampleTemplate>.Checkpoint(LedgerOffset.At(16)),
             new ContractStreamEvent<SampleTemplate>.StreamError(SampleTransportStatus, "stream broke", DamlErrorCategory.TransientServerFailure, "STREAM_BROKE", SampleSourceException),
-            new ContractStreamEvent<SampleTemplate>.Unclassified(LedgerOffset.At(17), UnclassifiedKind.Unknown, "TopologyEvent"),
+            new ContractStreamEvent<SampleTemplate>.Unclassified(LedgerOffset.At(17), UnclassifiedKind.Unknown, "TopologyEvent")
+            {
+                ContractId = "00unreadable",
+                TemplateId = new Identifier("other-pkg", "Other.Module", "OtherTemplate"),
+            },
             new ContractStreamEvent<SampleTemplate>.Unclassified(LedgerOffset.At(18), UnclassifiedKind.DecodeFailure),
         ];
     }
@@ -49,7 +53,11 @@ internal static partial class RuntimeStjSampleTable
             {
                 Disclosure = SampleDisclosedContract,
             },
-            new AcsSnapshotEntry<SampleTemplate>.Unclassified(LedgerOffset.At(17), UnclassifiedKind.Unknown, "TopologyEvent"),
+            new AcsSnapshotEntry<SampleTemplate>.Unclassified(LedgerOffset.At(17), UnclassifiedKind.Unknown, "TopologyEvent")
+            {
+                ContractId = "00unreadable",
+                TemplateId = new Identifier("other-pkg", "Other.Module", "OtherTemplate"),
+            },
             new AcsSnapshotEntry<SampleTemplate>.Unclassified(LedgerOffset.At(18), UnclassifiedKind.DecodeFailure),
             new AcsSnapshotEntry<SampleTemplate>.Checkpoint(new StakeholderResume(LedgerOffset.At(16))),
             new AcsSnapshotEntry<SampleTemplate>.StreamError(SampleTransportStatus, "stream broke", DamlErrorCategory.TransientServerFailure, "STREAM_BROKE", SampleSourceException),
@@ -69,7 +77,11 @@ internal static partial class RuntimeStjSampleTable
             new InterfaceStreamEvent<ISampleInterface, SampleView>.Unassigned(contractId, LedgerOffset.At(15), GlobalSynchronizer, PrivateSynchronizer, "reassignment-1", 3, Witnesses),
             new InterfaceStreamEvent<ISampleInterface, SampleView>.Checkpoint(LedgerOffset.At(16)),
             new InterfaceStreamEvent<ISampleInterface, SampleView>.StreamError(SampleTransportStatus, "stream broke", DamlErrorCategory.TransientServerFailure, "STREAM_BROKE", SampleSourceException),
-            new InterfaceStreamEvent<ISampleInterface, SampleView>.Unclassified(LedgerOffset.At(17), UnclassifiedKind.Unknown, "TopologyEvent"),
+            new InterfaceStreamEvent<ISampleInterface, SampleView>.Unclassified(LedgerOffset.At(17), UnclassifiedKind.Unknown, "TopologyEvent")
+            {
+                ContractId = "00unreadable",
+                TemplateId = new Identifier("other-pkg", "Other.Module", "OtherTemplate"),
+            },
             new InterfaceStreamEvent<ISampleInterface, SampleView>.Unclassified(LedgerOffset.At(18), UnclassifiedKind.InterfaceViewUnavailable),
         ];
     }
@@ -83,7 +95,11 @@ internal static partial class RuntimeStjSampleTable
             {
                 Disclosure = SampleDisclosedContract,
             },
-            new InterfaceAcsSnapshotEntry<ISampleInterface, SampleView>.Unclassified(LedgerOffset.At(17), UnclassifiedKind.Unknown, "TopologyEvent"),
+            new InterfaceAcsSnapshotEntry<ISampleInterface, SampleView>.Unclassified(LedgerOffset.At(17), UnclassifiedKind.Unknown, "TopologyEvent")
+            {
+                ContractId = "00unreadable",
+                TemplateId = new Identifier("other-pkg", "Other.Module", "OtherTemplate"),
+            },
             new InterfaceAcsSnapshotEntry<ISampleInterface, SampleView>.Unclassified(LedgerOffset.At(18), UnclassifiedKind.InterfaceViewUnavailable),
             new InterfaceAcsSnapshotEntry<ISampleInterface, SampleView>.Checkpoint(new StakeholderResume(LedgerOffset.At(16))),
             new InterfaceAcsSnapshotEntry<ISampleInterface, SampleView>.StreamError(SampleTransportStatus, "stream broke", DamlErrorCategory.TransientServerFailure, "STREAM_BROKE", SampleSourceException),

@@ -68,8 +68,8 @@ public sealed class LedgerPerCallTimeoutGuardParityTests
     }
 
     [Theory]
-    [InlineData(Grpc, 29)]
-    [InlineData(Rest, 29)]
+    [InlineData(Grpc, 33)]
+    [InlineData(Rest, 33)]
     public void TimeoutTakingMembers_are_the_ones_each_transport_publishes(string transport, int expectedCount)
     {
         TimeoutTakingMembers(ClientTypeFor(transport)).Should().HaveCount(expectedCount);

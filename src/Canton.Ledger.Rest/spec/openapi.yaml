@@ -4,7 +4,7 @@
 openapi: 3.0.3
 info:
     title: Canton Ledger API (proto-derived)
-    version: 3.7.4
+    version: 3.7.7
 paths:
     /v2/commands/async/submit:
         post:
@@ -50,6 +50,39 @@ paths:
                         application/json:
                             schema:
                                 $ref: '#/components/schemas/SubmitReassignmentResponse'
+                default:
+                    description: Default error response
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Status'
+    /v2/commands/completion-by-hash:
+        post:
+            tags:
+                - CommandCompletionService
+            description: |-
+                Look up a completion by its transaction hash.
+                 This is only available for completions received after upgrading to Canton version 3.5.
+                 A COMPLETION_NOT_FOUND error will be raised if either of the following is true:
+
+                 - there is no completion with this transaction hash,
+                 - the completion is not visible to the user,
+                 - the completion was populated before upgrading to Canton version 3.5,
+                 - respective completions are all pruned.
+            operationId: CommandCompletionService_GetCompletionByHash
+            requestBody:
+                content:
+                    application/json:
+                        schema:
+                            $ref: '#/components/schemas/GetCompletionByHashRequest'
+                required: true
+            responses:
+                "200":
+                    description: OK
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/GetCompletionByHashResponse'
                 default:
                     description: Default error response
                     content:
@@ -553,6 +586,43 @@ paths:
                         application/json:
                             schema:
                                 $ref: '#/components/schemas/PrepareSubmissionResponse'
+                default:
+                    description: Default error response
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Status'
+    /v2/jose/jwks/synchronizer/{synchronizerId}/party/{partyId}:
+        get:
+            tags:
+                - JoseService
+            operationId: JoseService_GetJwks
+            parameters:
+                - name: synchronizerId
+                  in: path
+                  description: |-
+                    The synchronizer containing the signing public keys for the party
+
+                     Required
+                  required: true
+                  schema:
+                    type: string
+                - name: partyId
+                  in: path
+                  description: |-
+                    The party to request the JWKS for
+
+                     Required
+                  required: true
+                  schema:
+                    type: string
+            responses:
+                "200":
+                    description: OK
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/GetJwksResponse'
                 default:
                     description: Default error response
                     content:
@@ -1235,6 +1305,35 @@ paths:
                         application/json:
                             schema:
                                 $ref: '#/components/schemas/GetUpdatesPageResponse'
+                default:
+                    description: Default error response
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Status'
+    /v2/updates/update-by-hash:
+        post:
+            tags:
+                - UpdateService
+            description: |-
+                Look up an update by its transaction hash.
+                 This is only available for updates received after upgrading to Canton version 3.6.
+                 If there is no update with this transaction hash, or all the events are filtered,
+                 or the update was populated before upgrading to Canton version 3.6, an UPDATE_NOT_FOUND error will be raised.
+            operationId: UpdateService_GetUpdateByHash
+            requestBody:
+                content:
+                    application/json:
+                        schema:
+                            $ref: '#/components/schemas/GetUpdateByHashRequest'
+                required: true
+            responses:
+                "200":
+                    description: OK
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/GetUpdateResponse'
                 default:
                     description: Default error response
                     content:
@@ -3986,6 +4085,38 @@ components:
 
                          Optional: can be empty
                     format: bytes
+        GetCompletionByHashRequest:
+            type: object
+            properties:
+                transactionHash:
+                    type: string
+                    description: |-
+                        The transaction hash of the prepared transaction whose completion is being looked up.
+
+                         Required: must be non-empty
+                    format: bytes
+        GetCompletionByHashResponse:
+            type: object
+            properties:
+                acceptedCompletion:
+                    allOf:
+                        - $ref: '#/components/schemas/Completion'
+                    description: |-
+                        The accepted completion for the given transaction hash (at most one can exist).
+                         Only completions beyond the current pruning offset are visible.
+
+                         Optional
+                lastRejectedCompletions:
+                    type: array
+                    items:
+                        $ref: '#/components/schemas/Completion'
+                    description: |-
+                        Recent rejected completions for the given transaction hash, in descending offset order.
+                         The server may truncate this list if there are too many entries.
+                         Use ``submission_id`` to correlate with a specific command submission.
+                         Only completions beyond the current pruning offset are visible.
+
+                         Optional: can be empty
         GetConnectedSynchronizersResponse:
             type: object
             properties:
@@ -4104,6 +4235,18 @@ components:
                     allOf:
                         - $ref: '#/components/schemas/IdentityProviderConfig'
                     description: Required
+        GetJwksResponse:
+            type: object
+            properties:
+                keys:
+                    type: array
+                    items:
+                        type: string
+                    description: |-
+                        List of JWKs for the specified party and synchronizer.
+                         Only keys of which the usage allows for Party JWT authentication will be returned.
+
+                         Optional: can be empty
         GetLatestPrunedOffsetsResponse:
             type: object
             properties:
@@ -4285,6 +4428,23 @@ components:
                     description: |-
                         The synchronizer for which the package preferences are computed.
                          If the synchronizer_id was specified in the request, then it matches the request synchronizer_id.
+
+                         Required
+        GetUpdateByHashRequest:
+            type: object
+            properties:
+                transactionHash:
+                    type: string
+                    description: |-
+                        The transaction hash to look up.
+
+                         Required: must be non-empty
+                    format: bytes
+                updateFormat:
+                    allOf:
+                        - $ref: '#/components/schemas/UpdateFormat'
+                    description: |-
+                        The format for the update.
 
                          Required
         GetUpdateByIdRequest:
@@ -7569,6 +7729,10 @@ tags:
          2. submit the prepared transaction
 
          This gives callers the ability to sign the daml transaction with their own signing keys
+    - name: JoseService
+      description: |-
+        Allows clients to access JOSE (JSON Object Signing and Encryption) primitives
+         to use for authentication
     - name: PackageManagementService
       description: |-
         Status: experimental interface, will change before it is deemed production

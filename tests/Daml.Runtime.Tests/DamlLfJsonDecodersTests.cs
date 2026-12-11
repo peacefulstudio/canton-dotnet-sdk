@@ -214,6 +214,19 @@ public class DamlLfJsonDecodersTests
         act.Should().Throw<JsonException>().WithMessage("Expected JSON String at 'Owner' but found Null");
     }
 
+    [Theory]
+    [InlineData("\"\"", "")]
+    [InlineData("\"   \"", "   ")]
+    public void ReadParty_should_reject_a_blank_string(string json, string raw)
+    {
+        using var document = JsonDocument.Parse(json);
+        var context = DamlLfJsonDecodeContext.Root("Owner");
+
+        var act = () => DamlLfJsonDecoders.ReadParty(document.RootElement, context);
+
+        act.Should().Throw<JsonException>().WithMessage($"Value '{raw}' at 'Owner' is not a valid Daml Party");
+    }
+
     [Fact]
     public void ReadContractId_should_decode_a_string()
     {
@@ -232,6 +245,19 @@ public class DamlLfJsonDecodersTests
         var act = () => DamlLfJsonDecoders.ReadContractId(document.RootElement, context);
 
         act.Should().Throw<JsonException>().WithMessage("Expected JSON String at 'Reference' but found Number");
+    }
+
+    [Theory]
+    [InlineData("\"\"", "")]
+    [InlineData("\"\\t\"", "\t")]
+    public void ReadContractId_should_reject_a_blank_string(string json, string raw)
+    {
+        using var document = JsonDocument.Parse(json);
+        var context = DamlLfJsonDecodeContext.Root("Reference");
+
+        var act = () => DamlLfJsonDecoders.ReadContractId(document.RootElement, context);
+
+        act.Should().Throw<JsonException>().WithMessage($"Value '{raw}' at 'Reference' is not a valid Daml ContractId");
     }
 
     [Fact]

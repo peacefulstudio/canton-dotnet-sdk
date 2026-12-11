@@ -39,6 +39,14 @@ public enum HashingSchemeVersion
 /// and found them equal, so a signature over <see cref="Hash"/> authorizes exactly the transaction the
 /// participant returned. A submission built by hand carries no such guarantee.
 /// </para>
+/// <para>
+/// The hash does not prove that <see cref="PreparedTransaction"/> is the transaction that was asked for:
+/// a participant that is not trusted could return a different transaction together with its correct
+/// hash. Before signing, decode <see cref="PreparedTransaction"/> (a serialized
+/// <c>com.daml.ledger.api.v2.interactive.PreparedTransaction</c>, which the <c>Canton.Ledger.Grpc</c>
+/// package parses with <c>PreparedTransaction.Parser.ParseFrom</c>) and check its commands, acting
+/// parties and input contracts against what you intended to submit.
+/// </para>
 /// </remarks>
 /// <param name="PreparedTransaction">
 /// The serialized prepared transaction. Hand it back unchanged in a <see cref="SignedSubmission"/>.

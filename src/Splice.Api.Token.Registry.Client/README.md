@@ -45,7 +45,7 @@ A choice context's `choiceContextData` is the registry's JSON `AnyValue` map, su
 
 `ToDisclosedContract()` turns the disclosed contracts of an allocation instruction V2 or allocation V2 choice context into `Daml.Runtime.Commands.DisclosedContract` for a submission. It throws `FormatException` for a `createdEventBlob` that is empty or not base64.
 
-Non-success responses surface as `Refit.ApiException` carrying the HTTP status.
+Non-success responses surface as `Refit.ApiException` carrying the HTTP status, and so does a success response whose body is malformed. Through `AddSpliceTokenRegistryClients`, a success response whose body is empty or the literal `null` does too; an interface built over an `HttpClient` of your own returns `null` for one.
 
 ## Regeneration
 

@@ -45,6 +45,7 @@ public class RestEndpointCoverageTests
     private static readonly SortedDictionary<string, string> PinnedSpecOperations = new(StringComparer.Ordinal)
     {
         ["CommandCompletionService_CompletionStream"] = "POST /v2/commands/completions",
+        ["CommandCompletionService_GetCompletionByHash"] = "POST /v2/commands/completion-by-hash",
         ["CommandService_SubmitAndWait"] = "POST /v2/commands/submit-and-wait",
         ["CommandService_SubmitAndWaitForReassignment"] = "POST /v2/commands/submit-and-wait-for-reassignment",
         ["CommandService_SubmitAndWaitForTransaction"] = "POST /v2/commands/submit-and-wait-for-transaction",
@@ -62,6 +63,7 @@ public class RestEndpointCoverageTests
         ["InteractiveSubmissionService_ExecuteSubmissionAndWaitForTransaction"] = "POST /v2/interactive-submission/executeAndWaitForTransaction",
         ["InteractiveSubmissionService_GetPreferredPackages"] = "POST /v2/interactive-submission/preferred-packages",
         ["InteractiveSubmissionService_PrepareSubmission"] = "POST /v2/interactive-submission/prepare",
+        ["JoseService_GetJwks"] = "GET /v2/jose/jwks/synchronizer/{synchronizerId}/party/{partyId}",
         ["PackageManagementService_UpdateVettedPackages"] = "POST /v2/package-vetting/update",
         ["PackageManagementService_UploadDarFile"] = "POST /v2/dars",
         ["PackageManagementService_ValidateDarFile"] = "POST /v2/dars/validate",
@@ -82,6 +84,7 @@ public class RestEndpointCoverageTests
         ["StateService_GetConnectedSynchronizers"] = "GET /v2/state/connected-synchronizers",
         ["StateService_GetLatestPrunedOffsets"] = "GET /v2/state/latest-pruned-offsets",
         ["StateService_GetLedgerEnd"] = "GET /v2/state/ledger-end",
+        ["UpdateService_GetUpdateByHash"] = "POST /v2/updates/update-by-hash",
         ["UpdateService_GetUpdateById"] = "POST /v2/updates/update-by-id",
         ["UpdateService_GetUpdateByOffset"] = "POST /v2/updates/update-by-offset",
         ["UpdateService_GetUpdates"] = "POST /v2/updates",

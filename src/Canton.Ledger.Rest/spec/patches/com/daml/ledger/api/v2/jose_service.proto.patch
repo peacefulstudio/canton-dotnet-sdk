@@ -1,10 +1,25 @@
 --- a/com/daml/ledger/api/v2/jose_service.proto
 +++ b/com/daml/ledger/api/v2/jose_service.proto
-@@ -5,6 +5,7 @@
+@@ -5,6 +5,9 @@
  
  package com.daml.ledger.api.v2;
  
++import "google/api/annotations.proto";
++
 +option go_package = "github.com/digital-asset/canton/go/ledger/api/v2;ledgerapiv2";
  option csharp_namespace = "Com.Daml.Ledger.Api.V2";
  option java_outer_classname = "JoseServiceOuterClass";
  option java_package = "com.daml.ledger.api.v2";
+@@ -12,7 +15,11 @@
+ // Allows clients to access JOSE (JSON Object Signing and Encryption) primitives
+ // to use for authentication
+ service JoseService {
+-  rpc GetJwks(GetJwksRequest) returns (GetJwksResponse);
++  rpc GetJwks(GetJwksRequest) returns (GetJwksResponse) {
++    option (google.api.http) = {
++      get: "/v2/jose/jwks/synchronizer/{synchronizer_id}/party/{party_id}"
++    };
++  }
+ }
+ 
+ message GetJwksRequest {

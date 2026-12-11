@@ -48,7 +48,7 @@ public class ChoiceEmitterArchiveChoiceTests
         };
 
     private static ChoiceEmitter Emitter(RealResolution resolution) =>
-        new(resolution.Context, resolution.Resolver, Options, new DamlTypeMapper(resolution.Context, resolution.Resolver), new PartyAnalysis());
+        new(resolution.Context, resolution.Resolver, Options, new DamlTypeMapper(resolution.Context, resolution.Resolver, new CodeGenOptions()), new PartyAnalysis());
 
     private static CodeGenOptions Options => new() { NamespacePrefix = "Test.Package" };
 

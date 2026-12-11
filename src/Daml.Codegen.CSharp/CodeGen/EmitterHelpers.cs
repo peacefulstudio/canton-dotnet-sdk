@@ -150,19 +150,19 @@ internal static class EmitterHelpers
     /// Builds a generic record or variant's <c>FromRecord</c> or <c>FromVariant</c> converter parameter list: for each type parameter,
     /// the converter delegate followed by its <see cref="AbsenceParameterName"/>.
     /// </summary>
-    internal static string DeserializeConverterParametersWithAbsences(IReadOnlyList<string> typeParams, string qualifiedDamlValue) =>
+    internal static string DeserializeConverterParametersWithAbsences(IReadOnlyList<string> typeParams, string qualifiedDamlValue, CodeGenOptions options) =>
         string.Join(", ", typeParams.Select(param =>
             $"{TypeReferenceQualifier.Qualify("Func")}<{qualifiedDamlValue}, {TypeParameterName(param)}> {ConverterParameterName(param)}, "
-            + $"{qualifiedDamlValue}? {AbsenceParameterName(param)}"));
+            + $"{options.NullableReference(qualifiedDamlValue)} {AbsenceParameterName(param)}"));
 
     /// <summary>
     /// Builds a generic record or variant's <c>__ReadDamlLfJson</c> reader parameter list: for each type
     /// parameter, the <c>DamlLfElementReader</c> followed by its <see cref="AbsenceParameterName"/>.
     /// </summary>
     internal static string JsonReaderParametersWithAbsences(
-        IReadOnlyList<string> typeParams, string qualifiedDamlLfElementReader, string qualifiedDamlValue) =>
+        IReadOnlyList<string> typeParams, string qualifiedDamlLfElementReader, string qualifiedDamlValue, CodeGenOptions options) =>
         string.Join(", ", typeParams.Select(param =>
-            $"{qualifiedDamlLfElementReader} {ReaderParameterName(param)}, {qualifiedDamlValue}? {AbsenceParameterName(param)}"));
+            $"{qualifiedDamlLfElementReader} {ReaderParameterName(param)}, {options.NullableReference(qualifiedDamlValue)} {AbsenceParameterName(param)}"));
 
     internal const string AbsenceParametersDoc =
         "Each <c>absent</c> argument is what an omitted field of that type parameter reads as: "

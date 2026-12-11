@@ -237,6 +237,187 @@ public class FakeLedgerClientTypedReadsTests
     }
 
     [Fact]
+    public async Task ConvertRecordTimeToOffsetAsync_returns_the_offset_staged_for_the_record_time_and_synchronizer()
+    {
+        var recordTime = new DateTimeOffset(2026, 11, 4, 13, 5, 7, TimeSpan.Zero);
+        var client = FakeLedgerClient.Create()
+            .WithRecordTimeOffset(recordTime, Sync, LedgerOffset.At(41))
+            .WithRecordTimeOffset(recordTime.AddSeconds(1), Sync, LedgerOffset.At(42))
+            .Build();
+
+        var result = await client.ConvertRecordTimeToOffsetAsync(
+            new DateTimeOffset(2026, 11, 4, 15, 5, 8, TimeSpan.FromHours(2)), Sync, cancellationToken: TestContext.Current.CancellationToken);
+
+        result.Should().Be(LedgerOffset.At(42));
+    }
+
+    [Fact]
+    public async Task ConvertRecordTimeToOffsetAsync_for_a_synchronizer_with_nothing_staged_throws_descriptive_NotSupportedException()
+    {
+        var recordTime = new DateTimeOffset(2026, 11, 4, 13, 5, 7, TimeSpan.Zero);
+        var client = FakeLedgerClient.Create().WithRecordTimeOffset(recordTime, Sync, LedgerOffset.At(41)).Build();
+
+        var act = () => client.ConvertRecordTimeToOffsetAsync(
+            recordTime, (SynchronizerId)"sync2", cancellationToken: TestContext.Current.CancellationToken);
+
+        (await act.Should().ThrowAsync<NotSupportedException>())
+            .Which.Message.Should().Contain("WithRecordTimeOffset").And.Contain("sync2").And.Contain("ConvertRecordTimeToOffsetAsync");
+    }
+
+    [Fact]
+    public void ConvertRecordTimeToOffsetAsync_rejects_a_default_synchronizer_id_at_the_call()
+    {
+        var client = FakeLedgerClient.Create().Build();
+
+        var act = () => { _ = client.ConvertRecordTimeToOffsetAsync(DateTimeOffset.UnixEpoch, default); };
+
+        act.Should().Throw<InvalidOperationException>();
+    }
+
+    [Fact]
+    public async Task GetUpdateByHashAsync_returns_the_transaction_staged_for_the_hash_content()
+    {
+        var transaction = LedgerResults.Transaction("update-1", LedgerOffset.At(5), [], [], new CommandId("cmd-1"));
+        var other = LedgerResults.Transaction("update-2", LedgerOffset.At(6), [], [], new CommandId("cmd-2"));
+        var client = FakeLedgerClient.Create()
+            .WithUpdateByHash(new byte[] { 0x0a, 0x0b }, transaction)
+            .WithUpdateByHash(new byte[] { 0x0a, 0x0c }, other)
+            .Build();
+
+        var result = await client.GetUpdateByHashAsync(
+            new byte[] { 0x0a, 0x0b }, (SubmitterInfo)Alice, cancellationToken: TestContext.Current.CancellationToken);
+
+        result.Should().BeSameAs(transaction);
+    }
+
+    [Fact]
+    public async Task GetUpdateByHashAsync_for_an_unstaged_hash_throws_descriptive_NotSupportedException()
+    {
+        var transaction = LedgerResults.Transaction("update-1", LedgerOffset.At(5), [], [], new CommandId("cmd-1"));
+        var client = FakeLedgerClient.Create().WithUpdateByHash(new byte[] { 0x0a, 0x0b }, transaction).Build();
+
+        var act = () => client.GetUpdateByHashAsync(
+            new byte[] { 0x0a, 0x0c }, (SubmitterInfo)Alice, cancellationToken: TestContext.Current.CancellationToken);
+
+        (await act.Should().ThrowAsync<NotSupportedException>())
+            .Which.Message.Should().Contain("WithUpdateByHash").And.Contain("0A0C").And.Contain("GetUpdateByHashAsync");
+    }
+
+    [Fact]
+    public void GetUpdateByHashAsync_rejects_an_empty_hash_at_the_call()
+    {
+        var client = FakeLedgerClient.Create().Build();
+
+        var act = () => { _ = client.GetUpdateByHashAsync(ReadOnlyMemory<byte>.Empty, (SubmitterInfo)Alice); };
+
+        act.Should().Throw<ArgumentException>().Which.ParamName.Should().Be("transactionHash");
+    }
+
+    [Fact]
+    public void WithUpdateByHash_rejects_an_empty_hash()
+    {
+        var transaction = LedgerResults.Transaction("update-1", LedgerOffset.At(5), [], [], new CommandId("cmd-1"));
+
+        var act = () => FakeLedgerClient.Create().WithUpdateByHash(ReadOnlyMemory<byte>.Empty, transaction);
+
+        act.Should().Throw<ArgumentException>().Which.ParamName.Should().Be("transactionHash");
+    }
+
+    [Fact]
+    public async Task GetCompletionByHashAsync_returns_the_result_staged_for_the_hash_content()
+    {
+        var staged = new CompletionByHashResult(
+            new CompletionStreamEvent.CommandAccepted(CompletionAt("cmd-1", 7), "update-1"),
+            [new CompletionStreamEvent.CommandRejected(CompletionAt("cmd-0", 3), new CompletionStatus(10, "aborted", "ABORTED", new Dictionary<string, string>()))]);
+        var client = FakeLedgerClient.Create()
+            .WithCompletionByHash(new byte[] { 0x0a, 0x0b }, staged)
+            .WithCompletionByHash(new byte[] { 0x0a, 0x0c }, new CompletionByHashResult(null, []))
+            .Build();
+
+        var result = await client.GetCompletionByHashAsync(
+            new byte[] { 0x0a, 0x0b }, cancellationToken: TestContext.Current.CancellationToken);
+
+        result.Should().BeSameAs(staged);
+    }
+
+    [Fact]
+    public async Task GetCompletionByHashAsync_for_an_unstaged_hash_throws_descriptive_NotSupportedException()
+    {
+        var client = FakeLedgerClient.Create()
+            .WithCompletionByHash(new byte[] { 0x0a, 0x0b }, new CompletionByHashResult(null, []))
+            .Build();
+
+        var act = () => client.GetCompletionByHashAsync(
+            new byte[] { 0x0a, 0x0c }, cancellationToken: TestContext.Current.CancellationToken);
+
+        (await act.Should().ThrowAsync<NotSupportedException>())
+            .Which.Message.Should().Contain("WithCompletionByHash").And.Contain("0A0C").And.Contain("GetCompletionByHashAsync");
+    }
+
+    [Fact]
+    public void GetCompletionByHashAsync_rejects_an_empty_hash_at_the_call()
+    {
+        var client = FakeLedgerClient.Create().Build();
+
+        var act = () => { _ = client.GetCompletionByHashAsync(ReadOnlyMemory<byte>.Empty); };
+
+        act.Should().Throw<ArgumentException>().Which.ParamName.Should().Be("transactionHash");
+    }
+
+    [Fact]
+    public void WithCompletionByHash_rejects_an_empty_hash()
+    {
+        var act = () => FakeLedgerClient.Create().WithCompletionByHash(ReadOnlyMemory<byte>.Empty, new CompletionByHashResult(null, []));
+
+        act.Should().Throw<ArgumentException>().Which.ParamName.Should().Be("transactionHash");
+    }
+
+    [Fact]
+    public async Task GetJwksAsync_returns_the_keys_staged_for_the_synchronizer_and_party_in_order()
+    {
+        var client = FakeLedgerClient.Create()
+            .WithJwks(Sync, Alice, ["""{"kty":"OKP","x":"a"}""", """{"kty":"EC","x":"b"}"""])
+            .WithJwks(Sync, new Party("bob"), ["""{"kty":"OKP","x":"z"}"""])
+            .Build();
+
+        var keys = await client.GetJwksAsync(Sync, Alice, cancellationToken: TestContext.Current.CancellationToken);
+
+        keys.Should().Equal("""{"kty":"OKP","x":"a"}""", """{"kty":"EC","x":"b"}""");
+    }
+
+    [Fact]
+    public async Task GetJwksAsync_for_a_pair_with_nothing_staged_throws_descriptive_NotSupportedException()
+    {
+        var client = FakeLedgerClient.Create().WithJwks(Sync, Alice, ["""{"kty":"OKP","x":"a"}"""]).Build();
+
+        var act = () => client.GetJwksAsync(
+            (SynchronizerId)"sync2", Alice, cancellationToken: TestContext.Current.CancellationToken);
+
+        (await act.Should().ThrowAsync<NotSupportedException>())
+            .Which.Message.Should().Contain("WithJwks").And.Contain("sync2").And.Contain("alice").And.Contain("GetJwksAsync");
+    }
+
+    [Fact]
+    public void GetJwksAsync_rejects_a_default_synchronizer_id_at_the_call()
+    {
+        var client = FakeLedgerClient.Create().Build();
+
+        var act = () => { _ = client.GetJwksAsync(default, Alice); };
+
+        act.Should().Throw<InvalidOperationException>();
+    }
+
+    [Fact]
+    public void GetJwksAsync_rejects_a_default_party_at_the_call()
+    {
+        var client = FakeLedgerClient.Create().Build();
+
+        var act = () => { _ = client.GetJwksAsync(Sync, default); };
+
+        act.Should().Throw<InvalidOperationException>();
+    }
+
+    [Fact]
     public async Task GetUpdatesPageAsync_serves_first_page_then_the_page_after_the_requested_token()
     {
         var first = new UpdatesPage([], LedgerOffset.At(0), LedgerOffset.At(4), new LedgerPageToken("dG9rZW4y"));

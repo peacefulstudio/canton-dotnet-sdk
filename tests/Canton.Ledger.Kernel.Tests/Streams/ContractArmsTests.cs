@@ -95,16 +95,32 @@ public class ContractArmsTests
     [Fact]
     public void Unclassified_carries_the_offset_kind_and_raw_kind()
     {
-        var projected = ContractArms<TemplateMarker>.Unclassified(LedgerOffset.At(12), UnclassifiedKind.Unknown, "Mystery");
+        var projected = ContractArms<TemplateMarker>.Unclassified(
+            LedgerOffset.At(12), UnclassifiedKind.Unknown, "Mystery", UnreadableContract.None);
 
         projected.Should().Be(new ContractStreamEvent<TemplateMarker>.Unclassified(
             LedgerOffset.At(12), UnclassifiedKind.Unknown, "Mystery"));
     }
 
     [Fact]
+    public void Unclassified_carries_the_contract_id_and_template_id_of_the_contract_it_stands_for()
+    {
+        var projected = ContractArms<TemplateMarker>.Unclassified(
+            LedgerOffset.At(12),
+            UnclassifiedKind.DecodeFailure,
+            null,
+            new UnreadableContract("00unreadable", new Identifier("pkg", "Mod", "Other")));
+
+        var unclassified = projected.Should().BeOfType<ContractStreamEvent<TemplateMarker>.Unclassified>().Subject;
+        unclassified.ContractId.Should().Be("00unreadable");
+        unclassified.TemplateId.Should().Be(new Identifier("pkg", "Mod", "Other"));
+    }
+
+    [Fact]
     public void Unclassified_without_an_offset_stays_without_one()
     {
-        var projected = ContractArms<TemplateMarker>.Unclassified(null, UnclassifiedKind.MissingSynchronizerId, null);
+        var projected = ContractArms<TemplateMarker>.Unclassified(
+            null, UnclassifiedKind.MissingSynchronizerId, null, UnreadableContract.None);
 
         var unclassified = projected.Should().BeOfType<ContractStreamEvent<TemplateMarker>.Unclassified>().Subject;
         unclassified.Offset.Should().BeNull();

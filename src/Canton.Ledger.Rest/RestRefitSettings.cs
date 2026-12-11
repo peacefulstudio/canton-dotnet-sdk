@@ -44,7 +44,12 @@ public static class RestRefitSettings
         },
         TypeInfoResolver = new DefaultJsonTypeInfoResolver
         {
-            Modifiers = { WireInt64Sites.UseWireEncoding, WireDurationSites.UseWireEncoding },
+            Modifiers =
+            {
+                WireInt64Sites.UseWireEncoding,
+                WireDurationSites.UseWireEncoding,
+                WireJsonTextSites.UseWireEncoding,
+            },
         },
     };
 
@@ -56,6 +61,14 @@ public static class RestRefitSettings
     /// is the only supported way to get a correct raw client without taking
     /// <c>Canton.Ledger.Rest.Client</c>.
     /// </summary>
+    /// <remarks>
+    /// The settings carry Refit's own defaults: a 16 MiB cap on a response read into memory, a 100 second
+    /// deadline for reading a response body, and 64 KiB of <c>ApiException.Content</c>. The dependency
+    /// injection registrations replace the first two with <c>RestLedgerClientOptions.MaxResponseBodyBytes</c>
+    /// and the named <c>HttpClient</c>'s timeout; a consumer building interfaces with these settings directly
+    /// sets <see cref="RefitSettings.MaxResponseContentLength"/> and <see cref="RefitSettings.ResponseBodyTimeout"/>
+    /// itself.
+    /// </remarks>
     public static RefitSettings Create() => new()
     {
         ContentSerializer = new SystemTextJsonContentSerializer(SerializerOptions),

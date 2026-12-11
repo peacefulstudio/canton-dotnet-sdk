@@ -933,6 +933,47 @@ public sealed class PackageContextTests
     }
 
     [Fact]
+    public void ConvertType_rejects_a_con_carrying_no_type_constructor_reference()
+    {
+        var act = () => new PackageContext(new Package()).ConvertType(new Type { Con = new Type.Types.Con() });
+
+        act.Should().Throw<InvalidDataException>()
+            .WithMessage(
+                "*type constructor application carries no type constructor reference*",
+                "in proto3 an unset message field deserializes to null, so reading the tycon's module "
+                + "escaped as a bare NullReferenceException naming neither the type nor the archive");
+    }
+
+    [Fact]
+    public void ConvertType_rejects_a_syn_carrying_no_type_synonym_reference()
+    {
+        var act = () => new PackageContext(new Package()).ConvertType(new Type { Syn = new Type.Types.Syn() });
+
+        act.Should().Throw<InvalidDataException>()
+            .WithMessage("*type synonym application carries no type synonym reference*");
+    }
+
+    [Fact]
+    public void CollectTypeDependencies_rejects_a_con_carrying_no_type_constructor_reference()
+    {
+        var act = () => new PackageContext(new Package())
+            .CollectTypeDependencies(new Type { Con = new Type.Types.Con() }, new HashSet<string>());
+
+        act.Should().Throw<InvalidDataException>()
+            .WithMessage("*type constructor application carries no type constructor reference*");
+    }
+
+    [Fact]
+    public void CollectTypeDependencies_rejects_a_syn_carrying_no_type_synonym_reference()
+    {
+        var act = () => new PackageContext(new Package())
+            .CollectTypeDependencies(new Type { Syn = new Type.Types.Syn() }, new HashSet<string>());
+
+        act.Should().Throw<InvalidDataException>()
+            .WithMessage("*type synonym application carries no type synonym reference*");
+    }
+
+    [Fact]
     public void ConvertType_rejects_a_con_whose_package_reference_has_no_case_set()
     {
         var con = new Type.Types.Con

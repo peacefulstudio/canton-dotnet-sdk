@@ -48,6 +48,7 @@ public sealed class LedgerClientTypedReadsTests : IDisposable
     private readonly ContractService.ContractServiceClient _contractService;
     private readonly EventQueryService.EventQueryServiceClient _eventQueryService;
     private readonly CommandCompletionService.CommandCompletionServiceClient _completionService;
+    private readonly JoseService.JoseServiceClient _joseService;
 
     public LedgerClientTypedReadsTests()
     {
@@ -58,6 +59,7 @@ public sealed class LedgerClientTypedReadsTests : IDisposable
         _contractService = Substitute.ForPartsOf<ContractService.ContractServiceClient>(callInvoker);
         _eventQueryService = Substitute.ForPartsOf<EventQueryService.EventQueryServiceClient>(callInvoker);
         _completionService = Substitute.ForPartsOf<CommandCompletionService.CommandCompletionServiceClient>(callInvoker);
+        _joseService = Substitute.ForPartsOf<JoseService.JoseServiceClient>(callInvoker);
     }
 
     public void Dispose() => _channel.Dispose();
@@ -72,7 +74,8 @@ public sealed class LedgerClientTypedReadsTests : IDisposable
         _completionService,
         new StaticTokenProvider("test-token"),
         contractService: _contractService,
-        eventQueryService: _eventQueryService);
+        eventQueryService: _eventQueryService,
+        joseService: _joseService);
 
     [Fact]
     public async Task GetLatestPrunedOffsetsAsync_projects_both_offsets()
@@ -89,6 +92,277 @@ public sealed class LedgerClientTypedReadsTests : IDisposable
 
         pruned.ParticipantPrunedUpToInclusive.Should().Be(LedgerOffset.At(17));
         pruned.AllDivulgedContractsPrunedUpToInclusive.Should().Be(LedgerOffset.At(9));
+    }
+
+    [Fact]
+    public async Task ConvertRecordTimeToOffsetAsync_maps_the_record_time_and_synchronizer_and_projects_the_offset()
+    {
+        ConvertRecordTimeToOffsetRequest? captured = null;
+        _stateService
+            .ConvertRecordTimeToOffsetAsync(Arg.Do<ConvertRecordTimeToOffsetRequest>(r => captured = r), Arg.Any<Metadata>(), Arg.Any<DateTime?>(), Arg.Any<CancellationToken>())
+            .Returns(Unary(new ConvertRecordTimeToOffsetResponse { Offset = 123L }));
+
+        var offset = await CreateClient().ConvertRecordTimeToOffsetAsync(
+            new DateTimeOffset(2026, 11, 4, 13, 5, 7, 500, TimeSpan.FromHours(2)),
+            new SynchronizerId("global-domain::1220aa"),
+            cancellationToken: TestContext.Current.CancellationToken);
+
+        offset.Should().Be(LedgerOffset.At(123));
+        captured!.SynchronizerId.Should().Be("global-domain::1220aa");
+        captured.RecordTime.ToDateTimeOffset().Should().Be(new DateTimeOffset(2026, 11, 4, 11, 5, 7, 500, TimeSpan.Zero));
+    }
+
+    [Theory]
+    [InlineData("RECORD_TIME_NOT_OBSERVED_YET", StatusCode.OutOfRange, "InvalidGivenCurrentSystemStateSeekAfterEnd", DamlErrorCategory.InvalidGivenCurrentSystemStateSeekAfterEnd)]
+    [InlineData("RECORD_TIME_NOT_FOUND", StatusCode.NotFound, "InvalidGivenCurrentSystemStateResourceMissing", DamlErrorCategory.InvalidGivenCurrentSystemStateResourceMissing)]
+    public async Task ConvertRecordTimeToOffsetAsync_surfaces_a_participant_rejection_with_its_error_id_as_a_not_committed_failure(
+        string errorId, StatusCode statusCode, string wireCategory, DamlErrorCategory expectedCategory)
+    {
+        _stateService
+            .ConvertRecordTimeToOffsetAsync(Arg.Any<ConvertRecordTimeToOffsetRequest>(), Arg.Any<Metadata>(), Arg.Any<DateTime?>(), Arg.Any<CancellationToken>())
+            .Returns(Faulted<ConvertRecordTimeToOffsetResponse>(
+                CategorisedRpcException.WithCategory(statusCode, errorId, "record time rejected", wireCategory)));
+
+        var act = () => CreateClient().ConvertRecordTimeToOffsetAsync(
+            DateTimeOffset.UnixEpoch, new SynchronizerId("sync::a"), cancellationToken: TestContext.Current.CancellationToken);
+
+        var thrown = (await act.Should().ThrowAsync<LedgerOperationException>()).Which;
+        thrown.ErrorId.Should().Be(errorId);
+        thrown.Category.Should().Be(expectedCategory);
+        thrown.CommitState.Should().Be(CommitState.NotCommitted);
+    }
+
+    [Fact]
+    public void ConvertRecordTimeToOffsetAsync_rejects_a_default_synchronizer_id_at_the_call()
+    {
+        var client = CreateClient();
+
+        var act = () => { _ = client.ConvertRecordTimeToOffsetAsync(DateTimeOffset.UnixEpoch, default); };
+
+        act.Should().Throw<InvalidOperationException>();
+    }
+
+    [Fact]
+    public async Task GetUpdateByHashAsync_sends_the_hash_bytes_and_the_submitter_scope_and_projects_the_transaction()
+    {
+        GetUpdateByHashRequest? captured = null;
+        _updateService
+            .GetUpdateByHashAsync(Arg.Do<GetUpdateByHashRequest>(r => captured = r), Arg.Any<Metadata>(), Arg.Any<DateTime?>(), Arg.Any<CancellationToken>())
+            .Returns(Unary(new GetUpdateResponse { Transaction = new Transaction { UpdateId = "update-7", Offset = 7L } }));
+
+        var result = await CreateClient().GetUpdateByHashAsync(
+            new byte[] { 0xde, 0xad, 0xbe, 0xef }, Submitter, cancellationToken: TestContext.Current.CancellationToken);
+
+        result.UpdateId.Should().Be("update-7");
+        result.CompletionOffset.Should().Be(LedgerOffset.At(7));
+        captured!.TransactionHash.ToByteArray().Should().Equal(0xde, 0xad, 0xbe, 0xef);
+        captured.UpdateFormat.IncludeTransactions.TransactionShape.Should().Be(TransactionShape.LedgerEffects);
+        captured.UpdateFormat.IncludeTransactions.EventFormat.FiltersByParty.Keys.Should().BeEquivalentTo("alice::ns1", "bob::ns1");
+    }
+
+    [Fact]
+    public async Task GetUpdateByHashAsync_surfaces_UPDATE_NOT_FOUND_as_a_not_committed_failure()
+    {
+        _updateService
+            .GetUpdateByHashAsync(Arg.Any<GetUpdateByHashRequest>(), Arg.Any<Metadata>(), Arg.Any<DateTime?>(), Arg.Any<CancellationToken>())
+            .Returns(Faulted<GetUpdateResponse>(
+                CategorisedRpcException.WithCategory(StatusCode.NotFound, "UPDATE_NOT_FOUND", "no update for the hash", "InvalidGivenCurrentSystemStateResourceMissing")));
+
+        var act = () => CreateClient().GetUpdateByHashAsync(
+            new byte[] { 1 }, Submitter, cancellationToken: TestContext.Current.CancellationToken);
+
+        var thrown = (await act.Should().ThrowAsync<LedgerOperationException>()).Which;
+        thrown.ErrorId.Should().Be("UPDATE_NOT_FOUND");
+        thrown.Category.Should().Be(DamlErrorCategory.InvalidGivenCurrentSystemStateResourceMissing);
+        thrown.CommitState.Should().Be(CommitState.NotCommitted);
+    }
+
+    [Fact]
+    public void GetUpdateByHashAsync_rejects_an_empty_hash_at_the_call()
+    {
+        var client = CreateClient();
+
+        var act = () => { _ = client.GetUpdateByHashAsync(ReadOnlyMemory<byte>.Empty, Submitter); };
+
+        act.Should().Throw<ArgumentException>().Which.ParamName.Should().Be("transactionHash");
+    }
+
+    [Fact]
+    public async Task GetCompletionByHashAsync_sends_the_hash_bytes_and_projects_an_accepted_completion()
+    {
+        GetCompletionByHashRequest? captured = null;
+        StubCompletionByHash(
+            new GetCompletionByHashResponse { AcceptedCompletion = AcceptedCompletion("cmd-1", "update-1", 21) },
+            request => captured = request);
+
+        var result = await CreateClient().GetCompletionByHashAsync(
+            new byte[] { 0xde, 0xad, 0xbe, 0xef }, cancellationToken: TestContext.Current.CancellationToken);
+
+        captured!.TransactionHash.ToByteArray().Should().Equal(0xde, 0xad, 0xbe, 0xef);
+        var accepted = result.Accepted.Should().NotBeNull().And.Subject.As<CompletionStreamEvent.CommandAccepted>();
+        accepted.UpdateId.Should().Be("update-1");
+        accepted.Completion.CommandId.Value.Should().Be("cmd-1");
+        accepted.Completion.Offset.Should().Be(LedgerOffset.At(21));
+        result.LastRejected.Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task GetCompletionByHashAsync_projects_the_rejected_completions_in_the_order_the_participant_sent_them()
+    {
+        StubCompletionByHash(new GetCompletionByHashResponse
+        {
+            LastRejectedCompletions =
+            {
+                RejectedCompletion("cmd-2", 30, "ABORTED", 10),
+                RejectedCompletion("cmd-1", 20, "UNAVAILABLE", 14),
+            },
+        });
+
+        var result = await CreateClient().GetCompletionByHashAsync(
+            new byte[] { 1 }, cancellationToken: TestContext.Current.CancellationToken);
+
+        result.Accepted.Should().BeNull();
+        result.LastRejected.Select(rejected => (rejected.Completion.CommandId.Value, rejected.Completion.Offset, rejected.Status.Code, rejected.Status.ErrorId))
+            .Should().Equal(
+                ("cmd-2", LedgerOffset.At(30), 10, "ABORTED"),
+                ("cmd-1", LedgerOffset.At(20), 14, "UNAVAILABLE"));
+    }
+
+    [Fact]
+    public async Task GetCompletionByHashAsync_projects_the_accepted_and_the_rejected_completions_together()
+    {
+        StubCompletionByHash(new GetCompletionByHashResponse
+        {
+            AcceptedCompletion = AcceptedCompletion("cmd-3", "update-3", 40),
+            LastRejectedCompletions = { RejectedCompletion("cmd-2", 30, "ABORTED", 10) },
+        });
+
+        var result = await CreateClient().GetCompletionByHashAsync(
+            new byte[] { 1 }, cancellationToken: TestContext.Current.CancellationToken);
+
+        result.Accepted!.UpdateId.Should().Be("update-3");
+        result.LastRejected.Should().ContainSingle().Which.Completion.CommandId.Value.Should().Be("cmd-2");
+    }
+
+    [Fact]
+    public async Task GetCompletionByHashAsync_surfaces_COMPLETION_NOT_FOUND_as_a_not_committed_failure()
+    {
+        _completionService
+            .GetCompletionByHashAsync(Arg.Any<GetCompletionByHashRequest>(), Arg.Any<Metadata>(), Arg.Any<DateTime?>(), Arg.Any<CancellationToken>())
+            .Returns(Faulted<GetCompletionByHashResponse>(
+                CategorisedRpcException.WithCategory(StatusCode.NotFound, "COMPLETION_NOT_FOUND", "no completion for the hash", "InvalidGivenCurrentSystemStateResourceMissing")));
+
+        var act = () => CreateClient().GetCompletionByHashAsync(
+            new byte[] { 1 }, cancellationToken: TestContext.Current.CancellationToken);
+
+        var thrown = (await act.Should().ThrowAsync<LedgerOperationException>()).Which;
+        thrown.ErrorId.Should().Be("COMPLETION_NOT_FOUND");
+        thrown.Category.Should().Be(DamlErrorCategory.InvalidGivenCurrentSystemStateResourceMissing);
+        thrown.CommitState.Should().Be(CommitState.NotCommitted);
+    }
+
+    [Fact]
+    public async Task GetCompletionByHashAsync_rejects_a_response_with_neither_an_accepted_nor_a_rejected_completion_as_undecodable()
+    {
+        StubCompletionByHash(new GetCompletionByHashResponse());
+
+        var act = () => CreateClient().GetCompletionByHashAsync(
+            new byte[] { 1 }, cancellationToken: TestContext.Current.CancellationToken);
+
+        var thrown = (await act.Should().ThrowAsync<LedgerOperationException>()).Which;
+        thrown.Status.Should().BeOfType<TransportStatus.UndecodableBody>();
+        thrown.CommitState.Should().Be(CommitState.NotCommitted);
+    }
+
+    [Fact]
+    public async Task GetCompletionByHashAsync_rejects_an_accepted_slot_that_carries_a_rejection_as_undecodable()
+    {
+        StubCompletionByHash(new GetCompletionByHashResponse { AcceptedCompletion = RejectedCompletion("cmd-1", 20, "ABORTED", 10) });
+
+        var act = () => CreateClient().GetCompletionByHashAsync(
+            new byte[] { 1 }, cancellationToken: TestContext.Current.CancellationToken);
+
+        var thrown = (await act.Should().ThrowAsync<LedgerOperationException>()).Which;
+        thrown.Status.Should().BeOfType<TransportStatus.UndecodableBody>();
+    }
+
+    [Fact]
+    public void GetCompletionByHashAsync_rejects_an_empty_hash_at_the_call()
+    {
+        var client = CreateClient();
+
+        var act = () => { _ = client.GetCompletionByHashAsync(ReadOnlyMemory<byte>.Empty); };
+
+        act.Should().Throw<ArgumentException>().Which.ParamName.Should().Be("transactionHash");
+    }
+
+    [Fact]
+    public async Task GetJwksAsync_maps_the_synchronizer_and_party_and_returns_the_keys_in_order()
+    {
+        GetJwksRequest? captured = null;
+        _joseService
+            .GetJwksAsync(Arg.Do<GetJwksRequest>(r => captured = r), Arg.Any<Metadata>(), Arg.Any<DateTime?>(), Arg.Any<CancellationToken>())
+            .Returns(Unary(new GetJwksResponse { Keys = { """{"kty":"OKP","crv":"Ed25519","x":"a"}""", """{"kty":"EC","crv":"P-256","x":"b","y":"c"}""" } }));
+
+        var keys = await CreateClient().GetJwksAsync(
+            new SynchronizerId("global-domain::1220aa"), Alice, cancellationToken: TestContext.Current.CancellationToken);
+
+        keys.Should().Equal("""{"kty":"OKP","crv":"Ed25519","x":"a"}""", """{"kty":"EC","crv":"P-256","x":"b","y":"c"}""");
+        captured!.SynchronizerId.Should().Be("global-domain::1220aa");
+        captured.PartyId.Should().Be("alice::ns1");
+    }
+
+    [Fact]
+    public async Task GetJwksAsync_for_a_response_without_keys_returns_an_empty_list()
+    {
+        _joseService
+            .GetJwksAsync(Arg.Any<GetJwksRequest>(), Arg.Any<Metadata>(), Arg.Any<DateTime?>(), Arg.Any<CancellationToken>())
+            .Returns(Unary(new GetJwksResponse()));
+
+        var keys = await CreateClient().GetJwksAsync(
+            new SynchronizerId("sync::a"), Alice, cancellationToken: TestContext.Current.CancellationToken);
+
+        keys.Should().BeEmpty();
+    }
+
+    [Theory]
+    [InlineData("SYNCHRONIZER_NOT_FOUND")]
+    [InlineData("PARTY_SIGNING_KEYS_NOT_FOUND")]
+    public async Task GetJwksAsync_surfaces_a_not_found_rejection_with_its_error_id_as_a_not_committed_failure(string errorId)
+    {
+        _joseService
+            .GetJwksAsync(Arg.Any<GetJwksRequest>(), Arg.Any<Metadata>(), Arg.Any<DateTime?>(), Arg.Any<CancellationToken>())
+            .Returns(Faulted<GetJwksResponse>(
+                CategorisedRpcException.WithCategory(
+                    StatusCode.NotFound, errorId, "no keys", "InvalidGivenCurrentSystemStateResourceMissing")));
+
+        var act = () => CreateClient().GetJwksAsync(
+            new SynchronizerId("sync::a"), Alice, cancellationToken: TestContext.Current.CancellationToken);
+
+        var thrown = (await act.Should().ThrowAsync<LedgerOperationException>()).Which;
+        thrown.ErrorId.Should().Be(errorId);
+        thrown.Category.Should().Be(DamlErrorCategory.InvalidGivenCurrentSystemStateResourceMissing);
+        thrown.CommitState.Should().Be(CommitState.NotCommitted);
+    }
+
+    [Fact]
+    public void GetJwksAsync_rejects_a_default_synchronizer_id_at_the_call()
+    {
+        var client = CreateClient();
+
+        var act = () => { _ = client.GetJwksAsync(default, Alice); };
+
+        act.Should().Throw<InvalidOperationException>();
+    }
+
+    [Fact]
+    public void GetJwksAsync_rejects_a_default_party_at_the_call()
+    {
+        var client = CreateClient();
+
+        var act = () => { _ = client.GetJwksAsync(new SynchronizerId("sync::a"), default); };
+
+        act.Should().Throw<InvalidOperationException>();
     }
 
     [Fact]
@@ -776,6 +1050,31 @@ public sealed class LedgerClientTypedReadsTests : IDisposable
         };
         created.WitnessParties.AddRange(witnesses);
         return created;
+    }
+
+    private void StubCompletionByHash(GetCompletionByHashResponse response, Action<GetCompletionByHashRequest>? capture = null) =>
+        _completionService
+            .GetCompletionByHashAsync(Arg.Do<GetCompletionByHashRequest>(r => capture?.Invoke(r)), Arg.Any<Metadata>(), Arg.Any<DateTime?>(), Arg.Any<CancellationToken>())
+            .Returns(Unary(response));
+
+    private static Com.Daml.Ledger.Api.V2.Completion AcceptedCompletion(string commandId, string updateId, long offset) => new()
+    {
+        CommandId = commandId,
+        UpdateId = updateId,
+        Offset = offset,
+        Status = new Google.Rpc.Status { Code = 0 },
+    };
+
+    private static Com.Daml.Ledger.Api.V2.Completion RejectedCompletion(string commandId, long offset, string errorId, int code)
+    {
+        var completion = new Com.Daml.Ledger.Api.V2.Completion
+        {
+            CommandId = commandId,
+            Offset = offset,
+            Status = new Google.Rpc.Status { Code = code, Message = "rejected" },
+        };
+        completion.Status.Details.Add(Google.Protobuf.WellKnownTypes.Any.Pack(new Google.Rpc.ErrorInfo { Reason = errorId }));
+        return completion;
     }
 
     private static AsyncUnaryCall<TResponse> Unary<TResponse>(TResponse response) =>

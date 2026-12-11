@@ -35,6 +35,14 @@ public sealed class CodeGenOptions
     public bool EnableNullableReferenceTypes { get; init; } = true;
 
     /// <summary>
+    /// Spells <paramref name="referenceType"/> nullable-annotated when
+    /// <see cref="EnableNullableReferenceTypes"/> is on, and bare otherwise: generated files are
+    /// auto-generated, so without their <c>#nullable enable</c> an annotation is CS8669.
+    /// </summary>
+    internal string NullableReference(string referenceType) =>
+        EnableNullableReferenceTypes ? $"{referenceType}?" : referenceType;
+
+    /// <summary>
     /// Gets or sets whether to generate XML documentation comments.
     /// </summary>
     public bool GenerateXmlDocs { get; init; } = true;

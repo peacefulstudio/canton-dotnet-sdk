@@ -20,12 +20,12 @@ internal static class SubmissionParameters
         indent.AppendLine("/// <param name=\"cancellationToken\">Cancellation token.</param>");
     }
 
-    internal static void WriteAndCloseSignature(IndentWriter indent)
+    internal static void WriteAndCloseSignature(IndentWriter indent, CodeGenOptions options)
     {
-        indent.AppendLine("string? workflowId = null,");
+        indent.AppendLine($"{options.NullableReference("string")} workflowId = null,");
         indent.AppendLine($"{TypeReferenceQualifier.Qualify(RuntimeTypeNames.CommandId)}? commandId = null,");
         indent.AppendLine("global::System.TimeSpan? timeout = null,");
-        indent.AppendLine($"{ConfigureParameterType()}? configure = null,");
+        indent.AppendLine($"{options.NullableReference(ConfigureParameterType())} configure = null,");
         indent.AppendLine("global::System.Threading.CancellationToken cancellationToken = default)");
     }
 

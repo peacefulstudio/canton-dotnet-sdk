@@ -13,6 +13,7 @@ using Daml.Runtime.Contracts;
 using Daml.Runtime.Data;
 using Daml.Runtime.Streams;
 using Google.Protobuf;
+using Google.Protobuf.WellKnownTypes;
 using Grpc.Core;
 using RuntimeCommands = Daml.Runtime.Commands;
 
@@ -245,6 +246,29 @@ internal sealed partial class LedgerClient
             response => new PrunedOffsets(
                 LedgerWireConversions.ToLedgerOffset(response.ParticipantPrunedUpToInclusive),
                 LedgerWireConversions.ToLedgerOffset(response.AllDivulgedContractsPrunedUpToInclusive)),
+            cancellationToken,
+            timeout: timeout);
+    }
+
+    /// <inheritdoc />
+    public Task<LedgerOffset> ConvertRecordTimeToOffsetAsync(
+        DateTimeOffset recordTime, SynchronizerId synchronizerId, TimeSpan? timeout = null, CancellationToken cancellationToken = default)
+    {
+        PerCallTimeout.ThrowIfInvalid(timeout);
+
+        var request = new ConvertRecordTimeToOffsetRequest
+        {
+            RecordTime = Timestamp.FromDateTimeOffset(recordTime),
+            SynchronizerId = synchronizerId.Value,
+        };
+
+        return _invoker.InvokeTracedAsync<LedgerClient, ConvertRecordTimeToOffsetResponse, LedgerOffset>(
+            LedgerCallKind.Read,
+            LedgerCallInvoker.Source,
+            StateService.Descriptor,
+            "ConvertRecordTimeToOffset",
+            (headers, deadline, token) => _stateService.ConvertRecordTimeToOffsetAsync(request, headers, deadline, token),
+            response => LedgerWireConversions.ToLedgerOffset(response.Offset),
             cancellationToken,
             timeout: timeout);
     }

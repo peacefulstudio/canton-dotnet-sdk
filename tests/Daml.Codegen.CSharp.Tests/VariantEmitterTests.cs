@@ -44,7 +44,7 @@ public class VariantEmitterTests
         var resolution = RealResolution.Of(Package(packageTypes), options);
         var context = resolution.Context;
         var resolver = resolution.Resolver;
-        var mapper = new DamlTypeMapper(context, resolver);
+        var mapper = new DamlTypeMapper(context, resolver, new CodeGenOptions());
         var emitter = new VariantEmitter(context, resolver, options, mapper);
         var target = packageTypes.First(d => d.Name == targetName);
         var sb = new StringBuilder();

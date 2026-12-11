@@ -2,8 +2,10 @@
 // SPDX-License-Identifier: Apache-2.0
 
 using System.Security.Cryptography;
+using System.Text.Json;
 using AwesomeAssertions;
 using Canton.Ledger.Abstractions;
+using Canton.Ledger.Testing.Helpers;
 using Daml.Codegen.Testing.Conformance.RichTypes;
 using Daml.Runtime;
 using Daml.Runtime.Commands;
@@ -140,7 +142,7 @@ public abstract class LedgerExternalSigningParityTests
                 .WithCommandId(new CommandId(Guid.NewGuid().ToString())),
             cancellationToken: cancellationToken);
         var executed = await client.ExecuteSubmissionAndWaitAsync(
-            Sign(prepared, party, key, generated, scenario), cancellationToken: cancellationToken);
+            ExternalSigningFlow.SignSubmission(prepared, party, key, generated, scenario.SubmissionId), cancellationToken: cancellationToken);
 
         ExternalSigningSteps.RecomputedHashHex(prepared).Should().Be(Convert.ToHexStringLower(prepared.Hash.Span));
         executed.UpdateId.Should().NotBeNullOrWhiteSpace();
@@ -168,7 +170,75 @@ public abstract class LedgerExternalSigningParityTests
         accepted!.UpdateId.Should().NotBeNullOrWhiteSpace();
     }
 
-    private static async Task<SignedSubmission> PrepareAndSignAsync(
+    [Fact]
+    public async Task GetUpdateByHashAsync_finds_the_transaction_an_executed_submission_committed_by_its_prepared_hash()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        var scenario = ExternalSigningScenario.CreateUnique();
+        await using var lane = await OpenExternalSigningAsync(scenario, cancellationToken);
+        using var key = ECDsa.Create(ECCurve.NamedCurves.nistP256);
+        var (generated, party) = await ExternalSigningSteps.OnboardAsync(lane.Capability, scenario, key, cancellationToken);
+        await lane.Capability.GrantActAsAsync(party, cancellationToken);
+        var client = lane.Capability.Client;
+        var signed = await PrepareAndSignAsync(client, party, key, generated, scenario, cancellationToken);
+        var executed = await client.ExecuteSubmissionAndWaitAsync(signed, cancellationToken: cancellationToken);
+
+        var transaction = await client.GetUpdateByHashAsync(
+            signed.Prepared.Hash, new SubmitterInfo(party), cancellationToken: cancellationToken);
+
+        transaction.UpdateId.Should().Be(executed.UpdateId);
+        transaction.CreatedContracts.Select(created => created.TemplateId.EntityName).Should().Contain("Marker");
+    }
+
+    [Fact]
+    public async Task GetCompletionByHashAsync_finds_the_accepted_completion_of_an_executed_submission_by_its_prepared_hash()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        var scenario = ExternalSigningScenario.CreateUnique();
+        await using var lane = await OpenExternalSigningAsync(scenario, cancellationToken);
+        using var key = ECDsa.Create(ECCurve.NamedCurves.nistP256);
+        var (generated, party) = await ExternalSigningSteps.OnboardAsync(lane.Capability, scenario, key, cancellationToken);
+        await lane.Capability.GrantActAsAsync(party, cancellationToken);
+        var client = lane.Capability.Client;
+        var signed = await PrepareAndSignAsync(client, party, key, generated, scenario, cancellationToken);
+        var executed = await client.ExecuteSubmissionAndWaitAsync(signed, cancellationToken: cancellationToken);
+
+        var completion = await client.GetCompletionByHashAsync(signed.Prepared.Hash, cancellationToken: cancellationToken);
+
+        completion.Accepted.Should().NotBeNull();
+        completion.Accepted!.UpdateId.Should().Be(executed.UpdateId);
+        completion.Accepted.Completion.SubmissionId.Should().Be(scenario.SubmissionId);
+        completion.LastRejected.Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task GetJwksAsync_answers_the_signing_keys_of_the_onboarded_external_party_as_JSON_web_keys()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        var scenario = ExternalSigningScenario.CreateUnique();
+        await using var lane = await OpenExternalSigningAsync(scenario, cancellationToken);
+        using var key = ECDsa.Create(ECCurve.NamedCurves.nistP256);
+        var (generated, party) = await ExternalSigningSteps.OnboardAsync(lane.Capability, scenario, key, cancellationToken);
+        await lane.Capability.GrantActAsAsync(party, cancellationToken);
+        var client = lane.Capability.Client;
+        var signed = await PrepareAndSignAsync(client, party, key, generated, scenario, cancellationToken);
+        await client.ExecuteSubmissionAndWaitAsync(signed, cancellationToken: cancellationToken);
+        var synchronizer = await ExternalSigningFlow.ResolveSynchronizerAsync(client, cancellationToken);
+
+        var keys = await client.GetJwksAsync(
+            synchronizer, party, cancellationToken: cancellationToken);
+
+        keys.Should().NotBeEmpty("an external party is onboarded with the signing key its topology names");
+        foreach (var jwk in keys)
+        {
+            using var parsed = JsonDocument.Parse(jwk);
+            parsed.RootElement.ValueKind.Should().Be(JsonValueKind.Object);
+            parsed.RootElement.TryGetProperty("kty", out var keyType).Should().BeTrue("RFC 7517 requires kty");
+            keyType.GetString().Should().NotBeNullOrWhiteSpace();
+        }
+    }
+
+    internal static async Task<SignedSubmission> PrepareAndSignAsync(
         ICantonLedgerClient client,
         Party party,
         ECDsa key,
@@ -176,28 +246,13 @@ public abstract class LedgerExternalSigningParityTests
         ExternalSigningScenario scenario,
         CancellationToken cancellationToken)
     {
-        var prepared = await client.PrepareSubmissionAsync(
-            CommandsSubmission.Single(CreateCommand.For(new Marker(party)))
-                .WithActAs(party)
-                .WithCommandId(new CommandId(Guid.NewGuid().ToString())),
-            cancellationToken: cancellationToken);
+        var prepared = await ExternalSigningFlow.PrepareMarkerAsync(client, party, cancellationToken);
 
         prepared.PreparedTransaction.Length.Should().BeGreaterThan(0);
         ExternalSigningSteps.RecomputedHashHex(prepared).Should().Be(Convert.ToHexStringLower(prepared.Hash.Span));
 
-        return Sign(prepared, party, key, generated, scenario);
+        return ExternalSigningFlow.SignSubmission(prepared, party, key, generated, scenario.SubmissionId);
     }
-
-    private static SignedSubmission Sign(
-        PreparedSubmission prepared,
-        Party party,
-        ECDsa key,
-        ExternalPartyTopology generated,
-        ExternalSigningScenario scenario) =>
-        new(
-            prepared,
-            [new PartySignatures(party, [ExternalSigningSteps.Sign(key, prepared.Hash, generated.PublicKeyFingerprint)])],
-            scenario.SubmissionId);
 
     private static async Task<CompletionStreamEvent.CommandAccepted?> FindAcceptedCompletionAsync(
         CapabilityLane<ExternalSigningCapability> lane,

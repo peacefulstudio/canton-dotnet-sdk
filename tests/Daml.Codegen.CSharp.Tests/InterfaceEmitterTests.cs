@@ -60,7 +60,7 @@ public class InterfaceEmitterTests
         var resolution = RealResolution.Of(Package(module), options, dependencies ?? []);
         var context = resolution.Context;
         var resolver = resolution.Resolver;
-        var mapper = new DamlTypeMapper(context, resolver);
+        var mapper = new DamlTypeMapper(context, resolver, new CodeGenOptions());
         var choiceEmitter = new ChoiceEmitter(context, resolver, options, mapper, new PartyAnalysis());
         var emitter = new InterfaceEmitter(context, mapper, resolver, choiceEmitter, options);
         var sb = new StringBuilder();

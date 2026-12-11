@@ -6,6 +6,7 @@ using Daml.Runtime.Commands;
 using Daml.Runtime.Contracts;
 using Daml.Runtime.Data;
 using AwesomeAssertions;
+using Daml.Ledger.Abstractions;
 using Xunit;
 
 namespace Canton.Ledger.Abstractions.Tests;
@@ -61,13 +62,31 @@ public class TransactionResultExerciseExtensionsTests
     }
 
     [Fact]
-    public void ExerciseResult_propagates_NotSupportedException_for_unsupported_TReturn()
+    public void ExerciseResult_wraps_the_NotSupportedException_for_unsupported_TReturn_in_a_committed_LedgerOperationException()
     {
         var result = MakeResult(("GetTrailingTwap", new DamlNumeric(1m)));
 
         var act = () => result.ExerciseResult<Uri>("GetTrailingTwap");
 
-        act.Should().Throw<NotSupportedException>();
+        var thrown = act.Should().Throw<LedgerOperationException>().Which;
+        thrown.CommitState.Should().Be(CommitState.Committed);
+        thrown.UpdateId.Should().Be("u1");
+        thrown.InnerException.Should().BeOfType<NotSupportedException>();
+    }
+
+    [Fact]
+    public void ExerciseResult_throws_a_committed_LedgerOperationException_carrying_the_update_id_when_the_result_overflows_decimal()
+    {
+        DamlNumeric.TryParseCanonical("12345678901234567890.1234567891", out var oversize).Should().BeTrue();
+        var result = MakeResult(("GetTrailingTwap", oversize));
+
+        var act = () => result.ExerciseResult<decimal>("GetTrailingTwap");
+
+        var thrown = act.Should().Throw<LedgerOperationException>().Which;
+        thrown.CommitState.Should().Be(CommitState.Committed);
+        thrown.UpdateId.Should().Be("u1");
+        thrown.Message.Should().Contain("committed").And.Contain("u1");
+        thrown.GetBaseException().Should().BeOfType<OverflowException>();
     }
 
     [Fact]
@@ -194,13 +213,16 @@ public class TransactionResultExerciseExtensionsTests
     }
 
     [Fact]
-    public void AllExerciseResults_propagates_NotSupportedException_for_unsupported_TReturn()
+    public void AllExerciseResults_wraps_the_NotSupportedException_for_unsupported_TReturn_in_a_committed_LedgerOperationException()
     {
         var result = MakeResult(("GetTrailingTwap", new DamlNumeric(1m)));
 
         var act = () => result.AllExerciseResults<Uri>("GetTrailingTwap");
 
-        act.Should().Throw<NotSupportedException>();
+        var thrown = act.Should().Throw<LedgerOperationException>().Which;
+        thrown.CommitState.Should().Be(CommitState.Committed);
+        thrown.UpdateId.Should().Be("u1");
+        thrown.InnerException.Should().BeOfType<NotSupportedException>();
     }
 
     private static TransactionResult MakeResult(params (string ChoiceName, DamlValue Result)[] exercised)

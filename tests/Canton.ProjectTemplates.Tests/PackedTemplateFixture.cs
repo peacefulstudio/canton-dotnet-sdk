@@ -3,6 +3,7 @@
 
 using System.Xml.Linq;
 using Daml.Codegen.MSBuild.TestSupport;
+using Daml.Codegen.Tests.Shared;
 using Xunit;
 
 namespace Canton.ProjectTemplates.Tests;
@@ -16,11 +17,16 @@ public sealed class PackedTemplateFixture : IAsyncLifetime
     private readonly string _scratchDirectory =
         Path.Combine(Path.GetTempPath(), $"canton-project-templates-{Guid.NewGuid():N}");
 
+    private readonly string? _preparedFeedDirectory =
+        PreparedTemplateFeed.DirectoryFrom(Environment.GetEnvironmentVariable(PreparedTemplateFeed.DirectoryVariable));
+
     public string RepoRoot { get; } = MsBuildProcessRunner.LocateRepoRoot(AnchorProjectDirectoryName);
 
-    public string FeedDirectory => Path.Combine(_scratchDirectory, "feed");
+    public string FeedDirectory => _preparedFeedDirectory ?? Path.Combine(_scratchDirectory, "feed");
 
     public string HiveDirectory => Path.Combine(_scratchDirectory, "hive");
+
+    public string PackagesDirectory => Path.Combine(_scratchDirectory, "packages");
 
     public string SdkVersion => XDocument
         .Load(Path.Combine(RepoRoot, "Directory.Build.props"))
@@ -38,21 +44,35 @@ public sealed class PackedTemplateFixture : IAsyncLifetime
             return;
         }
 
-        Directory.CreateDirectory(FeedDirectory);
-        foreach (var packageId in PublishedPackageIds())
+        if (_preparedFeedDirectory is { } preparedFeed)
         {
-            var csproj = Path.Combine(RepoRoot, "src", packageId, $"{packageId}.csproj");
-            var artifactsPath = Path.Combine(_scratchDirectory, "artifacts");
-            var pack = await MsBuildProcessRunner.RunProcessAsync(
-                "dotnet",
-                $"pack \"{csproj}\" -c Release --artifacts-path \"{artifactsPath}\" -o \"{FeedDirectory}\"",
-                RepoRoot);
-            RequireSuccess($"dotnet pack of {packageId}", pack);
+            PreparedTemplateFeed.RequireComplete(preparedFeed, PublishedPackageIds(), SdkVersion);
+        }
+        else
+        {
+            await PackPublishedPackagesAsync();
         }
 
         var install = await RunDotnetNewAsync($"install \"{TemplatePackagePath()}\"");
         RequireSuccess("dotnet new install of the packed template", install);
     }
+
+    private async Task PackPublishedPackagesAsync()
+    {
+        var packScript = ForBash(Path.Combine(RepoRoot, "scripts", "pack-template-feed.sh"));
+        var feed = ForBash(FeedDirectory);
+        var artifactsPath = ForBash(Path.Combine(_scratchDirectory, "artifacts"));
+        foreach (var packageId in PublishedPackageIds())
+        {
+            var pack = await MsBuildProcessRunner.RunProcessAsync(
+                BashExecutable.Path,
+                $"\"{packScript}\" \"{feed}\" \"{artifactsPath}\" {packageId}",
+                RepoRoot);
+            RequireSuccess($"dotnet pack of {packageId}", pack);
+        }
+    }
+
+    private static string ForBash(string path) => path.Replace('\\', '/');
 
     public ValueTask DisposeAsync()
     {
@@ -93,6 +113,9 @@ public sealed class PackedTemplateFixture : IAsyncLifetime
             <add key="local-sdk" value="{FeedDirectory}" />
             <add key="nuget.org" value="https://api.nuget.org/v3/index.json" />
           </packageSources>
+          <config>
+            <add key="globalPackagesFolder" value="{PackagesDirectory}" />
+          </config>
         </configuration>
         """;
 

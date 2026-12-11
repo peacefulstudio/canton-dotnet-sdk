@@ -80,8 +80,10 @@ public sealed partial class CantonAppTemplateTests(PackedTemplateFixture fixture
             Assert.Skip("no LocalNet is reachable: CANTON_LOCALNET_A_VALIDATOR_1_GRPC_URL is not set");
         }
         var project = await fixture.InstantiateAsync(ProjectName);
+        var build = await MsBuildProcessRunner.RunProcessAsync("dotnet", "build App --disable-build-servers -maxcpucount:1", project);
+        PackedTemplateFixture.RequireSuccess("dotnet build of the instantiated template beside LocalNet", build);
 
-        var run = await MsBuildProcessRunner.RunProcessAsync("dotnet", "run --project App", project);
+        var run = await MsBuildProcessRunner.RunProcessAsync("dotnet", "run --project App --no-build", project);
 
         await RevokeActAsRightOfAuthorAsync(run.StdOut);
         PackedTemplateFixture.RequireSuccess("dotnet run of the instantiated template against LocalNet", run);

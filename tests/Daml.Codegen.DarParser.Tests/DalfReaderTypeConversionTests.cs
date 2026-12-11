@@ -497,6 +497,7 @@ public sealed class DalfReaderTypeConversionTests
                     Observers = DalfTestFixtures.DeclaredNoParties(),
                     NameInternedStr = builder.Intern("Ch"),
                     ArgBinder = new VarWithType { Type = tooDeep },
+                    RetType = DalfTestFixtures.UnitType(),
                 });
                 module.Templates.Add(deepArgument);
                 break;
@@ -510,6 +511,7 @@ public sealed class DalfReaderTypeConversionTests
                     Controllers = DalfTestFixtures.DeclaredNoParties(),
                     Observers = DalfTestFixtures.DeclaredNoParties(),
                     NameInternedStr = builder.Intern("Ch"),
+                    ArgBinder = DalfTestFixtures.UnitArgumentBinder(),
                     RetType = tooDeep,
                 });
                 module.Templates.Add(deepResult);

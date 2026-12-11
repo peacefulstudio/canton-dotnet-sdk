@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 
 using Daml.Runtime;
+using Daml.Runtime.Data;
 using Daml.Runtime.Outcomes;
 using Daml.Runtime.Streams;
 
@@ -25,7 +26,9 @@ internal abstract record SnapshotArm<TRow>
     internal sealed record Unclassified(
         UnclassifiedKind Kind,
         string? RawKind,
-        LedgerOffset? Offset) : SnapshotArm<TRow>;
+        LedgerOffset? Offset,
+        string? ContractId,
+        Identifier? TemplateId) : SnapshotArm<TRow>;
 
     internal sealed record Unrecognised(string EntryTypeName) : SnapshotArm<TRow>;
 }

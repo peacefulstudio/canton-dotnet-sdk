@@ -10,7 +10,7 @@
  option csharp_namespace = "Com.Daml.Ledger.Api.V2";
  option java_outer_classname = "UpdateServiceOuterClass";
  option java_package = "com.daml.ledger.api.v2";
-@@ -34,15 +36,30 @@
+@@ -34,21 +36,41 @@
    //
    // - ACS delta: a requesting party must be a stakeholder of an event for it to be included.
    // - ledger effects: a requesting party must be a witness of an event for it to be included.
@@ -44,7 +44,19 @@
  
    // Look up an update by its transaction hash.
    // This is only available for updates received after upgrading to Canton version 3.6.
-@@ -56,7 +73,12 @@
+   // If there is no update with this transaction hash, or all the events are filtered,
+   // or the update was populated before upgrading to Canton version 3.6, an UPDATE_NOT_FOUND error will be raised.
+-  rpc GetUpdateByHash(GetUpdateByHashRequest) returns (GetUpdateResponse);
++  rpc GetUpdateByHash(GetUpdateByHashRequest) returns (GetUpdateResponse) {
++    option (google.api.http) = {
++      post: "/v2/updates/update-by-hash"
++      body: "*"
++    };
++  }
+ 
+   // Read a page of ledger's filtered updates. It returns the event types in accordance with
+   // the specified contents and filters.
+@@ -56,7 +78,12 @@
    //
    // - ACS delta: an event is included only if the requesting party is a stakeholder.
    // - ledger effects: an event is included if the requesting party is a witness.
@@ -58,7 +70,7 @@
  }
  
  message GetUpdatesRequest {
-@@ -99,11 +121,16 @@
+@@ -99,11 +126,16 @@
    // The update that matches the filter in the request.
    //
    // Required
@@ -79,7 +91,7 @@
    }
  }
  
-@@ -149,11 +176,7 @@
+@@ -149,11 +181,7 @@
    // The update that matches the filter in the request.
    //
    // Required

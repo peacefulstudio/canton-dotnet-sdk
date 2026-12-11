@@ -1,6 +1,10 @@
 // Copyright 2026 Peaceful Studio OÜ
 // SPDX-License-Identifier: Apache-2.0
 
+using System.Collections.Frozen;
+using LedgerNamespaces = Daml.Ledger.Abstractions.LedgerNamespaces;
+using RuntimeNamespaces = Daml.Runtime.RuntimeNamespaces;
+
 namespace Daml.Codegen.CSharp.CodeGen;
 
 /// <summary>
@@ -27,14 +31,32 @@ internal sealed record EmittedModule(
 /// declares <c>A.B.C</c> along the way and collides with a type <c>C</c> of module
 /// <c>A.B</c>. Both checks span every package the run emits, because a prefix on the main
 /// package can make one of its modules coincide with a dependency's, and a dependency's
-/// namespace can spell a main-package type's name.
+/// namespace can spell a main-package type's name. The namespaces of <c>Daml.Runtime</c> and
+/// <c>Daml.Ledger.Abstractions</c> the generated code references take part in the second
+/// check too, with their ancestors, because a type spelled like one of them breaks every
+/// reference to it.
 /// </summary>
 internal static class ModuleNamespaceGuards
 {
+    private static readonly FrozenSet<string> ReferencedNamespaces = new[]
+        {
+            RuntimeNamespaces.Data,
+            RuntimeNamespaces.Contracts,
+            RuntimeNamespaces.Commands,
+            RuntimeNamespaces.Stdlib,
+            RuntimeNamespaces.Outcomes,
+            RuntimeNamespaces.Serialization,
+            LedgerNamespaces.Abstractions,
+            LedgerNamespaces.AbstractionsExtensions,
+        }
+        .SelectMany(Identifiers.NamespaceWithAncestors)
+        .ToFrozenSet(StringComparer.Ordinal);
+
     /// <summary>
     /// Throws a <see cref="CodegenException"/> when any two of <paramref name="modules"/> share a
     /// namespace, or when a namespace any module emits or implies as an ancestor equals the fully
-    /// qualified name of a type another module emits. The first such collision is reported, naming
+    /// qualified name of a type another module emits, or a namespace the generated code references
+    /// equals the fully qualified name of an emitted type. The first such collision is reported, naming
     /// every module involved in it, ordered by package and then by module so the same modules
     /// always produce the same message whatever order they reach the emitter in.
     /// </summary>
@@ -71,6 +93,7 @@ internal static class ModuleNamespaceGuards
             foreach (var typeName in declaring.TopLevelTypeNames.Order(StringComparer.Ordinal))
             {
                 var fullyQualifiedTypeName = $"{declaring.Namespace}.{typeName}";
+                RequireNotAReferencedNamespace(declaring, typeName, fullyQualifiedTypeName);
                 if (!declarersByNamespace.Contains(fullyQualifiedTypeName))
                 {
                     continue;
@@ -84,6 +107,20 @@ internal static class ModuleNamespaceGuards
                     "C# does not allow a namespace and a type to share a fully qualified name (CS0101). Rename the module or the type.");
             }
         }
+    }
+
+    private static void RequireNotAReferencedNamespace(EmittedModule declaring, string typeName, string fullyQualifiedTypeName)
+    {
+        if (!ReferencedNamespaces.Contains(fullyQualifiedTypeName))
+        {
+            return;
+        }
+
+        throw new CodegenException(
+            $"The C# namespace '{fullyQualifiedTypeName}' is referenced by the generated code and is also the fully qualified name of type " +
+            $"{typeName} declared by Daml module {Describe(declaring)} (namespace '{declaring.Namespace}'). " +
+            "C# does not allow a namespace and a type to share a fully qualified name: the generated code's references to the namespace " +
+            "would no longer compile. Rename the module or the type.");
     }
 
     private static ILookup<string, EmittedModule> DeclarersByNamespace(IReadOnlyList<EmittedModule> modules) =>

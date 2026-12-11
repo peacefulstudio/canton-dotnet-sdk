@@ -395,6 +395,33 @@ public class GrpcTransactionResultProjectorTests
         result.CreatedContracts.Should().ContainSingle().Which.NodeId.Should().Be(4);
     }
 
+    [Fact]
+    public void ExerciseResult_on_a_projected_transaction_whose_Numeric_return_overflows_decimal_throws_a_committed_LedgerOperationException()
+    {
+        var exercised = new ProtoExercisedEvent
+        {
+            ContractId = "00factory",
+            PackageName = "richtypes-h07285b495f9e",
+            TemplateId = new ProtoIdentifier
+            {
+                PackageId = "3acb9f11503a1c56db40eb057c7f630247329f66bde28d381d31955a1b334a2c",
+                ModuleName = "SubmitShapes",
+                EntityName = "EphemeralFactory",
+            },
+            Choice = "Churn",
+            ChoiceArgument = new ProtoValue { Unit = new Google.Protobuf.WellKnownTypes.Empty() },
+            ExerciseResult = new ProtoValue { Numeric = "12345678901234567890.1234567891" },
+        };
+        var result = GrpcTransactionResultProjector.Project(TransactionWith(exercised));
+
+        var act = () => result.ExerciseResult<decimal>("Churn");
+
+        var thrown = act.Should().Throw<Daml.Ledger.Abstractions.LedgerOperationException>().Which;
+        thrown.CommitState.Should().Be(Daml.Ledger.Abstractions.CommitState.Committed);
+        thrown.UpdateId.Should().Be("u-exercised");
+        thrown.InnerException.Should().BeOfType<OverflowException>();
+    }
+
     private static ProtoExercisedEvent ExercisedWithUnitPayloads() => new()
     {
         ContractId = "00holding",

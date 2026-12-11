@@ -2,13 +2,14 @@
 // SPDX-License-Identifier: Apache-2.0
 
 using AwesomeAssertions;
+using Com.Daml.Ledger.Api.V2;
 using Daml.Ledger.Abstractions;
+using Daml.Runtime;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Diagnostics.HealthChecks;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using NSubstitute;
-using NSubstitute.ExceptionExtensions;
 using Xunit;
 
 namespace Canton.Ledger.Grpc.Client.Tests;
@@ -46,14 +47,12 @@ public class HealthCheckBuilderExtensionsTests
     public async Task AddLedgerClient_health_check_logs_the_failed_probe_to_the_registered_ILoggerFactory()
     {
         var loggerFactory = new CapturingLoggerFactory();
-        var ledgerClient = Substitute.For<ILedgerClient>();
-        ledgerClient.GetLedgerEndAsync(Arg.Any<TimeSpan?>(), Arg.Any<CancellationToken>())
-            .ThrowsAsync(new InvalidOperationException("Connection refused"));
+        var unreachable = new CannedResponseCallInvoker(_ => throw new InvalidOperationException("Connection refused"));
 
         var services = new ServiceCollection();
         services.AddSingleton<ILoggerFactory>(loggerFactory);
         services.AddSingleton(typeof(ILogger<>), typeof(Logger<>));
-        services.AddSingleton(ledgerClient);
+        services.AddSingleton(GrpcClientHarness.CreateClients(unreachable).Ledger);
         services.AddHealthChecks().AddLedgerClient();
 
         var provider = services.BuildServiceProvider();
@@ -69,6 +68,33 @@ public class HealthCheckBuilderExtensionsTests
             r.Category == typeof(LedgerHealthCheck).FullName
             && r.Level == LogLevel.Warning
             && r.Message.Contains("Ledger health check failed"));
+    }
+
+    [Fact]
+    public async Task AddLedgerClient_health_check_probes_the_gRPC_adapter_when_another_transport_won_ILedgerClient()
+    {
+        var otherTransport = Substitute.For<ILedgerClient>();
+        otherTransport.GetLedgerEndAsync(Arg.Any<TimeSpan?>(), Arg.Any<CancellationToken>())
+            .Returns(LedgerOffset.At(42));
+        var grpcStub = CannedResponseCallInvoker.Answering(new GetLedgerEndResponse { Offset = 7L });
+
+        var services = new ServiceCollection();
+        services.AddSingleton(otherTransport);
+        services.AddSingleton(GrpcClientHarness.CreateClients(grpcStub).Ledger);
+        services.AddHealthChecks().AddLedgerClient();
+
+        var provider = services.BuildServiceProvider();
+        var registration = provider.GetRequiredService<IOptions<HealthCheckServiceOptions>>()
+            .Value.Registrations.Single();
+        var healthCheck = registration.Factory(provider);
+
+        var result = await healthCheck.CheckHealthAsync(
+            new HealthCheckContext { Registration = registration },
+            TestContext.Current.CancellationToken);
+
+        result.Data.Should().ContainKey("ledgerEnd").WhoseValue.Should().Be(7L);
+        grpcStub.RecordedCalls.Should().Equal("/com.daml.ledger.api.v2.StateService/GetLedgerEnd");
+        await otherTransport.DidNotReceive().GetLedgerEndAsync(Arg.Any<TimeSpan?>(), Arg.Any<CancellationToken>());
     }
 
     [Fact]

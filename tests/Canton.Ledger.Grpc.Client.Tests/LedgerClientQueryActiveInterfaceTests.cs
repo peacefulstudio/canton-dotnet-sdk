@@ -311,7 +311,11 @@ public sealed class LedgerClientQueryActiveInterfaceTests : IDisposable
             ActAs, unreadableRows: UnreadableRows.Return, cancellationToken: TestContext.Current.CancellationToken);
 
         holdings.Should().BeEmpty();
-        holdings.Unreadable.Should().Equal(new UnreadableRow(UnclassifiedKind.DecodeFailure, null, LedgerOffset.At(41)));
+        holdings.Unreadable.Should().Equal(new UnreadableRow(UnclassifiedKind.DecodeFailure, null, LedgerOffset.At(41))
+        {
+            ContractId = "00impl",
+            TemplateId = new Daml.Runtime.Data.Identifier("impl-pkg", "Token.Impl", "Asset"),
+        });
     }
 
     [Theory]

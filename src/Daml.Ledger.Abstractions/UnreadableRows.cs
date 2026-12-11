@@ -21,7 +21,14 @@ public enum UnreadableRows
 
     /// <summary>
     /// Keep draining and hand each unclassified row back on <see cref="ActiveSnapshot{TRow}.Unreadable"/>,
-    /// so the readable rows are returned alongside a record of what could not be read.
+    /// so the readable rows are returned alongside a record of what could not be read, each naming
+    /// its <see cref="UnreadableRow.ContractId"/> and <see cref="UnreadableRow.TemplateId"/> where
+    /// the participant reported them.
     /// </summary>
+    /// <remarks>
+    /// The safer choice for an interface query: its rows come from whichever templates implement the
+    /// interface, often ones a counterparty controls, so under <see cref="Fail"/> one unreadable
+    /// counterparty contract fails the whole query.
+    /// </remarks>
     Return,
 }

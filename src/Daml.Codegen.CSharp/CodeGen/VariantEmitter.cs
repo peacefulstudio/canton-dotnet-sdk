@@ -35,7 +35,7 @@ internal sealed class VariantEmitter(
 
         var qualifiedDamlValue = TypeReferenceQualifier.Qualify(RuntimeTypeNames.DamlValue);
         var toVariantParameters = EmitterHelpers.SerializeConverterParameters(dataType.TypeParams, qualifiedDamlValue);
-        var fromVariantConverters = EmitterHelpers.DeserializeConverterParametersWithAbsences(dataType.TypeParams, qualifiedDamlValue);
+        var fromVariantConverters = EmitterHelpers.DeserializeConverterParametersWithAbsences(dataType.TypeParams, qualifiedDamlValue, options);
         var fromVariantParameters = $"{TypeReferenceQualifier.Qualify(RuntimeTypeNames.DamlVariant)} variant{Prefixed(fromVariantConverters)}";
         var delegates = EmitterHelpers.ConverterNameMap(dataType.TypeParams);
         var fromVariantDelegates = EmitterHelpers.ConverterNameMapWithAbsences(dataType.TypeParams);
@@ -182,7 +182,8 @@ internal sealed class VariantEmitter(
             : EmitterHelpers.JsonReaderParametersWithAbsences(
                 dataType.TypeParams,
                 DamlTypeMapper.DamlLfElementReaderQualifiedName,
-                TypeReferenceQualifier.Qualify(RuntimeTypeNames.DamlValue));
+                TypeReferenceQualifier.Qualify(RuntimeTypeNames.DamlValue),
+                options);
         var typeVarReaders = EmitterHelpers.ReaderNameMapWithAbsences(dataType.TypeParams);
         var damlVariantRef = TypeReferenceQualifier.Qualify(RuntimeTypeNames.DamlVariant);
         var parameters = "global::System.Text.Json.JsonElement json, "

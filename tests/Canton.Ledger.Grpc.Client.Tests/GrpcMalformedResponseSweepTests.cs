@@ -87,6 +87,8 @@ public sealed class GrpcMalformedResponseSweepTests : MalformedResponseSweepTest
         ("GetLedgerEndAsync(2)", MalformedField.OffsetNegative) => new GetLedgerEndResponse { Offset = -1 },
         ("GetLatestPrunedOffsetsAsync(2)", MalformedField.OffsetNegative) =>
             new GetLatestPrunedOffsetsResponse { ParticipantPrunedUpToInclusive = -1 },
+        ("ConvertRecordTimeToOffsetAsync(4)", MalformedField.OffsetNegative) =>
+            new ConvertRecordTimeToOffsetResponse { Offset = -1 },
         ("GetActiveContractsPageAsync(7)", MalformedField.OffsetNegative) =>
             new GetActiveContractsPageResponse { ActiveAtOffset = -1 },
         ("SubmitAndWaitAsync(4)", MalformedField.OffsetNegative) =>
@@ -94,8 +96,11 @@ public sealed class GrpcMalformedResponseSweepTests : MalformedResponseSweepTest
         ("ExecuteSubmissionAndWaitAsync(3)", MalformedField.OffsetNegative) =>
             new Interactive.ExecuteSubmissionAndWaitResponse { UpdateId = "u-1", CompletionOffset = -1 },
 
-        ("GetUpdateByOffsetAsync(4)" or "GetUpdateByIdAsync(4)" or "GetUpdateTreeByOffsetAsync(4)", _) =>
+        ("GetUpdateByOffsetAsync(4)" or "GetUpdateByIdAsync(4)" or "GetUpdateByHashAsync(4)" or "GetUpdateTreeByOffsetAsync(4)", _) =>
             new GetUpdateResponse { Transaction = TransactionMalformedIn(field) },
+        ("GetCompletionByHashAsync(3)", MalformedField.ResultMissing) => new GetCompletionByHashResponse(),
+        ("GetCompletionByHashAsync(3)", MalformedField.OffsetNegative) =>
+            new GetCompletionByHashResponse { AcceptedCompletion = new Completion { CommandId = "cmd-1", UpdateId = "u-1", Offset = -1 } },
         ("ExecuteSubmissionAndWaitForTransactionAsync(4)", MalformedField.ResultMissing) =>
             new Interactive.ExecuteSubmissionAndWaitForTransactionResponse(),
         ("ExecuteSubmissionAndWaitForTransactionAsync(4)", _) =>

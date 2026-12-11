@@ -9,6 +9,7 @@
 
   <ItemGroup>
     <Compile Include="..\Shared\MSBuild\MsBuildProcessRunner.cs" Link="Shared\MsBuildProcessRunner.cs" />
+    <Compile Include="..\Shared\Bash\*.cs" Link="Shared\%(Filename)%(Extension)" />
   </ItemGroup>
 
   <ItemGroup>

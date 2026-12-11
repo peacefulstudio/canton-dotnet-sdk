@@ -382,6 +382,23 @@ public abstract record ContractStreamEvent<T>
         /// </summary>
         public string? RawKind { get; } = UnclassifiedRawKind.Validated(
             Kind, RawKind, UnclassifiedRawKind.EventSubject, nameof(RawKind));
+
+        /// <summary>
+        /// The id of the contract the event stands for, as the transport reported it, so a
+        /// consumer can log, skip or read untyped the contract it could not project; <c>null</c>
+        /// when the event named no contract — an unrecognised variant, or an update whose own
+        /// offset could not be read.
+        /// </summary>
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public string? ContractId { get; init; }
+
+        /// <summary>
+        /// The template of the contract the event stands for, as the transport reported it — on an
+        /// interface subscription the implementing template, not the interface; <c>null</c> when
+        /// the event named none.
+        /// </summary>
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public Identifier? TemplateId { get; init; }
     }
 }
 

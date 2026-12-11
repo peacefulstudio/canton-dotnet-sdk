@@ -3,6 +3,7 @@
 
 using System.Net;
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using AwesomeAssertions;
 using Canton.Ledger.Abstractions;
 using Canton.Ledger.Testing.Helpers;
@@ -161,6 +162,348 @@ public sealed class RestLedgerClientTypedReadsTests : IDisposable
 
         pruned.ParticipantPrunedUpToInclusive.Should().Be(LedgerOffset.At(17));
         pruned.AllDivulgedContractsPrunedUpToInclusive.Should().Be(LedgerOffset.At(0));
+    }
+
+    [Fact]
+    public async Task ConvertRecordTimeToOffsetAsync_sends_the_record_time_and_synchronizer_as_query_parameters_and_reads_the_offset()
+    {
+        var transport = new RecordingHttpHandler().WithResponse(HttpStatusCode.OK, """{"offset": "123"}""");
+
+        var offset = await ClientWith(transport).ConvertRecordTimeToOffsetAsync(
+            new DateTimeOffset(2026, 11, 4, 10, 5, 7, 500, TimeSpan.FromHours(-3)),
+            new SynchronizerId("global-domain::1220aa"),
+            cancellationToken: TestContext.Current.CancellationToken);
+
+        offset.Should().Be(LedgerOffset.At(123));
+        transport.LastRequest!.Method.Should().Be(HttpMethod.Get);
+        transport.LastRequest.RequestUri!.PathAndQuery.Should().Be(
+            "/v2/state/convert-record-time-to-offset?record-time=2026-11-04T13%3A05%3A07.5Z&synchronizer-id=global-domain%3A%3A1220aa");
+    }
+
+    [Theory]
+    [InlineData("RECORD_TIME_NOT_OBSERVED_YET", "12", DamlErrorCategory.InvalidGivenCurrentSystemStateSeekAfterEnd)]
+    [InlineData("RECORD_TIME_NOT_FOUND", "11", DamlErrorCategory.InvalidGivenCurrentSystemStateResourceMissing)]
+    public async Task ConvertRecordTimeToOffsetAsync_surfaces_a_participant_rejection_with_its_error_id_as_a_not_committed_failure(
+        string errorId, string wireCategory, DamlErrorCategory expectedCategory)
+    {
+        var transport = new RecordingHttpHandler().WithResponse(
+            HttpStatusCode.BadRequest,
+            $$"""
+            {
+              "code": "{{errorId}}",
+              "cause": "record time rejected",
+              "correlationId": null,
+              "traceId": null,
+              "context": {},
+              "resources": [],
+              "errorCategory": {{wireCategory}},
+              "grpcCodeValue": null,
+              "retryInfo": null,
+              "definiteAnswer": null
+            }
+            """);
+
+        var act = () => ClientWith(transport).ConvertRecordTimeToOffsetAsync(
+            DateTimeOffset.UnixEpoch, new SynchronizerId("sync::a"), cancellationToken: TestContext.Current.CancellationToken);
+
+        var thrown = (await act.Should().ThrowAsync<LedgerOperationException>()).Which;
+        thrown.ErrorId.Should().Be(errorId);
+        thrown.Category.Should().Be(expectedCategory);
+        thrown.CommitState.Should().Be(CommitState.NotCommitted);
+    }
+
+    [Fact]
+    public void ConvertRecordTimeToOffsetAsync_rejects_a_default_synchronizer_id_at_the_call()
+    {
+        var client = ClientWith(new RecordingHttpHandler().WithResponse(HttpStatusCode.OK, """{"offset": "1"}"""));
+
+        var act = () => { _ = client.ConvertRecordTimeToOffsetAsync(DateTimeOffset.UnixEpoch, default); };
+
+        act.Should().Throw<InvalidOperationException>();
+    }
+
+    private const string TransactionByHashBody =
+        """
+        {"update": {"Transaction": {"value": {"updateId": "upd-9", "commandId": "cmd-9", "offset": "9", "events": []}}}}
+        """;
+
+    private static string NotFoundBody(string errorId) =>
+        $$"""
+        {
+          "code": "{{errorId}}",
+          "cause": "nothing for the hash",
+          "correlationId": null,
+          "traceId": null,
+          "context": {},
+          "resources": [],
+          "errorCategory": 11,
+          "grpcCodeValue": null,
+          "retryInfo": null,
+          "definiteAnswer": null
+        }
+        """;
+
+    [Fact]
+    public async Task GetUpdateByHashAsync_posts_the_hash_as_base64_with_the_update_format_and_projects_the_transaction()
+    {
+        var transport = new RecordingHttpHandler().WithResponse(HttpStatusCode.OK, TransactionByHashBody);
+
+        var result = await ClientWith(transport).GetUpdateByHashAsync(
+            new byte[] { 0xde, 0xad, 0xbe, 0xef }, Submitter, cancellationToken: TestContext.Current.CancellationToken);
+
+        result.UpdateId.Should().Be("upd-9");
+        result.CompletionOffset.Should().Be(LedgerOffset.At(9));
+        transport.LastRequest!.Method.Should().Be(HttpMethod.Post);
+        transport.LastRequest.RequestUri!.PathAndQuery.Should().Be("/v2/updates/update-by-hash");
+        using var body = JsonDocument.Parse(transport.LastRequestBody!);
+        body.RootElement.GetProperty("transactionHash").GetString().Should().Be("3q2+7w==");
+        body.RootElement.GetProperty("updateFormat").GetProperty("includeTransactions").GetProperty("transactionShape").GetString()
+            .Should().Be("TRANSACTION_SHAPE_LEDGER_EFFECTS");
+        body.RootElement.GetProperty("updateFormat").GetProperty("includeTransactions").GetProperty("eventFormat")
+            .GetProperty("filtersByParty").EnumerateObject().Select(party => party.Name)
+            .Should().BeEquivalentTo("party::alice", "party::bob");
+    }
+
+    [Fact]
+    public async Task GetUpdateByHashAsync_surfaces_UPDATE_NOT_FOUND_as_a_not_committed_failure()
+    {
+        var transport = new RecordingHttpHandler().WithResponse(HttpStatusCode.NotFound, NotFoundBody("UPDATE_NOT_FOUND"));
+
+        var act = () => ClientWith(transport).GetUpdateByHashAsync(
+            new byte[] { 1 }, Submitter, cancellationToken: TestContext.Current.CancellationToken);
+
+        var thrown = (await act.Should().ThrowAsync<LedgerOperationException>()).Which;
+        thrown.ErrorId.Should().Be("UPDATE_NOT_FOUND");
+        thrown.Category.Should().Be(DamlErrorCategory.InvalidGivenCurrentSystemStateResourceMissing);
+        thrown.CommitState.Should().Be(CommitState.NotCommitted);
+    }
+
+    [Fact]
+    public void GetUpdateByHashAsync_rejects_an_empty_hash_at_the_call()
+    {
+        var client = ClientWith(new RecordingHttpHandler().WithResponse(HttpStatusCode.OK, TransactionByHashBody));
+
+        var act = () => { _ = client.GetUpdateByHashAsync(ReadOnlyMemory<byte>.Empty, Submitter); };
+
+        act.Should().Throw<ArgumentException>().Which.ParamName.Should().Be("transactionHash");
+    }
+
+    [Fact]
+    public async Task GetCompletionByHashAsync_posts_the_hash_as_base64_and_projects_an_accepted_completion()
+    {
+        var transport = new RecordingHttpHandler().WithResponse(
+            HttpStatusCode.OK,
+            """{"acceptedCompletion": {"commandId": "cmd-1", "updateId": "update-1", "offset": "21", "status": {"code": 0}}}""");
+
+        var result = await ClientWith(transport).GetCompletionByHashAsync(
+            new byte[] { 0xde, 0xad, 0xbe, 0xef }, cancellationToken: TestContext.Current.CancellationToken);
+
+        transport.LastRequest!.Method.Should().Be(HttpMethod.Post);
+        transport.LastRequest.RequestUri!.PathAndQuery.Should().Be("/v2/commands/completion-by-hash");
+        using var body = JsonDocument.Parse(transport.LastRequestBody!);
+        body.RootElement.EnumerateObject().Select(property => property.Name).Should().Equal("transactionHash");
+        body.RootElement.GetProperty("transactionHash").GetString().Should().Be("3q2+7w==");
+        result.Accepted!.UpdateId.Should().Be("update-1");
+        result.Accepted.Completion.CommandId.Value.Should().Be("cmd-1");
+        result.Accepted.Completion.Offset.Should().Be(LedgerOffset.At(21));
+        result.LastRejected.Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task GetCompletionByHashAsync_projects_the_rejected_completions_in_the_order_the_participant_sent_them()
+    {
+        var transport = new RecordingHttpHandler().WithResponse(
+            HttpStatusCode.OK,
+            """
+            {"lastRejectedCompletions": [
+              {"commandId": "cmd-2", "offset": "30", "status": {"code": 10, "message": "aborted"}},
+              {"commandId": "cmd-1", "offset": "20", "status": {"code": 14, "message": "unavailable"}}
+            ]}
+            """);
+
+        var result = await ClientWith(transport).GetCompletionByHashAsync(
+            new byte[] { 1 }, cancellationToken: TestContext.Current.CancellationToken);
+
+        result.Accepted.Should().BeNull();
+        result.LastRejected.Select(rejected => (rejected.Completion.CommandId.Value, rejected.Completion.Offset, rejected.Status.Code))
+            .Should().Equal(
+                ("cmd-2", LedgerOffset.At(30), 10),
+                ("cmd-1", LedgerOffset.At(20), 14));
+    }
+
+    [Fact]
+    public async Task GetCompletionByHashAsync_projects_the_accepted_and_the_rejected_completions_together()
+    {
+        var transport = new RecordingHttpHandler().WithResponse(
+            HttpStatusCode.OK,
+            """
+            {"acceptedCompletion": {"commandId": "cmd-3", "updateId": "update-3", "offset": "40", "status": {"code": 0}},
+             "lastRejectedCompletions": [{"commandId": "cmd-2", "offset": "30", "status": {"code": 10, "message": "aborted"}}]}
+            """);
+
+        var result = await ClientWith(transport).GetCompletionByHashAsync(
+            new byte[] { 1 }, cancellationToken: TestContext.Current.CancellationToken);
+
+        result.Accepted!.UpdateId.Should().Be("update-3");
+        result.LastRejected.Should().ContainSingle().Which.Completion.CommandId.Value.Should().Be("cmd-2");
+    }
+
+    [Fact]
+    public async Task GetCompletionByHashAsync_surfaces_COMPLETION_NOT_FOUND_as_a_not_committed_failure()
+    {
+        var transport = new RecordingHttpHandler().WithResponse(HttpStatusCode.NotFound, NotFoundBody("COMPLETION_NOT_FOUND"));
+
+        var act = () => ClientWith(transport).GetCompletionByHashAsync(
+            new byte[] { 1 }, cancellationToken: TestContext.Current.CancellationToken);
+
+        var thrown = (await act.Should().ThrowAsync<LedgerOperationException>()).Which;
+        thrown.ErrorId.Should().Be("COMPLETION_NOT_FOUND");
+        thrown.Category.Should().Be(DamlErrorCategory.InvalidGivenCurrentSystemStateResourceMissing);
+        thrown.CommitState.Should().Be(CommitState.NotCommitted);
+    }
+
+    [Fact]
+    public async Task GetCompletionByHashAsync_rejects_an_answer_with_neither_an_accepted_nor_a_rejected_completion_as_undecodable()
+    {
+        var transport = new RecordingHttpHandler().WithResponse(HttpStatusCode.OK, "{}");
+
+        var act = () => ClientWith(transport).GetCompletionByHashAsync(
+            new byte[] { 1 }, cancellationToken: TestContext.Current.CancellationToken);
+
+        var thrown = (await act.Should().ThrowAsync<LedgerOperationException>()).Which;
+        thrown.Status.Should().BeOfType<TransportStatus.UndecodableBody>();
+        thrown.CommitState.Should().Be(CommitState.NotCommitted);
+    }
+
+    [Fact]
+    public async Task GetCompletionByHashAsync_rejects_an_accepted_slot_that_carries_a_rejection_as_undecodable()
+    {
+        var transport = new RecordingHttpHandler().WithResponse(
+            HttpStatusCode.OK,
+            """{"acceptedCompletion": {"commandId": "cmd-1", "offset": "20", "status": {"code": 10, "message": "aborted"}}}""");
+
+        var act = () => ClientWith(transport).GetCompletionByHashAsync(
+            new byte[] { 1 }, cancellationToken: TestContext.Current.CancellationToken);
+
+        var thrown = (await act.Should().ThrowAsync<LedgerOperationException>()).Which;
+        thrown.Status.Should().BeOfType<TransportStatus.UndecodableBody>();
+    }
+
+    [Fact]
+    public void GetCompletionByHashAsync_rejects_an_empty_hash_at_the_call()
+    {
+        var client = ClientWith(new RecordingHttpHandler().WithResponse(HttpStatusCode.OK, "{}"));
+
+        var act = () => { _ = client.GetCompletionByHashAsync(ReadOnlyMemory<byte>.Empty); };
+
+        act.Should().Throw<ArgumentException>().Which.ParamName.Should().Be("transactionHash");
+    }
+
+    [Fact]
+    public async Task GetJwksAsync_requests_the_escaped_synchronizer_and_party_path_and_returns_each_key_object_as_json_text()
+    {
+        var transport = new RecordingHttpHandler().WithResponse(
+            HttpStatusCode.OK,
+            """{"keys": [{"kty": "OKP", "crv": "Ed25519", "x": "a"}, {"kty": "EC", "crv": "P-256", "x": "b", "y": "c"}]}""");
+
+        var keys = await ClientWith(transport).GetJwksAsync(
+            new SynchronizerId("global-domain::1220aa"), new Party("alice::1220bb"), cancellationToken: TestContext.Current.CancellationToken);
+
+        transport.LastRequest!.Method.Should().Be(HttpMethod.Get);
+        transport.LastRequest.RequestUri!.PathAndQuery.Should().Be(
+            "/v2/jose/jwks/synchronizer/global-domain%3A%3A1220aa/party/alice%3A%3A1220bb");
+        keys.Should().HaveCount(2);
+        JsonNode.DeepEquals(JsonNode.Parse(keys[0]), JsonNode.Parse("""{"kty":"OKP","crv":"Ed25519","x":"a"}""")).Should().BeTrue();
+        JsonNode.DeepEquals(JsonNode.Parse(keys[1]), JsonNode.Parse("""{"kty":"EC","crv":"P-256","x":"b","y":"c"}""")).Should().BeTrue();
+    }
+
+    [Fact]
+    public async Task GetJwksAsync_for_an_empty_keys_array_returns_an_empty_list()
+    {
+        var transport = new RecordingHttpHandler().WithResponse(HttpStatusCode.OK, """{"keys": []}""");
+
+        var keys = await ClientWith(transport).GetJwksAsync(
+            new SynchronizerId("sync::a"), Alice, cancellationToken: TestContext.Current.CancellationToken);
+
+        keys.Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task GetJwksAsync_returns_a_key_served_as_a_string_of_JSON_object_text_unchanged()
+    {
+        var transport = new RecordingHttpHandler().WithResponse(HttpStatusCode.OK, """{"keys": ["{\"kty\":\"OKP\"}"]}""");
+
+        var keys = await ClientWith(transport).GetJwksAsync(
+            new SynchronizerId("sync::a"), Alice, cancellationToken: TestContext.Current.CancellationToken);
+
+        keys.Should().Equal("""{"kty":"OKP"}""");
+    }
+
+    [Theory]
+    [InlineData("{}")]
+    [InlineData("""{"keys": null}""")]
+    [InlineData("""{"keys": ["not a key"]}""")]
+    [InlineData("""{"keys": ["[1]"]}""")]
+    public async Task GetJwksAsync_for_a_body_without_a_keys_array_of_objects_fails_as_a_malformed_response(string body)
+    {
+        var transport = new RecordingHttpHandler().WithResponse(HttpStatusCode.OK, body);
+
+        var act = () => ClientWith(transport).GetJwksAsync(
+            new SynchronizerId("sync::a"), Alice, cancellationToken: TestContext.Current.CancellationToken);
+
+        var thrown = (await act.Should().ThrowAsync<LedgerOperationException>()).Which;
+        thrown.CommitState.Should().Be(CommitState.NotCommitted);
+    }
+
+    [Theory]
+    [InlineData("SYNCHRONIZER_NOT_FOUND")]
+    [InlineData("PARTY_SIGNING_KEYS_NOT_FOUND")]
+    public async Task GetJwksAsync_surfaces_a_not_found_rejection_with_its_error_id_as_a_not_committed_failure(string errorId)
+    {
+        var transport = new RecordingHttpHandler().WithResponse(
+            HttpStatusCode.NotFound,
+            $$"""
+            {
+              "code": "{{errorId}}",
+              "cause": "no keys",
+              "correlationId": null,
+              "traceId": null,
+              "context": {},
+              "resources": [],
+              "errorCategory": 11,
+              "grpcCodeValue": null,
+              "retryInfo": null,
+              "definiteAnswer": null
+            }
+            """);
+
+        var act = () => ClientWith(transport).GetJwksAsync(
+            new SynchronizerId("sync::a"), Alice, cancellationToken: TestContext.Current.CancellationToken);
+
+        var thrown = (await act.Should().ThrowAsync<LedgerOperationException>()).Which;
+        thrown.ErrorId.Should().Be(errorId);
+        thrown.Category.Should().Be(DamlErrorCategory.InvalidGivenCurrentSystemStateResourceMissing);
+        thrown.CommitState.Should().Be(CommitState.NotCommitted);
+    }
+
+    [Fact]
+    public void GetJwksAsync_rejects_a_default_synchronizer_id_at_the_call()
+    {
+        var client = ClientWith(new RecordingHttpHandler().WithResponse(HttpStatusCode.OK, """{"keys": []}"""));
+
+        var act = () => { _ = client.GetJwksAsync(default, Alice); };
+
+        act.Should().Throw<InvalidOperationException>();
+    }
+
+    [Fact]
+    public void GetJwksAsync_rejects_a_default_party_at_the_call()
+    {
+        var client = ClientWith(new RecordingHttpHandler().WithResponse(HttpStatusCode.OK, """{"keys": []}"""));
+
+        var act = () => { _ = client.GetJwksAsync(new SynchronizerId("sync::a"), default); };
+
+        act.Should().Throw<InvalidOperationException>();
     }
 
     [Fact]

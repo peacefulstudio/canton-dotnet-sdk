@@ -46,7 +46,7 @@ public class RecordEmitterTests
         var resolution = RealResolution.Of(Package(packageTypes), options);
         var context = resolution.Context;
         var resolver = resolution.Resolver;
-        var mapper = new DamlTypeMapper(context, resolver);
+        var mapper = new DamlTypeMapper(context, resolver, new CodeGenOptions());
         var serialization = new RecordSerializationEmitter(context, resolver, options, mapper);
         var emitter = new RecordEmitter(context, options, serialization);
         var module = new DamlModule
@@ -149,7 +149,7 @@ public class RecordEmitterTests
         var resolution = RealResolution.Of(package, options);
         var context = resolution.Context;
         var resolver = resolution.Resolver;
-        var mapper = new DamlTypeMapper(context, resolver);
+        var mapper = new DamlTypeMapper(context, resolver, new CodeGenOptions());
         var serialization = new RecordSerializationEmitter(context, resolver, options, mapper);
         var emitter = new RecordEmitter(context, options, serialization);
         var target = packageTypes.First(d => d.Name == targetName);

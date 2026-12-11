@@ -216,7 +216,7 @@ public sealed partial class CSharpCodeGenerator(CodeGenOptions options, ILogger<
         var package = context.Package;
         var module = context.Module;
         var moduleNamespace = context.Namespace;
-        var mapper = new DamlTypeMapper(context, resolver);
+        var mapper = new DamlTypeMapper(context, resolver, options);
         var choiceEmitter = new ChoiceEmitter(context, resolver, options, mapper, _party);
         var enumEmitter = new EnumEmitter(options);
         var variantEmitter = new VariantEmitter(context, resolver, options, mapper);

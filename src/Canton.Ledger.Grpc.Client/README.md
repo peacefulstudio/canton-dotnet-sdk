@@ -5,14 +5,14 @@ High-level gRPC client for the Canton Ledger API with integration to `Daml.Runti
 ## Installation
 
 ```bash
-dotnet add package Canton.Ledger.Grpc.Client --version 0.8.2
+dotnet add package Canton.Ledger.Grpc.Client --version 0.8.3
 ```
 
 ## Key Types
 
 | Type | Purpose |
 |------|---------|
-| `ICantonLedgerClient` (from `Canton.Ledger.Abstractions`) | **The type to resolve from the container.** Everything on `ILedgerClient` plus the Canton-only participant operations: `SubmitAsync`, `SubmitReassignmentAsync`, `TrySubmitAndWaitForReassignmentAsync`, `TrySubmitAndWaitForTransactionTreeAsync`, `CompletionStreamAsync`, `GetConnectedSynchronizersAsync`, `GetLedgerApiVersionAsync`, `GetUpdateByOffsetAsync`, `GetUpdateByIdAsync`, `GetDisclosureAsync<T>`, `EstimateTrafficCostAsync`, and typed interface-view queries via `QueryActiveAsync<TInterface, TView>` and `GetEventsByContractIdAsync<TInterface, TView>` |
+| `ICantonLedgerClient` (from `Canton.Ledger.Abstractions`) | **The type to resolve from the container.** Everything on `ILedgerClient` plus the Canton-only participant operations: `SubmitAsync`, `SubmitReassignmentAsync`, `TrySubmitAndWaitForReassignmentAsync`, `TrySubmitAndWaitForTransactionTreeAsync`, `CompletionStreamAsync`, `GetConnectedSynchronizersAsync`, `GetLedgerApiVersionAsync`, `GetUpdateByOffsetAsync`, `GetUpdateByIdAsync`, `GetDisclosureAsync<T>`, `EstimateTrafficCostAsync`, `ConvertRecordTimeToOffsetAsync`, `GetUpdateByHashAsync`, `GetCompletionByHashAsync`, `GetJwksAsync`, and typed interface-view queries via `QueryActiveAsync<TInterface, TView>` and `GetEventsByContractIdAsync<TInterface, TView>` |
 | `ILedgerClient` (from `Daml.Ledger.Abstractions`) | Command operations: `TryCreateAsync`, `TryExerciseAsync`, `SubmitAndWaitAsync`, `TrySubmitAndWaitForTransactionAsync`, `SubscribeAsync`, `SubscribeActiveAsync`, `GetLedgerEndAsync` |
 | `Daml.Ledger.Abstractions.Extensions` | Convenience extension methods on the client interfaces: `ThrowingExercise.ExerciseAsync` (wraps `TryExerciseAsync`, throws on non-`One` outcomes), `CreateByExercise` (`TryCreateOneByExerciseAsync`, `TryCreateManyByExerciseAsync` and their throwing forms), `SingleCommandExtensions.TrySubmitSingleAsync`, `StreamerSnapshot.SnapshotAsync` |
 | `LedgerClient` (concrete, gRPC) | The implementation `AddLedgerClient` registers behind `ICantonLedgerClient` — resolve the interface rather than naming this type. Its raw-stub escape hatch is reached through `IGrpcCallInvokerFactory`, and its `ActivitySource` name through `LedgerActivitySourceNames.GrpcLedgerClient` |
@@ -220,6 +220,10 @@ var users = await adminClient.ListUsersAsync();
 
 ### Raw gRPC Stubs (Escape Hatch)
 
+The typed clients cover 62 of the 65 RPCs in the Ledger API protos this release is built against. The
+three they leave out belong to the experimental `PartyManagementAlphaService`:
+`GeneratePartyTopologyUpdate`, `AuthorizePartyUpdate` and `GetAddPartyStatus`.
+
 For Ledger API services or overloads the typed surface does not cover, opt into
 `IGrpcCallInvokerFactory` (namespace `Canton.Ledger.Grpc.Client.Raw`). Its `CreateCallInvoker()`
 returns a `Grpc.Core.CallInvoker` that reuses the SDK's authentication and deadline
@@ -277,7 +281,7 @@ services.AddLedgerClient(options => options.GrpcAddress = "https://localhost:500
 // Opt-in raw gRPC escape hatch — registers IGrpcCallInvokerFactory only
 services.AddLedgerRawGrpc(configuration.GetSection("Canton:Ledger"));
 
-// Health check — requires ILedgerClient, queries the ledger end to verify connectivity
+// Health check — probes the gRPC client registered above (not whichever transport won ILedgerClient) by querying the ledger end
 services.AddHealthChecks().AddLedgerClient(tags: ["grpc", "ready"]);
 ```
 

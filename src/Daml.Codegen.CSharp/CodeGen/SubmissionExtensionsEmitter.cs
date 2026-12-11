@@ -159,7 +159,7 @@ internal sealed class SubmissionExtensionsEmitter(
         {
             indent.AppendLine($"{TypeReferenceQualifier.Qualify(RuntimeTypeNames.SubmitterInfo)} submitter,");
         }
-        SubmissionParameters.WriteAndCloseSignature(indent);
+        SubmissionParameters.WriteAndCloseSignature(indent, options);
         indent.Dedent();
 
         indent.AppendLine("{");

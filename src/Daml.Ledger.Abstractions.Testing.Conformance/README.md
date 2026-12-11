@@ -18,7 +18,7 @@ required.
 ## Installation
 
 ```bash
-dotnet add package Daml.Ledger.Abstractions.Testing.Conformance --version 0.8.2
+dotnet add package Daml.Ledger.Abstractions.Testing.Conformance --version 0.8.3
 ```
 
 A transport package subclasses it, supplying a client factory and the

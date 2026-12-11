@@ -501,6 +501,14 @@ public partial class DamlTypesTests
     }
 
     [Fact]
+    public void Identifier_Parse_should_throw_ArgumentNullException_on_null()
+    {
+        var act = () => Identifier.Parse(null!);
+
+        act.Should().Throw<ArgumentNullException>().WithParameterName("value");
+    }
+
+    [Fact]
     public void Identifier_ToString_should_return_full_format()
     {
         var id = new Identifier("pkg123", "Module.Name", "Entity");

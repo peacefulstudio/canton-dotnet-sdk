@@ -154,7 +154,10 @@ internal sealed class RecordSerializationEmitter(
             indent.AppendLine($"/// <summary>Creates an instance from a DamlRecord.{AbsenceDocSentence(typeParams)}</summary>");
         }
 
-        var converterParameters = ConverterParameters(indent, typeParams, EmitterHelpers.DeserializeConverterParametersWithAbsences);
+        var converterParameters = ConverterParameters(
+            indent,
+            typeParams,
+            (parameters, qualifiedDamlValue) => EmitterHelpers.DeserializeConverterParametersWithAbsences(parameters, qualifiedDamlValue, options));
         var parameters = $"{TypeReferenceQualifier.Qualify(RuntimeTypeNames.DamlRecord)} record{Prefixed(converterParameters)}";
         var delegates = EmitterHelpers.ConverterNameMapWithAbsences(typeParams);
 
@@ -217,7 +220,8 @@ internal sealed class RecordSerializationEmitter(
             : EmitterHelpers.JsonReaderParametersWithAbsences(
                 typeParams,
                 DamlTypeMapper.DamlLfElementReaderQualifiedName,
-                TypeReferenceQualifier.Qualify(RuntimeTypeNames.DamlValue));
+                TypeReferenceQualifier.Qualify(RuntimeTypeNames.DamlValue),
+                options);
         var typeVarReaders = EmitterHelpers.ReaderNameMapWithAbsences(typeParams);
         var damlRecordRef = TypeReferenceQualifier.Qualify(RuntimeTypeNames.DamlRecord);
         var parameters = "global::System.Text.Json.JsonElement json, "

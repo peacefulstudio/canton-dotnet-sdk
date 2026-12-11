@@ -79,7 +79,7 @@ public class ChoiceEmitterByKeyExerciserTests
         var resolution = RealResolution.Of(package, options);
         var context = resolution.Context;
         var resolver = resolution.Resolver;
-        var mapper = new DamlTypeMapper(context, resolver);
+        var mapper = new DamlTypeMapper(context, resolver, new CodeGenOptions());
         var party = new PartyAnalysis();
         var emitter = new TemplateEmitter(
             context,

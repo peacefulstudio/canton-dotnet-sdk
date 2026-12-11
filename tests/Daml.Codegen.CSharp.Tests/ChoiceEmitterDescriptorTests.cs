@@ -46,7 +46,7 @@ public class ChoiceEmitterDescriptorTests
         RealResolution.Of(package, Options, dependencies);
 
     private static ChoiceEmitter Emitter(PackageEmitContext context, RealResolution resolution) =>
-        new(context, resolution.Resolver, Options, new DamlTypeMapper(context, resolution.Resolver), new PartyAnalysis());
+        new(context, resolution.Resolver, Options, new DamlTypeMapper(context, resolution.Resolver, new CodeGenOptions()), new PartyAnalysis());
 
     private static ChoiceEmitter Emitter(RealResolution resolution) => Emitter(resolution.Context, resolution);
 
