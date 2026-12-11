@@ -10,9 +10,10 @@ Usage:
   localnet-memory-evidence.sh sample <out-dir> <interval-seconds> <max-seconds>
   localnet-memory-evidence.sh collect <out-dir>
 
-sample   Every <interval-seconds>, appends `docker stats` memory for every container to
-         docker-stats.tsv and the postgres server process count to postgres-processes.tsv.
-         Stops by itself after <max-seconds>.
+sample   Appends `docker stats` memory for every container to docker-stats.tsv and the
+         postgres server process count to postgres-processes.tsv. The time between samples
+         is <interval-seconds> plus the time a sample takes. Stops by itself after
+         <max-seconds>.
 collect  Writes memory-cgroups.tsv (docker OOM flag, restart count, memory.max,
          memory.peak and memory.events per container), kernel-oom.log (kernel log lines
          about OOM kills) and kernel-log-status.txt (whether the kernel log was readable).
