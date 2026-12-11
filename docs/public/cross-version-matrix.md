@@ -47,10 +47,7 @@ two kinds:
 
 Each cell:
 
-1. checks out canton-localnet at its ref, raises its Postgres memory limit from 2g to 4g
-   (`.github/scripts/postgres-memory-limit.sh`, failing if the limit cannot be found, and
-   leaving a limit that is already 4g or more alone), and brings the stack up with PQS
-   enabled, then fails unless the running Postgres container really has that limit;
+1. checks out canton-localnet at its ref and brings the stack up with PQS enabled;
 2. reads the participant's `GET /v2/version` and fails unless it reports the cell's expected
    Canton version, so a cell cannot silently run a different patch than it claims;
 3. runs the gRPC integration suite, the PQS round-trip test, the REST (JSON Ledger API)
@@ -70,13 +67,6 @@ Splice images.
   (succeeded, failed, skipped, total) to its summary.
 - **Artifact.** The same job uploads the raw results as the `cross-version-matrix` artifact,
   kept for 90 days.
-- **Memory evidence.** Every cell, green or red, uploads a `cross-version-memory-<order>`
-  artifact (kept for 90 days). `docker-stats.tsv` and `postgres-processes.tsv` sample every
-  container's memory and the number of Postgres server processes every ten seconds while the
-  suites run. `memory-cgroups.tsv` records, per container, Docker's OOM flag and restart count,
-  and the cgroup's `memory.max`, `memory.peak` and `memory.events` (`oom_kill` above zero means
-  the kernel killed a process in that container). `kernel-oom.log` holds the kernel log lines
-  about OOM kills and `kernel-log-status.txt` says whether the kernel log was readable.
 - **Release notes.** `scripts/cross-version-matrix-table.sh fetch` renders the latest completed
   `main` run's tables as Markdown, with a link to that run; pass `--run <run-id>` to render a
   specific run.
