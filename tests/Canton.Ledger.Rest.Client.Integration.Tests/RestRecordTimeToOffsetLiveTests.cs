@@ -78,6 +78,24 @@ public class RestRecordTimeToOffsetLiveTests
             + "spelling to have something left to compensate for");
     }
 
+    [Fact]
+    public async Task The_typed_client_converts_the_record_time_of_a_committed_transaction_to_the_offset_the_raw_route_answers()
+    {
+        await using var lane = await RestLiveLane.OpenAsync(TestContext.Current.CancellationToken);
+        var owner = await NewOwnerAsync(lane, TestContext.Current.CancellationToken);
+        var committed = await CreateMarkerAsync(lane, owner, TestContext.Current.CancellationToken);
+        var recordTime = committed.RecordTime
+            ?? throw new InvalidOperationException($"transaction {committed.UpdateId} was served without a record time");
+
+        var typed = await lane.LedgerClient.ConvertRecordTimeToOffsetAsync(
+            recordTime, new SynchronizerId(committed.SynchronizerId), cancellationToken: TestContext.Current.CancellationToken);
+        var raw = await lane.Api<Raw.IStateServiceApi>().ConvertRecordTimeToOffset(
+            recordTime, committed.SynchronizerId, TestContext.Current.CancellationToken);
+
+        typed.Value.Should().Be(long.Parse(raw.Offset, CultureInfo.InvariantCulture));
+        typed.Value.Should().BePositive();
+    }
+
     private static async Task<Party> NewOwnerAsync(RestLiveLane lane, CancellationToken cancellationToken)
     {
         var darOutcome = await lane.Fixture.UploadDarAsync(RichTypesDar.Path, cancellationToken);

@@ -58,7 +58,7 @@ public class TemplateEmitterTests
         var resolution = RealResolution.Of(package, options);
         var context = resolution.Context;
         var resolver = resolution.Resolver;
-        var mapper = new DamlTypeMapper(context, resolver);
+        var mapper = new DamlTypeMapper(context, resolver, new CodeGenOptions());
         var party = new PartyAnalysis();
         var recordSerialization = new RecordSerializationEmitter(context, resolver, options, mapper);
         var choiceEmitter = new ChoiceEmitter(context, resolver, options, mapper, party);
@@ -674,7 +674,7 @@ public class TemplateEmitterTests
         var resolution = RealResolution.Of(package, options);
         var context = resolution.Context;
         var resolver = resolution.Resolver;
-        var mapper = new DamlTypeMapper(context, resolver);
+        var mapper = new DamlTypeMapper(context, resolver, new CodeGenOptions());
         var party = new PartyAnalysis();
         var recordSerialization = new RecordSerializationEmitter(context, resolver, options, mapper);
         var choiceEmitter = new ChoiceEmitter(context, resolver, options, mapper, party);
@@ -716,7 +716,7 @@ public class TemplateEmitterTests
         var resolution = RealResolution.Of(package, options);
         var context = resolution.Context;
         var resolver = resolution.Resolver;
-        var mapper = new DamlTypeMapper(context, resolver);
+        var mapper = new DamlTypeMapper(context, resolver, new CodeGenOptions());
         var party = new PartyAnalysis();
         var recordSerialization = new RecordSerializationEmitter(context, resolver, options, mapper);
         var choiceEmitter = new ChoiceEmitter(context, resolver, options, mapper, party);

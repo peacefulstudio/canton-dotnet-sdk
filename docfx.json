@@ -6,6 +6,7 @@
           "src": "src",
           "files": [
             "Canton.Ledger.Abstractions/Canton.Ledger.Abstractions.csproj",
+            "Canton.Ledger.AspNetCore/Canton.Ledger.AspNetCore.csproj",
             "Canton.Ledger.Grpc.Client/Canton.Ledger.Grpc.Client.csproj",
             "Canton.Ledger.Grpc/Canton.Ledger.Grpc.csproj",
             "Canton.Ledger.Kernel/Canton.Ledger.Kernel.csproj",
@@ -33,6 +34,7 @@
           "src": "src",
           "files": [
             "Canton.Ledger.Abstractions/Canton.Ledger.Abstractions.csproj",
+            "Canton.Ledger.AspNetCore/Canton.Ledger.AspNetCore.csproj",
             "Canton.Ledger.Grpc.Client/Canton.Ledger.Grpc.Client.csproj",
             "Canton.Ledger.Grpc/Canton.Ledger.Grpc.csproj",
             "Canton.Ledger.Kernel/Canton.Ledger.Kernel.csproj",

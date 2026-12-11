@@ -15,6 +15,9 @@ public class LedgerApiVersionSkewGuardTests
     [InlineData("3.7.2")]
     [InlineData("3.7.3")]
     [InlineData("3.7.4")]
+    [InlineData("3.7.5")]
+    [InlineData("3.7.6")]
+    [InlineData("3.7.7")]
     [InlineData("3.7.0")]
     [InlineData("3.7.2-snapshot.20261101.0")]
     public void Classify_accepts_a_participant_on_an_accepted_canton_minor(string reportedVersion)

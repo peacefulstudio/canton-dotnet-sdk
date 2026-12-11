@@ -44,7 +44,11 @@ internal sealed class InterfaceSnapshotArmReader<TInterface, TView>
                     error.Status, error.Message, error.Category, error.ErrorId, error.SourceException),
             InterfaceAcsSnapshotEntry<TInterface, TView>.Unclassified unclassified =>
                 new SnapshotArm<InterfaceAcsSnapshotEntry<TInterface, TView>.Created>.Unclassified(
-                    unclassified.Kind, unclassified.RawKind, unclassified.Offset),
+                    unclassified.Kind,
+                    unclassified.RawKind,
+                    unclassified.Offset,
+                    unclassified.ContractId,
+                    unclassified.TemplateId),
             _ => new SnapshotArm<InterfaceAcsSnapshotEntry<TInterface, TView>.Created>.Unrecognised(
                 entry.GetType().Name),
         };

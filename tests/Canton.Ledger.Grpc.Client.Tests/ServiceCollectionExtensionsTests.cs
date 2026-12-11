@@ -700,6 +700,23 @@ public class ServiceCollectionExtensionsTests
     }
 
     [Fact]
+    public void AddLedgerClient_fails_at_options_validation_naming_KeepAlivePingDelay_when_it_is_zero()
+    {
+        var services = new ServiceCollection();
+        services.AddLedgerClient(options =>
+        {
+            options.GrpcAddress = "https://localhost:5001";
+            options.KeepAlivePingDelay = TimeSpan.Zero;
+        });
+        var provider = services.BuildServiceProvider();
+
+        var act = () => provider.GetRequiredService<ICantonLedgerClient>();
+
+        act.Should().Throw<OptionsValidationException>()
+            .WithMessage("*KeepAlivePingDelay must be at least 1 second*");
+    }
+
+    [Fact]
     public void AddLedgerClient_fails_at_startup_when_Retry_Delay_negative()
     {
         var services = new ServiceCollection();

@@ -75,7 +75,8 @@ internal static partial class GrpcProjectionCore
         {
             yield return Refused<TArms, TEvent, TMarker, TPayload>(
                 StreamEventClassifier.UndecodableUpdateOffset(
-                    typeof(TMarker).Name, logger, wireOffset.ToMalformedResponse("transaction offset")));
+                    typeof(TMarker).Name, logger, wireOffset.ToMalformedResponse("transaction offset")),
+                UnreadableContract.None);
             yield break;
         }
 
@@ -90,7 +91,8 @@ internal static partial class GrpcProjectionCore
             }
             catch (Exception decodeFailure) when (StreamEventClassifier.IsNotCancellation(decodeFailure))
             {
-                projected = DecodeFailed<TArms, TEvent, TMarker, TPayload>(transactionOffset, logger, decodeFailure);
+                projected = DecodeFailed<TArms, TEvent, TMarker, TPayload>(
+                    transactionOffset, logger, decodeFailure, ContractOf(evt));
             }
             yield return projected;
         }
@@ -108,7 +110,8 @@ internal static partial class GrpcProjectionCore
         {
             yield return Refused<TArms, TEvent, TMarker, TPayload>(
                 StreamEventClassifier.UndecodableUpdateOffset(
-                    typeof(TMarker).Name, logger, wireOffset.ToMalformedResponse("reassignment offset")));
+                    typeof(TMarker).Name, logger, wireOffset.ToMalformedResponse("reassignment offset")),
+                UnreadableContract.None);
             yield break;
         }
 
@@ -121,7 +124,8 @@ internal static partial class GrpcProjectionCore
             }
             catch (Exception decodeFailure) when (StreamEventClassifier.IsNotCancellation(decodeFailure))
             {
-                projected = DecodeFailed<TArms, TEvent, TMarker, TPayload>(reassignmentOffset, logger, decodeFailure);
+                projected = DecodeFailed<TArms, TEvent, TMarker, TPayload>(
+                    reassignmentOffset, logger, decodeFailure, ContractOf(evt));
             }
             yield return projected;
         }
@@ -147,7 +151,8 @@ internal static partial class GrpcProjectionCore
             yield return DecodeFailed<TArms, TEvent, TMarker, TPayload>(
                 refusalOffset,
                 logger,
-                unassignmentOffset.ToMalformedResponse("unassigned event offset"));
+                unassignmentOffset.ToMalformedResponse("unassigned event offset"),
+                ContractOf(created));
             yield break;
         }
 
@@ -225,7 +230,10 @@ internal static partial class GrpcProjectionCore
         {
             return (
                 TArms.Unclassified(
-                    LedgerWireConversions.ToLedgerOffset(offset), UnclassifiedKind.InterfaceViewUnavailable, rawKind: null),
+                    LedgerWireConversions.ToLedgerOffset(offset),
+                    UnclassifiedKind.InterfaceViewUnavailable,
+                    rawKind: null,
+                    ContractOf(created)),
                 false);
         }
         return (
@@ -307,7 +315,7 @@ internal static partial class GrpcProjectionCore
                         UnclassifiedKind.CreatedEvent);
                     if (!StreamEventClassifier.TryAdmit(decoded, out var scope, out var refusal))
                     {
-                        return Refused<TArms, TEvent, TMarker, TPayload>(refusal);
+                        return Refused<TArms, TEvent, TMarker, TPayload>(refusal, ContractOf(created));
                     }
                     return CreatedFromProto<TArms, TEvent, TMarker, TPayload>(created, scope, eventOffset).Event;
                 }
@@ -323,7 +331,7 @@ internal static partial class GrpcProjectionCore
                         UnclassifiedKind.ArchivedEvent);
                     if (!StreamEventClassifier.TryAdmit(decoded, out var scope, out var refusal))
                     {
-                        return Refused<TArms, TEvent, TMarker, TPayload>(refusal);
+                        return Refused<TArms, TEvent, TMarker, TPayload>(refusal, ContractOf(archived));
                     }
                     return TArms.Archived(
                         WireValues.ContractId<TMarker>(archived.ContractId),
@@ -343,7 +351,7 @@ internal static partial class GrpcProjectionCore
                         UnclassifiedKind.ExercisedEvent);
                     if (!StreamEventClassifier.TryAdmit(decoded, out var scope, out var refusal))
                     {
-                        return Refused<TArms, TEvent, TMarker, TPayload>(refusal);
+                        return Refused<TArms, TEvent, TMarker, TPayload>(refusal, ContractOf(exercised));
                     }
                     var argument = GrpcValueDecoder.ToDamlValue(
                         GrpcTransactionResultProjector.RequireChoiceArgument(exercised));
@@ -361,7 +369,7 @@ internal static partial class GrpcProjectionCore
                 }
             default:
                 return TArms.Unclassified(
-                    LedgerWireConversions.ToLedgerOffset(transactionOffset), UnclassifiedKind.Unknown, evt.EventCase.ToString());
+                    LedgerWireConversions.ToLedgerOffset(transactionOffset), UnclassifiedKind.Unknown, evt.EventCase.ToString(), UnreadableContract.None);
         }
     }
 
@@ -381,7 +389,10 @@ internal static partial class GrpcProjectionCore
                     if (created is null)
                     {
                         return TArms.Unclassified(
-                            LedgerWireConversions.ToLedgerOffset(reassignmentOffset), UnclassifiedKind.AssignedEvent, rawKind: null);
+                            LedgerWireConversions.ToLedgerOffset(reassignmentOffset),
+                            UnclassifiedKind.AssignedEvent,
+                            rawKind: null,
+                            UnreadableContract.None);
                     }
                     RequireTemplateId(created.TemplateId, nameof(Com.Daml.Ledger.Api.V2.CreatedEvent), created.ContractId);
                     var eventOffset = StreamOffsets.EventOrUpdate(created.Offset, reassignmentOffset);
@@ -392,12 +403,15 @@ internal static partial class GrpcProjectionCore
                         UnclassifiedKind.AssignedEvent);
                     if (!StreamEventClassifier.TryAdmit(decoded, out var scope, out var refusal))
                     {
-                        return Refused<TArms, TEvent, TMarker, TPayload>(refusal);
+                        return Refused<TArms, TEvent, TMarker, TPayload>(refusal, ContractOf(created));
                     }
                     if (!TryResolvePayload<TMarker, TPayload>(created, out var payload))
                     {
                         return TArms.Unclassified(
-                            LedgerWireConversions.ToLedgerOffset(eventOffset), UnclassifiedKind.InterfaceViewUnavailable, rawKind: null);
+                            LedgerWireConversions.ToLedgerOffset(eventOffset),
+                            UnclassifiedKind.InterfaceViewUnavailable,
+                            rawKind: null,
+                            ContractOf(created));
                     }
                     return TArms.Assigned(
                         WireValues.ContractId<TMarker>(created.ContractId),
@@ -422,13 +436,13 @@ internal static partial class GrpcProjectionCore
                         UnclassifiedKind.UnassignedEvent);
                     if (!StreamEventClassifier.TryAdmit(decoded, out var scope, out var refusal))
                     {
-                        return Refused<TArms, TEvent, TMarker, TPayload>(refusal);
+                        return Refused<TArms, TEvent, TMarker, TPayload>(refusal, ContractOf(unassigned));
                     }
                     return UnassignedFromProto<TArms, TEvent, TMarker, TPayload>(unassigned, eventOffset, scope);
                 }
             default:
                 return TArms.Unclassified(
-                    LedgerWireConversions.ToLedgerOffset(reassignmentOffset), UnclassifiedKind.Unknown, evt.EventCase.ToString());
+                    LedgerWireConversions.ToLedgerOffset(reassignmentOffset), UnclassifiedKind.Unknown, evt.EventCase.ToString(), UnreadableContract.None);
         }
     }
 
@@ -447,7 +461,10 @@ internal static partial class GrpcProjectionCore
         {
             return (
                 TArms.Unclassified(
-                    LedgerWireConversions.ToLedgerOffset(entryResumeOffset), UnclassifiedKind.Unknown, entryCase.ToString()),
+                    LedgerWireConversions.ToLedgerOffset(entryResumeOffset),
+                    UnclassifiedKind.Unknown,
+                    entryCase.ToString(),
+                    UnreadableContract.None),
                 false);
         }
         var createdWireOffset = WireOffset.FromProto(created.Offset);
@@ -455,7 +472,7 @@ internal static partial class GrpcProjectionCore
         {
             return (
                 DecodeFailed<TArms, TEvent, TMarker, TPayload>(
-                    refusalOffset, logger, createdWireOffset.ToMalformedResponse("created event offset")),
+                    refusalOffset, logger, createdWireOffset.ToMalformedResponse("created event offset"), ContractOf(created)),
                 false);
         }
         var decoded = new DecodedStreamEvent<SynchronizerId>(
@@ -465,7 +482,7 @@ internal static partial class GrpcProjectionCore
             UnclassifiedKind.CreatedEvent);
         if (!StreamEventClassifier.TryAdmit(decoded, out var scope, out var refusal))
         {
-            return (Refused<TArms, TEvent, TMarker, TPayload>(refusal), false);
+            return (Refused<TArms, TEvent, TMarker, TPayload>(refusal, ContractOf(created)), false);
         }
         try
         {
@@ -473,7 +490,9 @@ internal static partial class GrpcProjectionCore
         }
         catch (Exception decodeFailure) when (StreamEventClassifier.IsNotCancellation(decodeFailure))
         {
-            return (DecodeFailed<TArms, TEvent, TMarker, TPayload>(createdOffset, logger, decodeFailure), false);
+            return (
+                DecodeFailed<TArms, TEvent, TMarker, TPayload>(createdOffset, logger, decodeFailure, ContractOf(created)),
+                false);
         }
     }
 
@@ -492,7 +511,7 @@ internal static partial class GrpcProjectionCore
             UnclassifiedKind.UnassignedEvent);
         if (!StreamEventClassifier.TryAdmit(decoded, out var scope, out var refusal))
         {
-            return Refused<TArms, TEvent, TMarker, TPayload>(refusal);
+            return Refused<TArms, TEvent, TMarker, TPayload>(refusal, ContractOf(unassigned));
         }
         try
         {
@@ -500,7 +519,7 @@ internal static partial class GrpcProjectionCore
         }
         catch (Exception decodeFailure) when (StreamEventClassifier.IsNotCancellation(decodeFailure))
         {
-            return DecodeFailed<TArms, TEvent, TMarker, TPayload>(offset, logger, decodeFailure);
+            return DecodeFailed<TArms, TEvent, TMarker, TPayload>(offset, logger, decodeFailure, ContractOf(unassigned));
         }
     }
 
@@ -520,31 +539,67 @@ internal static partial class GrpcProjectionCore
             WireValues.ReassignmentCounter(unassigned.ReassignmentCounter),
             LedgerWireConversions.ToPartyList(unassigned.WitnessParties));
 
-    private static TEvent Refused<TArms, TEvent, TMarker, TPayload>(StreamEntryRefusal refusal)
+    private static TEvent Refused<TArms, TEvent, TMarker, TPayload>(
+        StreamEntryRefusal refusal,
+        UnreadableContract contract)
         where TArms : IStreamArms<TEvent, TMarker, TPayload>
         where TMarker : IDamlType
         where TPayload : IDamlRecord<TPayload> =>
-        TArms.Unclassified(refusal.Offset, refusal.Kind, rawKind: null);
+        TArms.Unclassified(refusal.Offset, refusal.Kind, rawKind: null, contract);
 
     private static TEvent DecodeFailed<TArms, TEvent, TMarker, TPayload>(
         long offset,
         ILogger? logger,
-        Exception cause)
+        Exception cause,
+        UnreadableContract contract)
         where TArms : IStreamArms<TEvent, TMarker, TPayload>
         where TMarker : IDamlType
         where TPayload : IDamlRecord<TPayload> =>
         Refused<TArms, TEvent, TMarker, TPayload>(
-            StreamEventClassifier.DecodeFailure(typeof(TMarker).Name, offset, logger, cause));
+            StreamEventClassifier.DecodeFailure(typeof(TMarker).Name, offset, logger, cause), contract);
 
     private static TEvent DecodeFailed<TArms, TEvent, TMarker, TPayload>(
         LedgerOffset? offset,
         ILogger? logger,
-        Exception cause)
+        Exception cause,
+        UnreadableContract contract)
         where TArms : IStreamArms<TEvent, TMarker, TPayload>
         where TMarker : IDamlType
         where TPayload : IDamlRecord<TPayload> =>
         Refused<TArms, TEvent, TMarker, TPayload>(
-            StreamEventClassifier.DecodeFailure(typeof(TMarker).Name, offset, logger, cause));
+            StreamEventClassifier.DecodeFailure(typeof(TMarker).Name, offset, logger, cause), contract);
+
+    private static UnreadableContract ContractOf(ProtoCreatedEvent? created) =>
+        created is null ? UnreadableContract.None : ContractOf(created.ContractId, created.TemplateId);
+
+    private static UnreadableContract ContractOf(Com.Daml.Ledger.Api.V2.ArchivedEvent archived) =>
+        ContractOf(archived.ContractId, archived.TemplateId);
+
+    private static UnreadableContract ContractOf(Com.Daml.Ledger.Api.V2.ExercisedEvent exercised) =>
+        ContractOf(exercised.ContractId, exercised.TemplateId);
+
+    private static UnreadableContract ContractOf(UnassignedEvent unassigned) =>
+        ContractOf(unassigned.ContractId, unassigned.TemplateId);
+
+    private static UnreadableContract ContractOf(Event evt) => evt.EventCase switch
+    {
+        Event.EventOneofCase.Created => ContractOf(evt.Created),
+        Event.EventOneofCase.Archived => ContractOf(evt.Archived),
+        Event.EventOneofCase.Exercised => ContractOf(evt.Exercised),
+        _ => UnreadableContract.None,
+    };
+
+    private static UnreadableContract ContractOf(ReassignmentEvent evt) => evt.EventCase switch
+    {
+        ReassignmentEvent.EventOneofCase.Assigned => ContractOf(evt.Assigned.CreatedEvent),
+        ReassignmentEvent.EventOneofCase.Unassigned => ContractOf(evt.Unassigned),
+        _ => UnreadableContract.None,
+    };
+
+    private static UnreadableContract ContractOf(string wireContractId, ProtoIdentifier? wireTemplateId) =>
+        UnreadableContract.Named(
+            wireContractId,
+            wireTemplateId is null ? null : LedgerWireConversions.ToRuntimeIdentifier(wireTemplateId));
 
     private static Record RequireCreateArguments(ProtoCreatedEvent created) =>
         created.CreateArguments

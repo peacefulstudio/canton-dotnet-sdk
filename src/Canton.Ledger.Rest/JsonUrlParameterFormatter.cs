@@ -23,9 +23,12 @@ internal sealed class JsonUrlParameterFormatter : DefaultUrlParameterFormatter
 {
     private const string Rfc3339UtcFormat = "yyyy-MM-dd'T'HH:mm:ss.FFFFFFF'Z'";
 
+    internal static string Rfc3339Utc(DateTimeOffset timestamp) =>
+        timestamp.UtcDateTime.ToString(Rfc3339UtcFormat, CultureInfo.InvariantCulture);
+
     /// <inheritdoc />
     public override string? Format(object? value, IParameterAttributeProvider attributeProvider, Type type) =>
         value is DateTimeOffset timestamp
-            ? timestamp.UtcDateTime.ToString(Rfc3339UtcFormat, CultureInfo.InvariantCulture)
+            ? Rfc3339Utc(timestamp)
             : base.Format(value, attributeProvider, type);
 }

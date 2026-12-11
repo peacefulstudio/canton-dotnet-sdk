@@ -517,6 +517,40 @@ public interface ICantonLedgerClient : ILedgerClient
         CancellationToken cancellationToken = default);
 
     /// <summary>
+    /// Returns the JSON Web Keys that <paramref name="party"/> signs with on <paramref name="synchronizerId"/>,
+    /// through <c>JoseService.GetJwks</c>.
+    /// </summary>
+    /// <remarks>
+    /// Each element is one JWK as JSON text per RFC 7517, exactly as the gRPC service returns it. The JSON
+    /// Ledger API answers with JWK objects instead and the JSON client writes each one back as its JSON text,
+    /// so the key members match across transports but their order and whitespace may differ; compare keys as
+    /// JSON, not as strings. Only the party's protocol signing keys are returned, and the participant serves
+    /// the route without authentication. The JSON route is marked experimental upstream.
+    /// </remarks>
+    /// <param name="synchronizerId">The synchronizer holding the party's signing public keys.</param>
+    /// <param name="party">The party whose keys are requested.</param>
+    /// <param name="timeout">
+    /// Per-call deadline overriding the client's configured request timeout.
+    /// </param>
+    /// <param name="cancellationToken">Cancellation token.</param>
+    /// <returns>The party's keys, empty when the participant reports none.</returns>
+    /// <exception cref="InvalidOperationException"><paramref name="synchronizerId"/> or <paramref name="party"/> is <c>default</c>.</exception>
+    /// <exception cref="LedgerOperationException">
+    /// The call failed: the participant could not be reached or did not answer within the deadline, rejected the
+    /// call, or answered with a body the client could not decode. A read changes nothing, so
+    /// <see cref="LedgerOperationException.CommitState"/> is always <see cref="CommitState.NotCommitted"/>.
+    /// The error id <c>SYNCHRONIZER_NOT_FOUND</c> means the participant does not know the synchronizer, and
+    /// <c>PARTY_SIGNING_KEYS_NOT_FOUND</c> means it holds no signing keys for the party on it. A malformed
+    /// synchronizer or party id is rejected as an invalid argument.
+    /// </exception>
+    /// <exception cref="OperationCanceledException"><paramref name="cancellationToken"/> was cancelled.</exception>
+    Task<IReadOnlyList<string>> GetJwksAsync(
+        SynchronizerId synchronizerId,
+        Party party,
+        TimeSpan? timeout = null,
+        CancellationToken cancellationToken = default);
+
+    /// <summary>
     /// Looks up a single update by its absolute offset, projected the same way as
     /// <see cref="ILedgerWriter.TrySubmitAndWaitForTransactionAsync"/>'s success case. The
     /// <paramref name="submitter"/>'s combined <c>ActAs ∪ ReadAs</c> parties scope
@@ -592,6 +626,44 @@ public interface ICantonLedgerClient : ILedgerClient
     /// <exception cref="OperationCanceledException"><paramref name="cancellationToken"/> was cancelled.</exception>
     Task<TransactionResult> GetUpdateByIdAsync(
         string updateId,
+        RuntimeCommands.SubmitterInfo submitter,
+        TimeSpan? timeout = null,
+        CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Looks up the update a prepared transaction became, by the hash of the prepared transaction, through
+    /// <c>UpdateService.GetUpdateByHash</c>, projected the same way as <see cref="GetUpdateByIdAsync"/>. The
+    /// <paramref name="submitter"/>'s combined <c>ActAs ∪ ReadAs</c> parties scope visibility, with no
+    /// template/interface restriction — every event those parties witness on the update is returned.
+    /// </summary>
+    /// <remarks>
+    /// The hash is <see cref="PreparedSubmission.Hash"/>, so only an update that came from the interactive
+    /// submission flow can be found this way. The participant keeps the hash only for updates it received on
+    /// Canton 3.6 or later.
+    /// </remarks>
+    /// <param name="transactionHash">The hash of the prepared transaction, as <see cref="PreparedSubmission.Hash"/> carries it.</param>
+    /// <param name="submitter">The parties whose visibility scopes the lookup.</param>
+    /// <param name="timeout">
+    /// Per-call deadline overriding the client's configured request timeout.
+    /// </param>
+    /// <param name="cancellationToken">Cancellation token.</param>
+    /// <exception cref="ArgumentException"><paramref name="transactionHash"/> is empty, thrown synchronously at the call.</exception>
+    /// <exception cref="InvalidOperationException">
+    /// The update with <paramref name="transactionHash"/> is a reassignment or topology
+    /// transaction rather than a ledger transaction, or the transaction payload
+    /// is malformed (a required field is unset, or a value cannot be decoded) and
+    /// cannot be projected.
+    /// </exception>
+    /// <exception cref="LedgerOperationException">
+    /// The call failed: the participant could not be reached or did not answer within the deadline, rejected the
+    /// call, or answered with a body the client could not decode. A read changes nothing, so
+    /// <see cref="LedgerOperationException.CommitState"/> is always <see cref="CommitState.NotCommitted"/>.
+    /// The error id <c>UPDATE_NOT_FOUND</c> means no update the <paramref name="submitter"/> can see carries the
+    /// hash, which includes an update the participant received before Canton 3.6 and one it has pruned.
+    /// </exception>
+    /// <exception cref="OperationCanceledException"><paramref name="cancellationToken"/> was cancelled.</exception>
+    Task<TransactionResult> GetUpdateByHashAsync(
+        ReadOnlyMemory<byte> transactionHash,
         RuntimeCommands.SubmitterInfo submitter,
         TimeSpan? timeout = null,
         CancellationToken cancellationToken = default);
@@ -887,6 +959,36 @@ public interface ICantonLedgerClient : ILedgerClient
         CancellationToken cancellationToken = default);
 
     /// <summary>
+    /// Translates a record time on a synchronizer to the participant's ledger offset through
+    /// <c>StateService.ConvertRecordTimeToOffset</c>.
+    /// </summary>
+    /// <param name="recordTime">The record time to convert.</param>
+    /// <param name="synchronizerId">
+    /// The synchronizer the record time belongs to: one the participant has received at least one update from.
+    /// </param>
+    /// <param name="timeout">
+    /// Per-call deadline overriding the client's configured request timeout.
+    /// </param>
+    /// <param name="cancellationToken">Cancellation token.</param>
+    /// <exception cref="InvalidOperationException"><paramref name="synchronizerId"/> is <c>default</c>.</exception>
+    /// <exception cref="LedgerOperationException">
+    /// The call failed: the participant could not be reached or did not answer within the deadline, rejected the
+    /// call, or answered with a body the client could not decode. A read changes nothing, so
+    /// <see cref="LedgerOperationException.CommitState"/> is always <see cref="CommitState.NotCommitted"/>.
+    /// The error id <c>RECORD_TIME_NOT_OBSERVED_YET</c> means <paramref name="recordTime"/> is after the latest
+    /// record time the participant has observed for the synchronizer, a condition that clears once the participant
+    /// catches up, so the same call may then succeed. The error id <c>RECORD_TIME_NOT_FOUND</c> means
+    /// <paramref name="recordTime"/> is earlier than the earliest record time the participant knows for the
+    /// synchronizer, because it connected later or has pruned that history.
+    /// </exception>
+    /// <exception cref="OperationCanceledException"><paramref name="cancellationToken"/> was cancelled.</exception>
+    Task<LedgerOffset> ConvertRecordTimeToOffsetAsync(
+        DateTimeOffset recordTime,
+        SynchronizerId synchronizerId,
+        TimeSpan? timeout = null,
+        CancellationToken cancellationToken = default);
+
+    /// <summary>
     /// Reads one page of transactions through <c>UpdateService.GetUpdatesPage</c>, projected the same
     /// way as <see cref="GetUpdateByIdAsync"/>. The <paramref name="submitter"/>'s combined
     /// <c>ActAs ∪ ReadAs</c> parties scope visibility.
@@ -945,9 +1047,41 @@ public interface ICantonLedgerClient : ILedgerClient
         CancellationToken cancellationToken = default);
 
     /// <summary>
+    /// Looks up what the participant recorded for a prepared transaction, by the hash of the prepared
+    /// transaction, through <c>CommandCompletionService.GetCompletionByHash</c>: the accepted completion, if
+    /// any, and the recent rejected completions.
+    /// </summary>
+    /// <remarks>
+    /// The hash is <see cref="PreparedSubmission.Hash"/>, so only a submission that came from the interactive
+    /// submission flow can be found this way. The caller's user scopes visibility, and only completions past
+    /// the participant's pruning offset are visible. The participant keeps the hash only for completions it
+    /// recorded on Canton 3.5 or later.
+    /// </remarks>
+    /// <param name="transactionHash">The hash of the prepared transaction, as <see cref="PreparedSubmission.Hash"/> carries it.</param>
+    /// <param name="timeout">
+    /// Per-call deadline overriding the client's configured request timeout.
+    /// </param>
+    /// <param name="cancellationToken">Cancellation token.</param>
+    /// <exception cref="ArgumentException"><paramref name="transactionHash"/> is empty, thrown synchronously at the call.</exception>
+    /// <exception cref="LedgerOperationException">
+    /// The call failed: the participant could not be reached or did not answer within the deadline, rejected the
+    /// call, or answered with a body the client could not decode. A read changes nothing, so
+    /// <see cref="LedgerOperationException.CommitState"/> is always <see cref="CommitState.NotCommitted"/>.
+    /// The error id <c>COMPLETION_NOT_FOUND</c> means the participant has neither an accepted nor a rejected
+    /// completion for the hash that the caller can see, which includes a completion recorded before Canton 3.5
+    /// and one that has been pruned.
+    /// </exception>
+    /// <exception cref="OperationCanceledException"><paramref name="cancellationToken"/> was cancelled.</exception>
+    Task<CompletionByHashResult> GetCompletionByHashAsync(
+        ReadOnlyMemory<byte> transactionHash,
+        TimeSpan? timeout = null,
+        CancellationToken cancellationToken = default);
+
+    /// <summary>
     /// Asks the participant to interpret and hash <paramref name="submission"/> without executing it,
-    /// the first step of the external-signing flow: sign <see cref="PreparedSubmission.Hash"/>, then
-    /// execute with <see cref="ExecuteSubmissionAsync"/>, <see cref="ExecuteSubmissionAndWaitAsync"/> or
+    /// the first step of the external-signing flow: check <see cref="PreparedSubmission.PreparedTransaction"/>
+    /// against the intended submission, sign <see cref="PreparedSubmission.Hash"/>, then execute with
+    /// <see cref="ExecuteSubmissionAsync"/>, <see cref="ExecuteSubmissionAndWaitAsync"/> or
     /// <see cref="ExecuteSubmissionAndWaitForTransactionAsync"/>.
     /// </summary>
     /// <remarks>
@@ -962,6 +1096,16 @@ public interface ICantonLedgerClient : ILedgerClient
     /// <see cref="HashingSchemeVersion.V2"/> and <see cref="HashingSchemeVersion.V3"/>; any other
     /// scheme fails closed. It also checks that the hash is 32 bytes long and that the scheme is the
     /// one requested.
+    /// </para>
+    /// <para>
+    /// A matching hash proves only that <see cref="PreparedSubmission.Hash"/> is the hash of the
+    /// returned <see cref="PreparedSubmission.PreparedTransaction"/>, not that the transaction is the one
+    /// <paramref name="submission"/> asked for: a participant that is not trusted could return a different
+    /// transaction together with its correct hash. Before signing, decode
+    /// <see cref="PreparedSubmission.PreparedTransaction"/> (a serialized
+    /// <c>com.daml.ledger.api.v2.interactive.PreparedTransaction</c>, which the <c>Canton.Ledger.Grpc</c>
+    /// package parses with <c>PreparedTransaction.Parser.ParseFrom</c>) and check its commands, acting
+    /// parties and input contracts against what you intended to submit.
     /// </para>
     /// </remarks>
     /// <param name="submission">The commands to prepare, exactly as they would be submitted.</param>

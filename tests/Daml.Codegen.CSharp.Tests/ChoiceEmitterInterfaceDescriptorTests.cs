@@ -51,7 +51,7 @@ public class ChoiceEmitterInterfaceDescriptorTests
     private static ChoiceEmitter Emitter(DamlPackage package, params DamlPackage[] dependencies)
     {
         var resolution = RealResolution.Of(package, Options, dependencies);
-        return new ChoiceEmitter(resolution.Context, resolution.Resolver, Options, new DamlTypeMapper(resolution.Context, resolution.Resolver), new PartyAnalysis());
+        return new ChoiceEmitter(resolution.Context, resolution.Resolver, Options, new DamlTypeMapper(resolution.Context, resolution.Resolver, new CodeGenOptions()), new PartyAnalysis());
     }
 
     private static string EmitDescriptors(DamlInterface iface, string interfaceName, DamlPackage package, params DamlPackage[] dependencies)

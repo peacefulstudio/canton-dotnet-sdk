@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 
 using System.Globalization;
+using System.Text.Json;
 using Canton.Ledger.Abstractions;
 using Canton.Ledger.Kernel.Resilience;
 using Canton.Ledger.Kernel.Streams;
@@ -21,6 +22,11 @@ internal sealed partial class RestLedgerClient
     private const string ContractByIdPath = "/v2/contracts/contract-by-id";
     private const string EventsByContractIdPath = "/v2/events/events-by-contract-id";
     private const string LatestPrunedOffsetsPath = "/v2/state/latest-pruned-offsets";
+    private const string ConvertRecordTimeToOffsetPath = "/v2/state/convert-record-time-to-offset";
+    private const string UpdateByHashPath = "/v2/updates/update-by-hash";
+    private const string CompletionByHashPath = "/v2/commands/completion-by-hash";
+    private const string JwksPath = "/v2/jose/jwks";
+    private const string JwksPathTemplate = "/v2/jose/jwks/synchronizer/{synchronizer}/party/{party}";
     private const string UpdatesPagePath = "/v2/updates/get-updates-page";
 
     private const string GetCompletionsPath = "/v2/commands/command-completions";
@@ -197,6 +203,125 @@ internal sealed partial class RestLedgerClient
                 PrunedOffsetOf(response.AllDivulgedContractsPrunedUpToInclusive)),
             timeout,
             cancellationToken);
+    }
+
+    /// <inheritdoc />
+    public Task<LedgerOffset> ConvertRecordTimeToOffsetAsync(
+        DateTimeOffset recordTime, SynchronizerId synchronizerId, TimeSpan? timeout = null, CancellationToken cancellationToken = default)
+    {
+        PerCallTimeout.ThrowIfInvalid(timeout);
+
+        var path = ConvertRecordTimeToOffsetPath
+            + $"?record-time={Uri.EscapeDataString(JsonUrlParameterFormatter.Rfc3339Utc(recordTime))}"
+            + $"&synchronizer-id={Uri.EscapeDataString(synchronizerId.Value)}";
+
+        return _calls.SendAsync<Raw.ConvertRecordTimeToOffsetResponse, LedgerOffset>(
+            new RestCall(
+                HttpMethod.Get,
+                path,
+                Body: null,
+                "Server returned a successful response but no body was present for the record time conversion.",
+                "Server returned a malformed record time conversion response body: ",
+                LedgerCallKind.Read),
+            response => LedgerOffset.At(RestWireConversions.ParseOffset(response.Offset)),
+            timeout,
+            cancellationToken);
+    }
+
+    /// <inheritdoc />
+    public Task<TransactionResult> GetUpdateByHashAsync(
+        ReadOnlyMemory<byte> transactionHash,
+        RuntimeCommands.SubmitterInfo submitter,
+        TimeSpan? timeout = null,
+        CancellationToken cancellationToken = default)
+    {
+        PerCallTimeout.ThrowIfInvalid(timeout);
+
+        TransactionHashArgument.ThrowIfEmpty(transactionHash, nameof(transactionHash));
+
+        var request = new Raw.GetUpdateByHashRequest
+        {
+            TransactionHash = Convert.ToBase64String(transactionHash.Span),
+            UpdateFormat = RestSubscribeRequestBuilder.BuildTransactionUpdateFormat(submitter),
+        };
+
+        return GetUpdateAsync(
+            UpdateByHashPath, request, $"hash {Convert.ToHexString(transactionHash.Span)}",
+            RestTransactionResultProjector.ProjectAcsDelta, timeout, cancellationToken);
+    }
+
+    /// <inheritdoc />
+    public Task<CompletionByHashResult> GetCompletionByHashAsync(
+        ReadOnlyMemory<byte> transactionHash,
+        TimeSpan? timeout = null,
+        CancellationToken cancellationToken = default)
+    {
+        PerCallTimeout.ThrowIfInvalid(timeout);
+
+        TransactionHashArgument.ThrowIfEmpty(transactionHash, nameof(transactionHash));
+
+        var request = new Raw.GetCompletionByHashRequest { TransactionHash = Convert.ToBase64String(transactionHash.Span) };
+
+        return _calls.SendAsync<Raw.GetCompletionByHashResponse, CompletionByHashResult>(
+            new RestCall(
+                HttpMethod.Post,
+                CompletionByHashPath,
+                request,
+                "Server returned a successful response but no body was present for the completion by hash.",
+                MalformedBody("completion by hash"),
+                LedgerCallKind.Read),
+            ProjectCompletionByHash,
+            timeout,
+            cancellationToken);
+    }
+
+    private static CompletionByHashResult ProjectCompletionByHash(Raw.GetCompletionByHashResponse response) =>
+        MalformedResponse.Decoding(
+            response,
+            wire => CompletionByHashAssembly.Assemble(
+                wire.AcceptedCompletion is null ? null : RestCompletionProjector.Project(wire.AcceptedCompletion),
+                (wire.LastRejectedCompletions ?? []).Select(RestCompletionProjector.Project)));
+
+    /// <inheritdoc />
+    public Task<IReadOnlyList<string>> GetJwksAsync(
+        SynchronizerId synchronizerId, Party party, TimeSpan? timeout = null, CancellationToken cancellationToken = default)
+    {
+        PerCallTimeout.ThrowIfInvalid(timeout);
+
+        var path = $"{JwksPath}/synchronizer/{Uri.EscapeDataString(synchronizerId.Value)}/party/{Uri.EscapeDataString(party.Value)}";
+
+        return _calls.SendAsync<Raw.GetJwksResponse, IReadOnlyList<string>>(
+            new RestCall(
+                HttpMethod.Get,
+                path,
+                Body: null,
+                "Server returned a successful response but no body was present for the JSON Web Keys.",
+                MalformedBody("JSON Web Keys"),
+                LedgerCallKind.Read,
+                PathTemplate: JwksPathTemplate),
+            ProjectJwks,
+            timeout,
+            cancellationToken);
+    }
+
+    private static IReadOnlyList<string> ProjectJwks(Raw.GetJwksResponse response) =>
+        (response.Keys ?? throw MalformedResponse.MissingRequiredField("The JSON Web Keys response carries no keys"))
+            .Select(key => IsJsonObjectText(key)
+                ? key
+                : throw MalformedResponse.WithDetail("The JSON Web Keys response carries a key that is not a JSON object"))
+            .ToList();
+
+    private static bool IsJsonObjectText(string text)
+    {
+        try
+        {
+            using var document = JsonDocument.Parse(text);
+            return document.RootElement.ValueKind == JsonValueKind.Object;
+        }
+        catch (JsonException)
+        {
+            return false;
+        }
     }
 
     /// <inheritdoc />

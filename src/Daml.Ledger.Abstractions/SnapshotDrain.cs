@@ -54,7 +54,11 @@ internal static class SnapshotDrain
                     case SnapshotArm<TRow>.Unclassified when inFlightReassignmentOfPreviousRow:
                         break;
                     case SnapshotArm<TRow>.Unclassified unclassified when unreadableRows == UnreadableRows.Return:
-                        unreadable.Add(new UnreadableRow(unclassified.Kind, unclassified.RawKind, unclassified.Offset));
+                        unreadable.Add(new UnreadableRow(unclassified.Kind, unclassified.RawKind, unclassified.Offset)
+                        {
+                            ContractId = unclassified.ContractId,
+                            TemplateId = unclassified.TemplateId,
+                        });
                         break;
                     case SnapshotArm<TRow>.Unclassified unclassified:
                         throw new LedgerOperationException(

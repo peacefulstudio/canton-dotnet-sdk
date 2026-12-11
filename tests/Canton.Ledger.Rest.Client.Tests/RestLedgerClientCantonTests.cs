@@ -376,7 +376,11 @@ public sealed class RestLedgerClientCantonTests : IDisposable
 
         holdings.Select(holding => holding.Contract.Id.Value).Should().Equal("00impl-1");
         holdings.Unreadable.Should().Equal(
-            new UnreadableRow(UnclassifiedKind.InterfaceViewUnavailable, null, LedgerOffset.At(9)));
+            new UnreadableRow(UnclassifiedKind.InterfaceViewUnavailable, null, LedgerOffset.At(9))
+            {
+                ContractId = "00impl-2",
+                TemplateId = new Identifier("impl-pkg", "Token.Impl", "Asset"),
+            });
     }
 
     [Fact]
@@ -778,6 +782,9 @@ public sealed class RestLedgerClientCantonTests : IDisposable
     [InlineData(nameof(RestLedgerClient.GetLedgerApiVersionAsync))]
     [InlineData(nameof(RestLedgerClient.GetUpdateByOffsetAsync))]
     [InlineData(nameof(RestLedgerClient.GetUpdateByIdAsync))]
+    [InlineData(nameof(RestLedgerClient.GetUpdateByHashAsync))]
+    [InlineData(nameof(RestLedgerClient.GetCompletionByHashAsync))]
+    [InlineData(nameof(RestLedgerClient.GetJwksAsync))]
     [InlineData(nameof(RestLedgerClient.GetUpdateTreeByOffsetAsync))]
     public async Task RestLedgerClient_per_call_timeout_ends_a_request_the_participant_never_answers(string operation)
     {
@@ -807,6 +814,9 @@ public sealed class RestLedgerClientCantonTests : IDisposable
     [InlineData(nameof(RestLedgerClient.GetLedgerApiVersionAsync))]
     [InlineData(nameof(RestLedgerClient.GetUpdateByOffsetAsync))]
     [InlineData(nameof(RestLedgerClient.GetUpdateByIdAsync))]
+    [InlineData(nameof(RestLedgerClient.GetUpdateByHashAsync))]
+    [InlineData(nameof(RestLedgerClient.GetCompletionByHashAsync))]
+    [InlineData(nameof(RestLedgerClient.GetJwksAsync))]
     [InlineData(nameof(RestLedgerClient.GetUpdateTreeByOffsetAsync))]
     public async Task RestLedgerClient_leaves_a_request_alone_when_no_per_call_timeout_is_supplied(string operation)
     {
@@ -836,6 +846,12 @@ public sealed class RestLedgerClientCantonTests : IDisposable
                 client.GetUpdateByOffsetAsync(LedgerOffset.At(7), AliceSubmitter, timeout, cancellationToken),
             nameof(RestLedgerClient.GetUpdateByIdAsync) =>
                 client.GetUpdateByIdAsync("upd-1", AliceSubmitter, timeout, cancellationToken),
+            nameof(RestLedgerClient.GetUpdateByHashAsync) =>
+                client.GetUpdateByHashAsync(new byte[] { 1, 2, 3 }, AliceSubmitter, timeout, cancellationToken),
+            nameof(RestLedgerClient.GetCompletionByHashAsync) =>
+                client.GetCompletionByHashAsync(new byte[] { 1, 2, 3 }, timeout, cancellationToken),
+            nameof(RestLedgerClient.GetJwksAsync) =>
+                client.GetJwksAsync(new SynchronizerId("sync-a"), Alice, timeout, cancellationToken),
             nameof(RestLedgerClient.GetUpdateTreeByOffsetAsync) =>
                 client.GetUpdateTreeByOffsetAsync(LedgerOffset.At(7), AliceSubmitter, timeout, cancellationToken),
             _ => throw new ArgumentOutOfRangeException(

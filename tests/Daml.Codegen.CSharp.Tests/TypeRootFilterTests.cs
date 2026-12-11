@@ -34,14 +34,33 @@ public class TypeRootFilterTests
     }
 
     [Fact]
-    public void Includes_should_throw_codegen_exception_naming_the_option_when_matching_exceeds_the_timeout()
+    public void Includes_should_match_a_pattern_the_linear_engine_rejects()
+    {
+        var filter = new TypeRootFilter(@"^(?!Test\.).*:Asset$");
+
+        filter.Includes("Main", "Asset").Should().BeTrue();
+        filter.Includes("Test.Module", "Asset").Should().BeFalse();
+    }
+
+    [Fact]
+    public void Includes_should_answer_a_catastrophically_backtracking_pattern_without_a_timeout()
     {
         var filter = new TypeRootFilter(@"^Main:(a|aa)+$");
+        var catastrophicInput = new string('a', 64) + "!";
+
+        filter.Includes("Main", catastrophicInput).Should().BeFalse();
+        filter.Includes("Main", "aaaa").Should().BeTrue();
+    }
+
+    [Fact]
+    public void Includes_should_throw_codegen_exception_naming_the_option_when_a_lookaround_pattern_exceeds_the_timeout()
+    {
+        var filter = new TypeRootFilter(@"^(?=Main:)Main:(a|aa)+$");
         var catastrophicInput = new string('a', 64) + "!";
 
         var act = () => filter.Includes("Main", catastrophicInput);
 
         act.Should().Throw<CodegenException>()
-            .WithMessage("*RootFilter*^Main:(a|aa)+$*timed out*");
+            .WithMessage("*RootFilter*^(?=Main:)Main:(a|aa)+$*timed out*");
     }
 }

@@ -69,10 +69,25 @@ public static class StdlibRuntimeCommand
         }
         foreach (var file in files)
         {
-            File.WriteAllText(Path.Combine(output.FullName, file.RelativePath), file.Content, new UTF8Encoding(false));
+            File.WriteAllText(OutputPathFor(output.FullName, file.RelativePath), file.Content, new UTF8Encoding(false));
         }
 
         Console.Out.WriteLine($"Wrote {files.Count} files to {output.FullName}");
         return 0;
+    }
+
+    internal static string OutputPathFor(string outputRoot, string relativePath)
+    {
+        var root = Path.GetFullPath(outputRoot);
+        var path = Path.GetFullPath(Path.Combine(root, relativePath));
+        var fromRoot = Path.GetRelativePath(root, path);
+        if (Path.IsPathRooted(fromRoot)
+            || fromRoot == ".."
+            || fromRoot.StartsWith(".." + Path.DirectorySeparatorChar, StringComparison.Ordinal))
+        {
+            throw new InvalidOperationException(
+                $"Generated file '{relativePath}' resolves to '{path}', outside the output directory '{root}'.");
+        }
+        return path;
     }
 }

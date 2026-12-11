@@ -32,6 +32,9 @@
     <PropertyGroup Condition="'$(DamlCodegenToolWorkingDirectory)' == ''">
       <DamlCodegenToolWorkingDirectory>$(IntermediateOutputPath)daml-codegen-cs-pin/</DamlCodegenToolWorkingDirectory>
     </PropertyGroup>
+    <PropertyGroup>
+      <DamlCodegenToolWorkingDirectory>$([MSBuild]::EnsureTrailingSlash('$(DamlCodegenToolWorkingDirectory)'))</DamlCodegenToolWorkingDirectory>
+    </PropertyGroup>
   </Target>
 
   <Target Name="DamlCheckDpmAvailable"

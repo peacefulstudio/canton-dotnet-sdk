@@ -76,7 +76,7 @@ internal sealed partial class ChoiceEmitter
         indent.AppendLine("}");
     }
 
-    private static void WriteExerciserSignature(IndentWriter indent, ExerciserSite site, ExerciseOverload overload)
+    private void WriteExerciserSignature(IndentWriter indent, ExerciserSite site, ExerciseOverload overload)
     {
         var asyncModifier = overload.SubmitsDirectly ? "async " : string.Empty;
         var outcome = TypeReferenceQualifier.Qualify(RuntimeTypeNames.ExerciseOutcome);
@@ -89,7 +89,7 @@ internal sealed partial class ChoiceEmitter
             indent.AppendLine($"{site.ArgumentParameterType} argument,");
         }
         WriteSubmitterParameters(indent, site, overload.Submitter);
-        SubmissionParameters.WriteAndCloseSignature(indent);
+        SubmissionParameters.WriteAndCloseSignature(indent, options);
         indent.Dedent();
     }
 

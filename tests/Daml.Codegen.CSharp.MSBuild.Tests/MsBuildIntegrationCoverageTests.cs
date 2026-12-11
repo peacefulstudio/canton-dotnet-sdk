@@ -12,9 +12,9 @@ public class MsBuildIntegrationCoverageTests
 {
     private const string GuardSourceFileName = "MsBuildIntegrationCoverageTests.cs";
     private const int SmallestHonestSourceCount = 5;
-    private const int DamlGenerateBindingsFactCount = 24;
+    private const int DamlGenerateBindingsFactCount = 25;
     private const int DamlCheckDpmAvailableFactCount = 12;
-    private const int StandaloneDamlGenerateBindingsFactCount = 14;
+    private const int StandaloneDamlGenerateBindingsFactCount = 19;
 
     [Fact]
     public void MsBuildIntegrationCoverage_no_test_in_this_project_skips_itself()

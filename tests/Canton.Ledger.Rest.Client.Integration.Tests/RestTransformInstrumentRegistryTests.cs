@@ -28,11 +28,10 @@ public class RestTransformInstrumentRegistryTests
 
     private static readonly FrozenDictionary<string, string> ExemptTransforms =
         new Dictionary<string, string>(StringComparer.Ordinal)
-        {
-        }.ToFrozenDictionary(StringComparer.Ordinal);
+        .ToFrozenDictionary(StringComparer.Ordinal);
 
     [Fact]
-    public void RegisteredTransforms_are_the_eight_the_settings_install()
+    public void RegisteredTransforms_are_the_nine_the_settings_install()
     {
         RegisteredTransformNames().Should().BeEquivalentTo(
             [
@@ -43,6 +42,7 @@ public class RestTransformInstrumentRegistryTests
                 "WrappedOneOfJsonConverterFactory",
                 "WireInt64Sites",
                 "WireDurationSites",
+                "WireJsonTextSites",
                 "JsonUrlParameterFormatter",
             ],
             "the enumeration is what every other assertion here rests on, so a registration the reader "

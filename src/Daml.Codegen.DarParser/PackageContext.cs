@@ -119,7 +119,8 @@ internal sealed class PackageContext
     /// value. A reference that names no package at all — an absent module or
     /// package-id field, or a package-id field with no case set — fails the same
     /// way, rather than escaping as a <see cref="NullReferenceException"/> or being
-    /// read as this package. A type position that declares no type expression at
+    /// read as this package, and so does a type constructor or synonym application
+    /// carrying no type constructor or synonym reference at all. A type position that declares no type expression at
     /// all — an absent <c>Type</c> field, or one populating none of its sum cases —
     /// fails the same way too: <c>Unit</c> is a real Daml type, so reading nothing
     /// as <c>Unit</c> mints a shape the archive never declared. Builtin types keep
@@ -168,7 +169,8 @@ internal sealed class PackageContext
     /// positions as bare interned references, so a walk that stopped at the
     /// reference would collect nothing at all. Shares the same fail-loud posture
     /// too: an interned-type or package-import index out of range of its table, and
-    /// a type reference naming no package at all, fail with
+    /// a type reference naming no package at all, or a type constructor or synonym
+    /// application carrying no reference at all, fail with
     /// <see cref="InvalidDataException"/> rather than silently contributing no
     /// dependency.
     /// </summary>
@@ -259,7 +261,7 @@ internal sealed class PackageContext
         switch (type.SumCase)
         {
             case Com.DigitalAsset.Daml.Lf.Archive.DamlLf2.Type.SumOneofCase.Con:
-                AddImportedPackageId(type.Con.Tycon.Module, dependencies);
+                AddImportedPackageId((type.Con.Tycon ?? throw TypeConstructorReferenceAbsent()).Module, dependencies);
                 foreach (var arg in type.Con.Args)
                 {
                     CollectTypeDependenciesInternal(arg, dependencies, depth + 1);
@@ -267,7 +269,7 @@ internal sealed class PackageContext
                 break;
 
             case Com.DigitalAsset.Daml.Lf.Archive.DamlLf2.Type.SumOneofCase.Syn:
-                AddImportedPackageId(type.Syn.Tysyn.Module, dependencies);
+                AddImportedPackageId((type.Syn.Tysyn ?? throw TypeSynonymReferenceAbsent()).Module, dependencies);
                 foreach (var arg in type.Syn.Args)
                 {
                     CollectTypeDependenciesInternal(arg, dependencies, depth + 1);
@@ -443,9 +445,10 @@ internal sealed class PackageContext
 
     private ConvertedType ConvertTypeConInternal(Com.DigitalAsset.Daml.Lf.Archive.DamlLf2.Type.Types.Con typeCon, int depth)
     {
-        var packageId = GetImportedPackageId(typeCon.Tycon.Module) ?? _selfPackageId;
-        var moduleName = GetDottedName(typeCon.Tycon.Module.ModuleNameInternedDname);
-        var typeName = GetDottedName(typeCon.Tycon.NameInternedDname);
+        var tycon = typeCon.Tycon ?? throw TypeConstructorReferenceAbsent();
+        var packageId = GetImportedPackageId(tycon.Module) ?? _selfPackageId;
+        var moduleName = GetDottedName(tycon.Module.ModuleNameInternedDname);
+        var typeName = GetDottedName(tycon.NameInternedDname);
 
         var typeRef = new DamlTypeRef(packageId, moduleName, typeName);
 
@@ -456,9 +459,10 @@ internal sealed class PackageContext
 
     private ConvertedType ConvertTypeSynInternal(Com.DigitalAsset.Daml.Lf.Archive.DamlLf2.Type.Types.Syn typeSyn, int depth)
     {
-        var packageId = GetImportedPackageId(typeSyn.Tysyn.Module) ?? _selfPackageId;
-        var moduleName = GetDottedName(typeSyn.Tysyn.Module.ModuleNameInternedDname);
-        var typeName = GetDottedName(typeSyn.Tysyn.NameInternedDname);
+        var tysyn = typeSyn.Tysyn ?? throw TypeSynonymReferenceAbsent();
+        var packageId = GetImportedPackageId(tysyn.Module) ?? _selfPackageId;
+        var moduleName = GetDottedName(tysyn.Module.ModuleNameInternedDname);
+        var typeName = GetDottedName(tysyn.NameInternedDname);
 
         var typeRef = new DamlTypeRef(packageId, moduleName, typeName);
 
@@ -520,6 +524,12 @@ internal sealed class PackageContext
 
     private static InvalidDataException TypeReferenceAbsent() =>
         new("Daml-LF type position carries no type: in proto3 an unset message field deserializes to null, so no type expression was declared at all. The archive is malformed.");
+
+    private static InvalidDataException TypeConstructorReferenceAbsent() =>
+        new("Daml-LF type constructor application carries no type constructor reference: it names no data type at all. The archive is malformed.");
+
+    private static InvalidDataException TypeSynonymReferenceAbsent() =>
+        new("Daml-LF type synonym application carries no type synonym reference: it names no type synonym at all. The archive is malformed.");
 
     private static InvalidDataException TypeSumCaseUnset() =>
         new("Daml-LF type has no sum case set: it names no type expression at all. The archive is malformed.");

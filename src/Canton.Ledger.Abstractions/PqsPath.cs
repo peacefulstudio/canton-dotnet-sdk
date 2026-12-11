@@ -33,7 +33,7 @@ internal sealed partial class PqsField : PqsPath
 
     public override T Accept<T>(IPqsPathVisitor<T> visitor) => visitor.Visit(this);
 
-    [GeneratedRegex(@"^[a-zA-Z_][a-zA-Z0-9_]*$")]
+    [GeneratedRegex(@"^[a-zA-Z_$][a-zA-Z0-9_$]*$")]
     private static partial Regex SafeNamePattern();
 }
 

@@ -188,6 +188,58 @@ public abstract class ContractStreamProjectorParityTests
     [InlineData(ActiveContractEntry.Active)]
     [InlineData(ActiveContractEntry.IncompleteUnassigned)]
     [InlineData(ActiveContractEntry.IncompleteAssigned)]
+    public async Task ProjectActiveContractEntry_names_the_contract_and_template_of_an_entry_that_does_not_match_the_marker(
+        ActiveContractEntry entry)
+    {
+        var projected = await ProjectOnlyEventAsync(new ActiveContractScenario
+        {
+            Entry = entry,
+            EntityName = ActiveContractScenario.OtherEntityName,
+        });
+
+        var unclassified = projected.Should().BeOfType<ContractStreamEvent<TemplateMarker>.Unclassified>().Subject;
+        unclassified.ContractId.Should().Be("00holding");
+        unclassified.TemplateId.Should().Be(new Identifier("tmpl-pkg", ActiveContractScenario.ModuleName, "Other"));
+    }
+
+    [Theory]
+    [InlineData(ActiveContractEntry.Active)]
+    [InlineData(ActiveContractEntry.IncompleteUnassigned)]
+    [InlineData(ActiveContractEntry.IncompleteAssigned)]
+    public async Task ProjectActiveContractEntry_names_no_contract_for_an_entry_without_a_created_event(
+        ActiveContractEntry entry)
+    {
+        var projected = await ProjectOnlyEventAsync(new ActiveContractScenario { Entry = entry, OmitCreatedEvent = true });
+
+        var unclassified = projected.Should().BeOfType<ContractStreamEvent<TemplateMarker>.Unclassified>().Subject;
+        unclassified.ContractId.Should().BeNull();
+        unclassified.TemplateId.Should().BeNull();
+    }
+
+    [Theory]
+    [InlineData(ActiveContractEntry.Active)]
+    [InlineData(ActiveContractEntry.IncompleteUnassigned)]
+    [InlineData(ActiveContractEntry.IncompleteAssigned)]
+    public async Task ProjectActiveContractEntry_names_the_contract_of_an_entry_whose_created_event_offset_is_undecodable(
+        ActiveContractEntry entry)
+    {
+        var projected = await ProjectOnlyEventAsync(new ActiveContractScenario
+        {
+            Entry = entry,
+            MalformedCreatedEventOffset = true,
+        });
+
+        var unclassified = projected.Should().BeOfType<ContractStreamEvent<TemplateMarker>.Unclassified>().Subject;
+        unclassified.Kind.Should().Be(UnclassifiedKind.DecodeFailure);
+        unclassified.ContractId.Should().Be("00holding");
+        unclassified.TemplateId.Should().Be(
+            new Identifier("tmpl-pkg", ActiveContractScenario.ModuleName, ActiveContractScenario.MatchingEntityName));
+    }
+
+    [Theory]
+    [InlineData(ActiveContractEntry.Active)]
+    [InlineData(ActiveContractEntry.IncompleteUnassigned)]
+    [InlineData(ActiveContractEntry.IncompleteAssigned)]
     public async Task ProjectActiveContractEntry_surfaces_an_entry_carrying_no_synchronizer_as_Unclassified_MissingSynchronizerId(
         ActiveContractEntry entry)
     {
@@ -330,6 +382,21 @@ public abstract class ContractStreamProjectorParityTests
     [InlineData(ActiveContractEntry.Active)]
     [InlineData(ActiveContractEntry.IncompleteUnassigned)]
     [InlineData(ActiveContractEntry.IncompleteAssigned)]
+    public async Task ProjectActiveContractEntry_names_the_implementing_template_of_an_entry_whose_interface_view_is_unavailable(
+        ActiveContractEntry entry)
+    {
+        var projected = await ProjectImplementingEntryAsync(entry, InterfaceViewRendering.ComputationFailed);
+
+        var unclassified = projected.Should().ContainSingle().Subject
+            .Should().BeOfType<InterfaceStreamEvent<InterfaceMarker, InterfaceMarkerView>.Unclassified>().Subject;
+        unclassified.ContractId.Should().Be("00holding");
+        unclassified.TemplateId.Should().Be(new Identifier("tmpl-pkg", ActiveContractScenario.ModuleName, "Other"));
+    }
+
+    [Theory]
+    [InlineData(ActiveContractEntry.Active)]
+    [InlineData(ActiveContractEntry.IncompleteUnassigned)]
+    [InlineData(ActiveContractEntry.IncompleteAssigned)]
     public async Task ProjectActiveContractEntry_surfaces_an_entry_carrying_no_interface_view_as_Unclassified_CreatedEvent(
         ActiveContractEntry entry)
     {
@@ -446,6 +513,24 @@ public abstract class ContractStreamProjectorParityTests
     [InlineData(TransactionEventShape.Created)]
     [InlineData(TransactionEventShape.Archived)]
     [InlineData(TransactionEventShape.Exercised)]
+    public async Task ProjectTransactionEvents_names_the_contract_and_template_of_an_event_that_does_not_match_the_marker(
+        TransactionEventShape shape)
+    {
+        var projected = await ProjectOnlyTransactionEventAsync(new TransactionEventScenario
+        {
+            Event = shape,
+            EntityName = ActiveContractScenario.OtherEntityName,
+        });
+
+        var unclassified = ShouldBeUnclassified(projected);
+        unclassified.ContractId.Should().Be("00holding");
+        unclassified.TemplateId.Should().Be(new Identifier("tmpl-pkg", ActiveContractScenario.ModuleName, "Other"));
+    }
+
+    [Theory]
+    [InlineData(TransactionEventShape.Created)]
+    [InlineData(TransactionEventShape.Archived)]
+    [InlineData(TransactionEventShape.Exercised)]
     public async Task ProjectTransactionEvents_surfaces_a_transaction_carrying_no_synchronizer_as_Unclassified_MissingSynchronizerId(
         TransactionEventShape shape)
     {
@@ -489,6 +574,17 @@ public abstract class ContractStreamProjectorParityTests
         unclassified.RawKind.Should().NotBeNullOrWhiteSpace();
     }
 
+    [Fact]
+    public async Task ProjectTransactionEvents_names_no_contract_for_an_event_with_no_case_set()
+    {
+        var projected = await ProjectOnlyTransactionEventAsync(
+            new TransactionEventScenario { Event = TransactionEventShape.Empty });
+
+        var unclassified = ShouldBeUnclassified(projected);
+        unclassified.ContractId.Should().BeNull();
+        unclassified.TemplateId.Should().BeNull();
+    }
+
     [Theory]
     [InlineData(TransactionEventShape.Created, false)]
     [InlineData(TransactionEventShape.Created, true)]
@@ -509,6 +605,24 @@ public abstract class ContractStreamProjectorParityTests
         var unclassified = ShouldBeUnclassified(projected);
         unclassified.Kind.Should().Be(UnclassifiedKind.DecodeFailure);
         unclassified.Offset.Should().Be(LedgerOffset.At(TransactionEventScenario.TransactionOffset));
+    }
+
+    [Theory]
+    [InlineData(TransactionEventShape.Created)]
+    [InlineData(TransactionEventShape.Archived)]
+    [InlineData(TransactionEventShape.Exercised)]
+    public async Task ProjectTransactionEvents_names_the_contract_of_an_event_carrying_no_template_id(
+        TransactionEventShape shape)
+    {
+        var projected = await ProjectOnlyTransactionEventAsync(new TransactionEventScenario
+        {
+            Event = shape,
+            OmitTemplateId = true,
+        });
+
+        var unclassified = ShouldBeUnclassified(projected);
+        unclassified.ContractId.Should().Be("00holding");
+        unclassified.TemplateId.Should().BeNull();
     }
 
     [Theory]
@@ -657,6 +771,23 @@ public abstract class ContractStreamProjectorParityTests
         var unclassified = ShouldBeUnclassified(projected);
         unclassified.Kind.Should().Be(UnmatchedKindOf(shape));
         unclassified.Offset.Should().Be(LedgerOffset.At(ReassignmentEventScenario.EventOffset));
+    }
+
+    [Theory]
+    [InlineData(ReassignmentEventShape.Assigned)]
+    [InlineData(ReassignmentEventShape.Unassigned)]
+    public async Task ProjectReassignmentEvents_names_the_contract_and_template_of_an_event_that_does_not_match_the_marker(
+        ReassignmentEventShape shape)
+    {
+        var projected = await ProjectOnlyReassignmentEventAsync(new ReassignmentEventScenario
+        {
+            Event = shape,
+            EntityName = ActiveContractScenario.OtherEntityName,
+        });
+
+        var unclassified = ShouldBeUnclassified(projected);
+        unclassified.ContractId.Should().Be("00holding");
+        unclassified.TemplateId.Should().Be(new Identifier("tmpl-pkg", ActiveContractScenario.ModuleName, "Other"));
     }
 
     [Theory]

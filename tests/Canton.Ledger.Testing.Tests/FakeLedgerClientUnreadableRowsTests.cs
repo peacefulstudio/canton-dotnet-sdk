@@ -32,6 +32,27 @@ public class FakeLedgerClientUnreadableRowsTests
     }
 
     [Fact]
+    public async Task SnapshotAsync_returning_unreadable_rows_names_the_contract_and_template_of_a_staged_unclassified_row()
+    {
+        var client = FakeLedgerClient.Create()
+            .WithActiveContracts(
+                new AcsSnapshotEntry<DemoAsset>.Unclassified(LedgerOffset.At(3), UnclassifiedKind.DecodeFailure)
+                {
+                    ContractId = "00unreadable",
+                    TemplateId = new Identifier("other-pkg", "Other.Module", "OtherAsset"),
+                },
+                LedgerEvents.Checkpoint<DemoAsset>(LedgerOffset.At(3)))
+            .Build();
+
+        var contracts = await client.SnapshotAsync<DemoAsset>(
+            Alice, unreadableRows: UnreadableRows.Return, cancellationToken: TestContext.Current.CancellationToken);
+
+        var unreadable = contracts.Unreadable.Should().ContainSingle().Subject;
+        unreadable.ContractId.Should().Be("00unreadable");
+        unreadable.TemplateId.Should().Be(new Identifier("other-pkg", "Other.Module", "OtherAsset"));
+    }
+
+    [Fact]
     public async Task SnapshotAsync_keeping_the_default_policy_throws_on_the_same_unclassified_row()
     {
         var client = FakeLedgerClient.Create()

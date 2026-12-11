@@ -89,4 +89,27 @@ internal sealed partial class LedgerClient
             cancellationToken,
             timeout: timeout);
     }
+
+    /// <inheritdoc />
+    public Task<IReadOnlyList<string>> GetJwksAsync(
+        SynchronizerId synchronizerId,
+        Party party,
+        TimeSpan? timeout = null,
+        CancellationToken cancellationToken = default)
+    {
+        PerCallTimeout.ThrowIfInvalid(timeout);
+
+        var request = new GetJwksRequest { SynchronizerId = synchronizerId.Value, PartyId = party.Value };
+
+        return _invoker.InvokeTracedAsync<LedgerClient, GetJwksResponse, IReadOnlyList<string>>(
+            LedgerCallKind.Read,
+            LedgerCallInvoker.Source,
+            JoseService.Descriptor,
+            "GetJwks",
+            (headers, deadline, token) => _joseService.GetJwksAsync(request, headers, deadline, token),
+            response => response.Keys.ToList(),
+            cancellationToken,
+            timeout: timeout,
+            configureActivity: activity => activity.SetIdentifierTag(_options, LedgerActivityTagNames.CantonPartyId, party.Value));
+    }
 }

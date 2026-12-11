@@ -59,7 +59,7 @@ public class ChoiceEmitterContractIdFilteringTests
         var resolution = RealResolution.Of(package, new CodeGenOptions { NamespacePrefix = "Test.Package" });
         var context = resolution.Context;
         var resolver = resolution.Resolver;
-        var emitter = new ChoiceEmitter(context, resolver, new CodeGenOptions { NamespacePrefix = "Test.Package" }, new DamlTypeMapper(context, resolver), new PartyAnalysis());
+        var emitter = new ChoiceEmitter(context, resolver, new CodeGenOptions { NamespacePrefix = "Test.Package" }, new DamlTypeMapper(context, resolver, new CodeGenOptions()), new PartyAnalysis());
 
         var nonContractSb = new StringBuilder();
         var nonContractIndent = new IndentWriter(nonContractSb);

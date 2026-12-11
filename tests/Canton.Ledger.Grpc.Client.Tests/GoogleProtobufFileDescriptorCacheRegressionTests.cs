@@ -1,8 +1,9 @@
 // Copyright 2026 Peaceful Studio OÜ
 // SPDX-License-Identifier: Apache-2.0
 
-using System.Reflection;
+using System.Collections.Concurrent;
 using AwesomeAssertions;
+using Google.Protobuf;
 using Google.Protobuf.Reflection;
 using Xunit;
 
@@ -10,17 +11,61 @@ namespace Canton.Ledger.Grpc.Client.Tests;
 
 public class GoogleProtobufFileDescriptorCacheRegressionTests
 {
-    // Guards Directory.Packages.props' Google.Protobuf pin. 3.36.0-3.36.2 build this static,
-    // non-thread-safe field the first time two threads race to initialize a *Reflection type
-    // (https://github.com/protocolbuffers/protobuf/issues/29696), so this test fails whenever
-    // the field is present. It reds if the pin regresses onto one of those versions, and stays
-    // green past it once an upstream release drops the field for a thread-safe fix.
-    [Fact]
-    public void FileDescriptor_has_no_unlocked_static_extensions_cache_field()
-    {
-        var extensionsCacheField = typeof(FileDescriptor).GetField(
-            "allDependedExtensionsCache", BindingFlags.NonPublic | BindingFlags.Static);
+    private const int Rounds = 20;
+    private const int FilesPerRound = 1000;
 
-        extensionsCacheField.Should().BeNull();
+    [Fact]
+    public void Concurrent_first_time_descriptor_builds_do_not_corrupt_the_extension_cache()
+    {
+        var failures = new ConcurrentBag<Exception>();
+
+        for (var round = 0; round < Rounds; round++)
+        {
+            var namePrefix = Guid.NewGuid().ToString("N");
+            var leaves = BuildLeafDescriptors(namePrefix);
+            BuildDependentsConcurrently(namePrefix, leaves, failures);
+        }
+
+        failures.Should().BeEmpty();
+    }
+
+    private static FileDescriptor[] BuildLeafDescriptors(string namePrefix) =>
+        Enumerable.Range(0, FilesPerRound)
+            .Select(index => Build($"{namePrefix}_leaf_{index}.proto", [DescriptorReflection.Descriptor]))
+            .ToArray();
+
+    private static void BuildDependentsConcurrently(
+        string namePrefix, FileDescriptor[] leaves, ConcurrentBag<Exception> failures)
+    {
+        var threadCount = Math.Max(2, Environment.ProcessorCount);
+        using var barrier = new Barrier(threadCount);
+        var threads = Enumerable.Range(0, threadCount)
+            .Select(threadIndex => new Thread(() =>
+            {
+                barrier.SignalAndWait();
+                for (var index = threadIndex; index < leaves.Length; index += threadCount)
+                {
+                    try
+                    {
+                        FileDescriptor[] dependencies = [.. new[] { leaves[index], leaves[index / 2] }.Distinct()];
+                        Build($"{namePrefix}_dependent_{index}.proto", dependencies);
+                    }
+                    catch (Exception failure)
+                    {
+                        failures.Add(failure);
+                    }
+                }
+            }))
+            .ToList();
+
+        threads.ForEach(thread => thread.Start());
+        threads.ForEach(thread => thread.Join());
+    }
+
+    private static FileDescriptor Build(string name, FileDescriptor[] dependencies)
+    {
+        var proto = new FileDescriptorProto { Name = name };
+        proto.Dependency.AddRange(dependencies.Select(dependency => dependency.Name));
+        return FileDescriptor.FromGeneratedCode(proto.ToByteArray(), dependencies, new GeneratedClrTypeInfo(null, null, null));
     }
 }

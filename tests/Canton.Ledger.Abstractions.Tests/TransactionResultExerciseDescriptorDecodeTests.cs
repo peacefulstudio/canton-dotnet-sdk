@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 
 using AwesomeAssertions;
+using Daml.Ledger.Abstractions;
 using Daml.Codegen.Testing.Conformance.RichTypes;
 using Daml.Runtime;
 using Daml.Runtime.Commands;
@@ -137,10 +138,25 @@ public class TransactionResultExerciseDescriptorDecodeTests
 
         var act = () => result.ExerciseResult<Suit>("Echo");
 
-        act.Should().Throw<NotSupportedException>().Which.Message.Should().StartWith(
+        act.Should().Throw<LedgerOperationException>()
+            .WithInnerException<NotSupportedException>().Which.Message.Should().StartWith(
             "Choice 'Echo' of 'accessor-pkg:Accessor:Unregistered' did not resolve to a generated result decoder: "
             + "no generated binding for it is registered. Decoding its result as "
             + "Daml.Codegen.Testing.Conformance.RichTypes.Suit through FromDamlValue failed: ");
+    }
+
+    [Fact]
+    public void ExerciseResult_throws_a_committed_LedgerOperationException_when_the_generated_choice_descriptor_overflows_decimal()
+    {
+        DamlNumeric.TryParseCanonical("12345678901234567890.1234567891", out var oversize).Should().BeTrue();
+        var result = MakeResult(Exercised(DescriptorDecodedId, null, "Twap", oversize));
+
+        var act = () => result.ExerciseResult<decimal>("Twap");
+
+        var thrown = act.Should().Throw<LedgerOperationException>().Which;
+        thrown.CommitState.Should().Be(CommitState.Committed);
+        thrown.UpdateId.Should().Be("u1");
+        thrown.InnerException.Should().BeOfType<OverflowException>();
     }
 
     private static ExercisedEvent OnGenericResults(string choice, DamlValue result) =>
@@ -185,6 +201,16 @@ public class TransactionResultExerciseDescriptorDecodeTests
                 ResultDecoder = _ => new DamlText("from-descriptor"),
                 ArgumentJsonReader = DamlLfJsonDecoders.ReadUnit,
                 ResultJsonReader = DamlLfJsonDecoders.ReadText,
+            },
+            new Choice<DescriptorDecodedTemplate, DamlUnit, decimal>
+            {
+                Name = new ChoiceName("Twap"),
+                Consuming = false,
+                ArgumentEncoder = _ => DamlUnit.Instance,
+                ArgumentDecoder = _ => DamlUnit.Instance,
+                ResultDecoder = value => value.As<DamlNumeric>().Value,
+                ArgumentJsonReader = DamlLfJsonDecoders.ReadUnit,
+                ResultJsonReader = DamlLfJsonDecoders.ReadNumeric,
             },
         ];
     }

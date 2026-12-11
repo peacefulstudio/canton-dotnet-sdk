@@ -43,7 +43,7 @@ public class ChoiceEmitterInterfaceExtensionTests
         var resolution = RealResolution.Of(Package(), new CodeGenOptions { NamespacePrefix = "Test.Package" });
         var context = resolution.Context;
         var resolver = resolution.Resolver;
-        return new ChoiceEmitter(context, resolver, new CodeGenOptions { NamespacePrefix = "Test.Package" }, new DamlTypeMapper(context, resolver), new PartyAnalysis());
+        return new ChoiceEmitter(context, resolver, new CodeGenOptions { NamespacePrefix = "Test.Package" }, new DamlTypeMapper(context, resolver, new CodeGenOptions()), new PartyAnalysis());
     }
 
     private static string EmitExtensions(DamlInterface iface)

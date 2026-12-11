@@ -93,35 +93,6 @@ public sealed class DalfReaderTemplateTests
     }
 
     [Fact]
-    public void Parse_template_choice_defaults_to_unit_when_arg_and_return_are_absent()
-    {
-        var builder = new DalfPackageBuilder();
-        var moduleDn = builder.DottedName("M");
-        var templateDn = builder.DottedName("T");
-        var choiceNameStr = builder.Intern("Noop");
-
-        var template = new DefTemplate
-        {
-            Signatories = DalfTestFixtures.DeclaredNoParties(),
-            Observers = DalfTestFixtures.DeclaredNoParties(),
-            TyconInternedDname = templateDn,
-            ParamInternedStr = builder.Intern("this"),
-        };
-        template.Choices.Add(new TemplateChoice { Controllers = DalfTestFixtures.DeclaredNoParties(), Observers = DalfTestFixtures.DeclaredNoParties(), NameInternedStr = choiceNameStr, Consuming = false });
-
-        var module = new Module { NameInternedDname = moduleDn };
-        module.Templates.Add(template);
-        builder.Package.Modules.Add(module);
-
-        var result = DalfReader.Parse(DalfTestFixtures.SerializeArchive(builder.Package));
-
-        var choice = result.Modules.Single().Templates.Single().Choices.Single();
-        choice.Consuming.Should().BeFalse();
-        choice.ArgumentType.Should().Be(new DamlPrimitiveType(DamlPrimitive.Unit));
-        choice.ReturnType.Should().Be(new DamlPrimitiveType(DamlPrimitive.Unit));
-    }
-
-    [Fact]
     public void Parse_template_without_key_leaves_key_null()
     {
         var builder = new DalfPackageBuilder();
@@ -200,6 +171,7 @@ public sealed class DalfReaderTemplateTests
             Observers = DalfTestFixtures.DeclaredNoParties(),
             NameInternedStr = choiceNameStr,
             Consuming = true,
+            ArgBinder = DalfTestFixtures.UnitArgumentBinder(),
             RetType = Builtin(BuiltinType.Int64),
         });
 
@@ -215,25 +187,6 @@ public sealed class DalfReaderTemplateTests
         var choice = parsed.Choices.Should().ContainSingle().Which;
         choice.Name.Should().Be("Mint");
         choice.ReturnType.Should().Be(new DamlPrimitiveType(DamlPrimitive.Int64));
-    }
-
-    [Fact]
-    public void Parse_interface_without_view_leaves_view_type_null()
-    {
-        var builder = new DalfPackageBuilder();
-        var moduleDn = builder.DottedName("M");
-        var iface = new DefInterface
-        {
-            TyconInternedDname = builder.DottedName("I"),
-            ParamInternedStr = builder.Intern("this"),
-        };
-        var module = new Module { NameInternedDname = moduleDn };
-        module.Interfaces.Add(iface);
-        builder.Package.Modules.Add(module);
-
-        var result = DalfReader.Parse(DalfTestFixtures.SerializeArchive(builder.Package));
-
-        result.Modules.Single().Interfaces.Single().ViewType.Should().BeNull();
     }
 
     private static Expr PartyList(params Expr[] heads)
@@ -260,6 +213,7 @@ public sealed class DalfReaderTemplateTests
         {
             NameInternedStr = builder.Intern("Transfer"),
             Consuming = true,
+            ArgBinder = DalfTestFixtures.UnitArgumentBinder(),
             RetType = Builtin(BuiltinType.Int64),
             Controllers = PartyList(PayloadField(binderStr, holderStr)),
             Observers = EmptyPartyList(),
@@ -275,6 +229,7 @@ public sealed class DalfReaderTemplateTests
         {
             TyconInternedDname = builder.DottedName("IToken"),
             ParamInternedStr = thisStr,
+            View = DalfTestFixtures.UnitType(),
         };
         iface.Choices.Add(ChoiceWithParties(builder, thisStr));
         var module = new Module { NameInternedDname = builder.DottedName("M") };

@@ -70,8 +70,13 @@ internal sealed class InterfaceArms<TInterface, TView>
     public static InterfaceStreamEvent<TInterface, TView> Unclassified(
         LedgerOffset? offset,
         UnclassifiedKind kind,
-        string? rawKind) =>
-        new InterfaceStreamEvent<TInterface, TView>.Unclassified(offset, kind, rawKind);
+        string? rawKind,
+        UnreadableContract contract) =>
+        new InterfaceStreamEvent<TInterface, TView>.Unclassified(offset, kind, rawKind)
+        {
+            ContractId = contract.ContractId,
+            TemplateId = contract.TemplateId,
+        };
 
     public static InterfaceStreamEvent<TInterface, TView> Checkpoint(LedgerOffset offset) =>
         new InterfaceStreamEvent<TInterface, TView>.Checkpoint(offset);

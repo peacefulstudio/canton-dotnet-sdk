@@ -71,14 +71,14 @@ public static class DamlLfJsonDecoders
         ReadBool(json, context.Path);
 
     /// <summary>Decodes a Daml <c>Party</c> leaf value.</summary>
-    /// <exception cref="JsonException">The JSON is not a string.</exception>
+    /// <exception cref="JsonException">The JSON is not a string, or is an empty or whitespace string.</exception>
     public static DamlParty ReadParty(JsonElement json, DamlLfJsonDecodeContext context) =>
-        new(ReadWireString(json, context.Path));
+        new(ReadNonBlankWireString(json, context.Path, "Party"));
 
     /// <summary>Decodes a Daml <c>ContractId</c> leaf value.</summary>
-    /// <exception cref="JsonException">The JSON is not a string.</exception>
+    /// <exception cref="JsonException">The JSON is not a string, or is an empty or whitespace string.</exception>
     public static DamlContractId ReadContractId(JsonElement json, DamlLfJsonDecodeContext context) =>
-        new(ReadWireString(json, context.Path));
+        new(ReadNonBlankWireString(json, context.Path, "ContractId"));
 
     /// <summary>Decodes a Daml <c>Date</c> leaf value.</summary>
     /// <exception cref="JsonException">The JSON is not a canonical Daml Date wire string.</exception>
@@ -419,6 +419,12 @@ public static class DamlLfJsonDecoders
         json.ValueKind == JsonValueKind.String
             ? json.GetString()!
             : throw ShapeMismatch(path, JsonValueKind.String, json.ValueKind);
+
+    private static string ReadNonBlankWireString(JsonElement json, string path, string damlType)
+    {
+        var raw = ReadWireString(json, path);
+        return string.IsNullOrWhiteSpace(raw) ? throw MalformedScalar(path, raw, damlType) : raw;
+    }
 
     internal static DamlBool ReadBool(JsonElement json, string path) =>
         json.ValueKind is JsonValueKind.True or JsonValueKind.False

@@ -47,7 +47,11 @@ internal sealed class TemplateSnapshotArmReader<T>
                     error.Status, error.Message, error.Category, error.ErrorId, error.SourceException),
             AcsSnapshotEntry<T>.Unclassified unclassified =>
                 new SnapshotArm<AcsSnapshotEntry<T>.Created>.Unclassified(
-                    unclassified.Kind, unclassified.RawKind, unclassified.Offset),
+                    unclassified.Kind,
+                    unclassified.RawKind,
+                    unclassified.Offset,
+                    unclassified.ContractId,
+                    unclassified.TemplateId),
             _ => new SnapshotArm<AcsSnapshotEntry<T>.Created>.Unrecognised(entry.GetType().Name),
         };
 }

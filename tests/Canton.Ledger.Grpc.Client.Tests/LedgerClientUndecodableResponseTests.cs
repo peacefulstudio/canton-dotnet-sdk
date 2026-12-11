@@ -298,7 +298,7 @@ public sealed class LedgerClientUndecodableResponseTests : IDisposable
 
         var act = () => CreateClient().EstimateTrafficCostAsync(Submission(), cancellationToken: TestContext.Current.CancellationToken);
 
-        await AssertUndecodable(act, CommitState.NotCommitted, "Timestamp contains invalid values: Seconds={Seconds}; Nanos={Nanos}");
+        await AssertUndecodable(act, CommitState.NotCommitted, $"Timestamp contains invalid values: Seconds={long.MaxValue}; Nanos=0");
     }
 
     [Fact]
@@ -311,7 +311,7 @@ public sealed class LedgerClientUndecodableResponseTests : IDisposable
 
         var act = () => CreateClient().PrepareSubmissionAsync(Submission(), cancellationToken: TestContext.Current.CancellationToken);
 
-        await AssertUndecodable(act, CommitState.NotCommitted, "Timestamp contains invalid values: Seconds={Seconds}; Nanos={Nanos}");
+        await AssertUndecodable(act, CommitState.NotCommitted, $"Timestamp contains invalid values: Seconds={long.MaxValue}; Nanos=0");
     }
 
     [Fact]

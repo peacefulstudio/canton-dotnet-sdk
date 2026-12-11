@@ -24,6 +24,7 @@ public sealed class DalfReaderInterfaceMethodTests
         {
             TyconInternedDname = builder.DottedName("I"),
             ParamInternedStr = builder.Intern("this"),
+            View = DalfTestFixtures.UnitType(),
         };
         iface.Methods.AddRange(methods);
         return iface;

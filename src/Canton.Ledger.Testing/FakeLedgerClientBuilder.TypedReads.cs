@@ -18,6 +18,10 @@ public sealed partial class FakeLedgerClientBuilder
     private readonly Dictionary<string, RuntimeCommands.DisclosedContract> _disclosures = [];
     private UpdatesPage[]? _updatesPages;
     private PrunedOffsets? _prunedOffsets;
+    private readonly Dictionary<(SynchronizerId Synchronizer, DateTimeOffset RecordTime), LedgerOffset> _recordTimeOffsets = [];
+    private readonly Dictionary<string, TransactionResult> _updatesByHash = [];
+    private readonly Dictionary<string, CompletionByHashResult> _completionsByHash = [];
+    private readonly Dictionary<(SynchronizerId Synchronizer, Party Party), IReadOnlyList<string>> _jwks = [];
 
     /// <summary>
     /// Stages the contract <see cref="FakeLedgerClient.GetContractAsync{T}"/> returns for
@@ -126,11 +130,82 @@ public sealed partial class FakeLedgerClientBuilder
         return this;
     }
 
+    /// <summary>
+    /// Stages the offset <see cref="FakeLedgerClient.ConvertRecordTimeToOffsetAsync"/> returns for
+    /// <paramref name="recordTime"/> on <paramref name="synchronizerId"/>. A record time is matched as an
+    /// instant, whatever its UTC offset; one with nothing staged for it is not answered.
+    /// </summary>
+    /// <param name="recordTime">The record time the offset belongs to.</param>
+    /// <param name="synchronizerId">The synchronizer the record time belongs to.</param>
+    /// <param name="offset">The offset to reply with.</param>
+    /// <returns>The same builder, for chaining.</returns>
+    public FakeLedgerClientBuilder WithRecordTimeOffset(DateTimeOffset recordTime, SynchronizerId synchronizerId, LedgerOffset offset)
+    {
+        _recordTimeOffsets[(synchronizerId, recordTime)] = offset;
+        return this;
+    }
+
+    /// <summary>
+    /// Stages the transaction <see cref="FakeLedgerClient.GetUpdateByHashAsync"/> returns for
+    /// <paramref name="transactionHash"/>. A hash is matched by its bytes, not by buffer identity; one with
+    /// nothing staged for it is not answered. The fake replays the staged transaction as it is, so stage the
+    /// lists the real client would report.
+    /// </summary>
+    /// <param name="transactionHash">The prepared-transaction hash the point read looks up.</param>
+    /// <param name="transaction">The transaction to reply with.</param>
+    /// <returns>The same builder, for chaining.</returns>
+    /// <exception cref="ArgumentException"><paramref name="transactionHash"/> is empty.</exception>
+    public FakeLedgerClientBuilder WithUpdateByHash(ReadOnlyMemory<byte> transactionHash, TransactionResult transaction)
+    {
+        TransactionHashArgument.ThrowIfEmpty(transactionHash, nameof(transactionHash));
+        ArgumentNullException.ThrowIfNull(transaction);
+        _updatesByHash[Convert.ToHexString(transactionHash.Span)] = transaction;
+        return this;
+    }
+
+    /// <summary>
+    /// Stages the result <see cref="FakeLedgerClient.GetCompletionByHashAsync"/> returns for
+    /// <paramref name="transactionHash"/>. A hash is matched by its bytes, not by buffer identity; one with
+    /// nothing staged for it is not answered, where a participant answers <c>COMPLETION_NOT_FOUND</c>.
+    /// </summary>
+    /// <param name="transactionHash">The prepared-transaction hash the lookup uses.</param>
+    /// <param name="result">The accepted and rejected completions to reply with.</param>
+    /// <returns>The same builder, for chaining.</returns>
+    /// <exception cref="ArgumentException"><paramref name="transactionHash"/> is empty.</exception>
+    public FakeLedgerClientBuilder WithCompletionByHash(ReadOnlyMemory<byte> transactionHash, CompletionByHashResult result)
+    {
+        TransactionHashArgument.ThrowIfEmpty(transactionHash, nameof(transactionHash));
+        ArgumentNullException.ThrowIfNull(result);
+        _completionsByHash[Convert.ToHexString(transactionHash.Span)] = result;
+        return this;
+    }
+
+    /// <summary>
+    /// Stages the keys <see cref="FakeLedgerClient.GetJwksAsync"/> returns for <paramref name="party"/> on
+    /// <paramref name="synchronizerId"/>. Each key is one JWK as JSON text, as the real client reports it; a
+    /// pair with nothing staged for it is not answered, where a participant answers
+    /// <c>PARTY_SIGNING_KEYS_NOT_FOUND</c> or <c>SYNCHRONIZER_NOT_FOUND</c>.
+    /// </summary>
+    /// <param name="synchronizerId">The synchronizer holding the keys.</param>
+    /// <param name="party">The party the keys belong to.</param>
+    /// <param name="keys">The keys to reply with, in order.</param>
+    /// <returns>The same builder, for chaining.</returns>
+    public FakeLedgerClientBuilder WithJwks(SynchronizerId synchronizerId, Party party, IEnumerable<string> keys)
+    {
+        ArgumentNullException.ThrowIfNull(keys);
+        _jwks[(synchronizerId, party)] = keys.ToArray();
+        return this;
+    }
+
     private FakeTypedReads SnapshotTypedReads() => new(
         new Dictionary<(Type Template, string ContractId), object>(_contracts),
         new Dictionary<(Type Template, string ContractId), object>(_contractLifecycles),
         new Dictionary<Type, object>(_activeContractsPages),
         new Dictionary<string, RuntimeCommands.DisclosedContract>(_disclosures),
         _updatesPages?.ToArray(),
-        _prunedOffsets);
+        _prunedOffsets,
+        new Dictionary<(SynchronizerId Synchronizer, DateTimeOffset RecordTime), LedgerOffset>(_recordTimeOffsets),
+        new Dictionary<string, TransactionResult>(_updatesByHash),
+        new Dictionary<string, CompletionByHashResult>(_completionsByHash),
+        new Dictionary<(SynchronizerId Synchronizer, Party Party), IReadOnlyList<string>>(_jwks));
 }

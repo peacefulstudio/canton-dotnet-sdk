@@ -29,10 +29,17 @@ internal static class InterfaceSnapshotEntryArms<TInterface, TView>
             },
         InterfaceStreamEvent<TInterface, TView>.Unassigned unassigned =>
             new InterfaceAcsSnapshotEntry<TInterface, TView>.Unclassified(
-                unassigned.Offset, UnclassifiedKind.UnassignedEvent),
+                unassigned.Offset, UnclassifiedKind.UnassignedEvent)
+            {
+                ContractId = unassigned.ContractId.Value,
+            },
         InterfaceStreamEvent<TInterface, TView>.Unclassified unclassified =>
             new InterfaceAcsSnapshotEntry<TInterface, TView>.Unclassified(
-                unclassified.Offset, unclassified.Kind, unclassified.RawKind),
+                unclassified.Offset, unclassified.Kind, unclassified.RawKind)
+            {
+                ContractId = unclassified.ContractId,
+                TemplateId = unclassified.TemplateId,
+            },
         _ => throw new InvalidOperationException(
             $"Active-contract snapshot produced an unexpected entry variant: {entry.GetType().Name}"),
     };

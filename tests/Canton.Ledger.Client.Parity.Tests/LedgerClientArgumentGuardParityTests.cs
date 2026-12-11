@@ -108,6 +108,26 @@ public sealed class LedgerClientArgumentGuardParityTests
     public void GetUpdateByIdAsync_rejects_a_null_updateId_synchronously(string transport) =>
         AssertRejectsNull(transport, "updateId", client => client.GetUpdateByIdAsync(null!, Submitter));
 
+    [Theory]
+    [MemberData(nameof(Transports))]
+    public void GetUpdateByHashAsync_rejects_an_empty_hash_synchronously(string transport) =>
+        AssertRejectsEmptyHash(transport, client => client.GetUpdateByHashAsync(ReadOnlyMemory<byte>.Empty, Submitter));
+
+    [Theory]
+    [MemberData(nameof(Transports))]
+    public void GetCompletionByHashAsync_rejects_an_empty_hash_synchronously(string transport) =>
+        AssertRejectsEmptyHash(transport, client => client.GetCompletionByHashAsync(ReadOnlyMemory<byte>.Empty));
+
+    [Theory]
+    [MemberData(nameof(Transports))]
+    public void GetJwksAsync_rejects_a_default_synchronizer_id_synchronously(string transport) =>
+        AssertRejectsDefault(transport, client => client.GetJwksAsync(default, new Party("party::alice")));
+
+    [Theory]
+    [MemberData(nameof(Transports))]
+    public void GetJwksAsync_rejects_a_default_party_synchronously(string transport) =>
+        AssertRejectsDefault(transport, client => client.GetJwksAsync(new SynchronizerId("sync::a"), default));
+
     private static object SubmitAndWaitWithoutSubmitter(ICantonLedgerClient client) => client switch
     {
         LedgerClient grpc => grpc.SubmitAndWaitAsync(null!),
@@ -138,6 +158,31 @@ public sealed class LedgerClientArgumentGuardParityTests
                 "{0} must diagnose a null argument the same way every other transport does, before a task exists",
                 transport)
             .Which.ParamName.Should().Be(expectedParamName);
+    }
+
+    private static void AssertRejectsEmptyHash(string transport, Func<ICantonLedgerClient, object> call)
+    {
+        using var transportScope = NewClient(transport);
+        var client = transportScope.Client;
+
+        var act = () => { _ = call(client); };
+
+        act.Should().Throw<ArgumentException>(
+                "{0} must diagnose an empty transaction hash the same way every other transport does, before a task exists",
+                transport)
+            .Which.ParamName.Should().Be("transactionHash");
+    }
+
+    private static void AssertRejectsDefault(string transport, Func<ICantonLedgerClient, object> call)
+    {
+        using var transportScope = NewClient(transport);
+        var client = transportScope.Client;
+
+        var act = () => { _ = call(client); };
+
+        act.Should().Throw<InvalidOperationException>(
+            "{0} must diagnose a default identifier the same way every other transport does, before a task exists",
+            transport);
     }
 
     private static ClientScope NewClient(string transport) => transport switch

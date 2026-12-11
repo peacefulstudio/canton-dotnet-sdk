@@ -33,6 +33,7 @@ internal sealed partial class LedgerClient : ICantonLedgerClient, IUnboundedStre
     private readonly StateService.StateServiceClient _stateService;
     private readonly CommandCompletionService.CommandCompletionServiceClient _commandCompletionService;
     private readonly VersionService.VersionServiceClient _versionService;
+    private readonly JoseService.JoseServiceClient _joseService;
     private readonly ContractService.ContractServiceClient _contractService;
     private readonly EventQueryService.EventQueryServiceClient _eventQueryService;
     private readonly Interactive.InteractiveSubmissionService.InteractiveSubmissionServiceClient _interactiveSubmissionService;
@@ -66,6 +67,7 @@ internal sealed partial class LedgerClient : ICantonLedgerClient, IUnboundedStre
         var commandSubmissionService = new CommandSubmissionService.CommandSubmissionServiceClient(_channel);
         _commandCompletionService = new CommandCompletionService.CommandCompletionServiceClient(_channel);
         _versionService = new VersionService.VersionServiceClient(_channel);
+        _joseService = new JoseService.JoseServiceClient(_channel);
         _contractService = new ContractService.ContractServiceClient(_channel);
         _eventQueryService = new EventQueryService.EventQueryServiceClient(_channel);
         _interactiveSubmissionService =
@@ -136,7 +138,8 @@ internal sealed partial class LedgerClient : ICantonLedgerClient, IUnboundedStre
         ContractService.ContractServiceClient? contractService = null,
         EventQueryService.EventQueryServiceClient? eventQueryService = null,
         ILogger<LedgerClient>? logger = null,
-        TimeProvider? timeProvider = null)
+        TimeProvider? timeProvider = null,
+        JoseService.JoseServiceClient? joseService = null)
     {
         TimeProvider = timeProvider ?? TimeProvider.System;
         _options = options;
@@ -145,6 +148,7 @@ internal sealed partial class LedgerClient : ICantonLedgerClient, IUnboundedStre
         _stateService = stateService;
         _commandCompletionService = commandCompletionService;
         _versionService = versionService ?? new VersionService.VersionServiceClient(channel);
+        _joseService = joseService ?? new JoseService.JoseServiceClient(channel);
         _contractService = contractService ?? new ContractService.ContractServiceClient(channel);
         _eventQueryService = eventQueryService ?? new EventQueryService.EventQueryServiceClient(channel);
         _interactiveSubmissionService = interactiveSubmissionService

@@ -15,7 +15,7 @@ namespace Daml.Codegen.CSharp.CodeGen;
 /// it calls into for cross-package names — it does not own resolution. Pure functions
 /// of their inputs, so unit-testable without a real DAR.
 /// </summary>
-internal sealed class DamlTypeMapper(PackageEmitContext context, DarCrossPackageResolver resolver)
+internal sealed class DamlTypeMapper(PackageEmitContext context, DarCrossPackageResolver resolver, CodeGenOptions options)
 {
     private const int MaxTypeDepth = 256;
 
@@ -141,7 +141,14 @@ internal sealed class DamlTypeMapper(PackageEmitContext context, DarCrossPackage
         MapsToRewrittenReferenceType(OptionalRepresentation.Rewrite(type, context.Package, resolver));
 
     private bool MapsToRewrittenReferenceType(DamlType type) =>
-        new ReferenceTypeVisitor(this, depth: 0).Dispatch(type);
+        new ReferenceTypeVisitor(this, depth: 0, typeRef => !IsEnumTypeRef(typeRef)).Dispatch(type);
+
+    private string NullableOf(DamlType rewrittenElement, string mappedElement) =>
+        new ReferenceTypeVisitor(this, depth: 0, IsRecordOrVariantTypeRef).Dispatch(rewrittenElement)
+            ? options.NullableReference(mappedElement)
+            : $"{mappedElement}?";
+
+    private bool IsRecordOrVariantTypeRef(DamlTypeRef typeRef) => IsRecordTypeRef(typeRef) || IsVariantTypeRef(typeRef);
 
     /// <summary>
     /// The JSON encoding of <paramref name="type"/> when it is an Optional, or <c>null</c> when it
@@ -823,7 +830,8 @@ internal sealed class DamlTypeMapper(PackageEmitContext context, DarCrossPackage
         public override string VisitList(DamlListType type) =>
             $"{TypeReferenceQualifier.Qualify("IReadOnlyList")}<{Mapper.MapType(type.Element, Depth + 1)}>";
 
-        public override string VisitOptional(DamlOptionalType type) => $"{Mapper.MapType(type.Value, Depth + 1)}?";
+        public override string VisitOptional(DamlOptionalType type) =>
+            Mapper.NullableOf(type.Value, Mapper.MapType(type.Value, Depth + 1));
 
         public override string VisitTextMap(DamlTextMapType type) =>
             $"{TypeReferenceQualifier.Qualify("IReadOnlyDictionary")}<string, {Mapper.MapType(type.Value, Depth + 1)}>";
@@ -882,11 +890,13 @@ internal sealed class DamlTypeMapper(PackageEmitContext context, DarCrossPackage
 
     /// <summary>
     /// The reference-type operation: answers whether the mapper renders the node as a C#
-    /// reference type, so a parameter of that type can carry a null guard. Answers
+    /// reference type, so a parameter of that type can carry a null guard, or an Optional of it
+    /// can drop its <c>?</c> when nullable reference types are off. Answers
     /// <c>false</c> for anything it cannot place with certainty, which costs a missing guard
     /// rather than a boxed value-type argument or a guard on an already-nullable parameter.
+    /// A type reference, bare or applied, is placed by <paramref name="isReferenceTypeRef"/>.
     /// </summary>
-    private sealed class ReferenceTypeVisitor(DamlTypeMapper mapper, int depth)
+    private sealed class ReferenceTypeVisitor(DamlTypeMapper mapper, int depth, Func<DamlTypeRef, bool> isReferenceTypeRef)
         : TypeOperation<bool>(mapper, depth)
     {
         protected override bool VisitWrappedOptional(DamlWrappedOptional wrapped) => true;
@@ -894,7 +904,7 @@ internal sealed class DamlTypeMapper(PackageEmitContext context, DarCrossPackage
         public override bool VisitPrimitive(DamlPrimitiveType type) =>
             type.Primitive == DamlPrimitive.Text;
 
-        public override bool VisitTypeRef(DamlTypeRef type) => !Mapper.IsEnumTypeRef(type);
+        public override bool VisitTypeRef(DamlTypeRef type) => isReferenceTypeRef(type);
 
         public override bool VisitTypeVar(DamlTypeVar type) => false;
 
@@ -911,7 +921,7 @@ internal sealed class DamlTypeMapper(PackageEmitContext context, DarCrossPackage
         protected override bool VisitNumericApplication(DamlTypeApp application) => false;
 
         protected override bool VisitGenericApplication(DamlTypeApp application) =>
-            !Mapper.IsEnumTypeRef((DamlTypeRef)application.Base);
+            isReferenceTypeRef((DamlTypeRef)application.Base);
 
         protected override bool VisitUnrepresentableApplication(DamlTypeApp application) => false;
     }

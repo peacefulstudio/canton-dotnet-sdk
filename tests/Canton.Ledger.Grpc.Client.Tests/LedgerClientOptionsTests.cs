@@ -54,6 +54,36 @@ public class LedgerClientOptionsTests
             .Which.MemberNames.Should().Equal("Timeout");
     }
 
+    [Theory]
+    [InlineData("KeepAlivePingDelay", 0)]
+    [InlineData("KeepAlivePingDelay", 500)]
+    [InlineData("KeepAlivePingTimeout", 0)]
+    [InlineData("KeepAlivePingTimeout", 500)]
+    public void Validate_rejects_a_keep_alive_value_below_one_second_naming_the_option(string option, int milliseconds)
+    {
+        var options = new LedgerClientOptions { GrpcAddress = "https://localhost:5001" };
+        typeof(LedgerClientOptions).GetProperty(option)!.SetValue(options, TimeSpan.FromMilliseconds(milliseconds));
+
+        var results = options.Validate(new ValidationContext(options));
+
+        var failure = results.Should().ContainSingle().Subject;
+        failure.MemberNames.Should().Equal(option);
+        failure.ErrorMessage.Should().Contain(option);
+    }
+
+    [Theory]
+    [InlineData("KeepAlivePingDelay", 1000)]
+    [InlineData("KeepAlivePingDelay", -1)]
+    [InlineData("KeepAlivePingTimeout", 1000)]
+    [InlineData("KeepAlivePingTimeout", -1)]
+    public void Validate_accepts_a_keep_alive_value_of_one_second_or_infinite(string option, int milliseconds)
+    {
+        var options = new LedgerClientOptions { GrpcAddress = "https://localhost:5001" };
+        typeof(LedgerClientOptions).GetProperty(option)!.SetValue(options, TimeSpan.FromMilliseconds(milliseconds));
+
+        options.Validate(new ValidationContext(options)).Should().BeEmpty();
+    }
+
     [Fact]
     public void Validate_accepts_a_null_Timeout_as_no_SDK_side_deadline()
     {

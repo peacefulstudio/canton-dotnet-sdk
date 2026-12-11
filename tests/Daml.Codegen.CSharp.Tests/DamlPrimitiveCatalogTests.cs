@@ -511,6 +511,6 @@ public sealed class DamlPrimitiveCatalogTests
         };
         var options = new CodeGenOptions { NamespacePrefix = "Test.Package" };
         var resolution = RealResolution.Of(package, options);
-        return new DamlTypeMapper(resolution.Context, resolution.Resolver);
+        return new DamlTypeMapper(resolution.Context, resolution.Resolver, new CodeGenOptions());
     }
 }

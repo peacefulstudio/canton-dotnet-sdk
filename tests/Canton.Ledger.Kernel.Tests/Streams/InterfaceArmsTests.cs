@@ -101,17 +101,32 @@ public class InterfaceArmsTests
     public void Unclassified_carries_the_offset_kind_and_raw_kind()
     {
         var projected = InterfaceArms<InterfaceMarker, InterfaceMarkerView>.Unclassified(
-            LedgerOffset.At(12), UnclassifiedKind.Unknown, "Mystery");
+            LedgerOffset.At(12), UnclassifiedKind.Unknown, "Mystery", UnreadableContract.None);
 
         projected.Should().Be(new InterfaceStreamEvent<InterfaceMarker, InterfaceMarkerView>.Unclassified(
             LedgerOffset.At(12), UnclassifiedKind.Unknown, "Mystery"));
     }
 
     [Fact]
+    public void Unclassified_carries_the_contract_id_and_template_id_of_the_contract_it_stands_for()
+    {
+        var projected = InterfaceArms<InterfaceMarker, InterfaceMarkerView>.Unclassified(
+            LedgerOffset.At(12),
+            UnclassifiedKind.InterfaceViewUnavailable,
+            null,
+            new UnreadableContract("00unreadable", new Identifier("pkg", "Mod", "Implementer")));
+
+        var unclassified = projected.Should()
+            .BeOfType<InterfaceStreamEvent<InterfaceMarker, InterfaceMarkerView>.Unclassified>().Subject;
+        unclassified.ContractId.Should().Be("00unreadable");
+        unclassified.TemplateId.Should().Be(new Identifier("pkg", "Mod", "Implementer"));
+    }
+
+    [Fact]
     public void Unclassified_without_an_offset_stays_without_one()
     {
         var projected = InterfaceArms<InterfaceMarker, InterfaceMarkerView>.Unclassified(
-            null, UnclassifiedKind.MissingSynchronizerId, null);
+            null, UnclassifiedKind.MissingSynchronizerId, null, UnreadableContract.None);
 
         var unclassified = projected.Should()
             .BeOfType<InterfaceStreamEvent<InterfaceMarker, InterfaceMarkerView>.Unclassified>().Subject;

@@ -9,7 +9,7 @@ Reach for this package only when you need an endpoint the adapter does not surfa
 ## Installation
 
 ```bash
-dotnet add package Canton.Ledger.Rest --version 0.8.2
+dotnet add package Canton.Ledger.Rest --version 0.8.3
 ```
 
 ## Related Packages
@@ -34,9 +34,9 @@ fork holds the original annotation experiments and never enters the build.
 | Fork | [`peacefulstudio/canton`](https://github.com/peacefulstudio/canton) (holds the original annotation experiments; never fetched by any build) |
 | Branch | `experiment/google-api-http-full-coverage` ([PR peacefulstudio/canton#4](https://github.com/peacefulstudio/canton/pull/4)) |
 | Commit | `472b36a787866095617da776b6980f580f9e5ab1` |
-| Rebase base | upstream `digital-asset/canton` `release-line-3.5` @ `1f9a483455307cfb7875ff120ff803500663eeac` |
+| Original rebase base | upstream `digital-asset/canton` `release-line-3.5` @ `1f9a483455307cfb7875ff120ff803500663eeac` (the Canton `3.5.9` proto tree) |
 
-#### Re-vendor from the `release-line-3.5` branch, not from the `vX.Y.Z` tag
+#### The original export came from the `release-line-3.5` branch, not from the `vX.Y.Z` tag
 
 Upstream's public git tag `v3.5.9` does **not** correspond to the Maven `3.5.9` artifacts — its
 proto tree differs in 10 files and is *ahead* of the release (it contains, for example,
@@ -45,13 +45,18 @@ produces patches that fail to apply. The commit whose proto tree is byte-identic
 `3.5.9` is `release-line-3.5` @ `1f9a4834`. Always verify a candidate base by hashing the
 extracted Maven protos against the upstream tree before exporting patches.
 
+That export is the origin of the patch set, not its current base: the patches apply to, and the
+spec is regenerated from, the pristine `$(CantonVersion)` protos listed below, and RPCs that
+`3.5.9` did not have (`GetUpdateByHash`, `GetCompletionByHash` and `GetJwks`, among others) are
+annotated by patches added here.
+
 ### Pristine inputs
 
 Exactly the artifacts `src/Canton.Ledger.Grpc/DownloadProtos.targets` already fetches,
 SHA-256-pinned there:
 
-- `com.daml:ledger-api-proto:3.7.4` (`$(CantonVersion)`)
-- `com.daml:ledger-api-value-proto:3.7.4`
+- `com.daml:ledger-api-proto:3.7.7` (`$(CantonVersion)`)
+- `com.daml:ledger-api-value-proto:3.7.7`
 - `com.google.api.grpc:proto-google-common-protos:2.78.0`
 
 ### Patch set
@@ -60,7 +65,7 @@ SHA-256-pinned there:
 the content is of two kinds.
 
 **Transport metadata.** `option go_package` on all 36 files, `import "google/api/annotations.proto"`
-plus `option (google.api.http)` on the 14 service protos — 52 annotated RPCs.
+plus `option (google.api.http)` on the 15 service protos that carry an annotated RPC — 55 annotated RPCs.
 
 **Wire-shape corrections.** This spec is derived from the protos, while the JSON Ledger API is
 served from a separate tapir stack, and the two disagree on how a `oneof` is encoded: protobuf
@@ -87,11 +92,13 @@ whereas Canton's JSON Ledger API exposes that route as `GET`.
 
 `UpdateService.GetUpdatesPage` and `StateService.GetActiveContractsPage` were 3.5-era upstream
 additions the earlier 3.4 pin could not serve, so their annotations were held back on the fork.
-Both are in the pin as of `3.5.9` and are now patched and generated like every other RPC.
+Both are in the pin and are now patched and generated like every other RPC.
 
-Seven of the 59 RPCs in the pinned protos are deliberately left unannotated, which is why
-coverage is 52 rather than 59: `GetCommandStatus`, `GetCompletions`, `GetTime`,
-`ListKnownPackages`, `Prune`, `SetTime`, and `UpdatePartyIdentityProviderId`.
+Ten of the 65 RPCs in the pinned protos, spread over 19 service protos, are deliberately left
+unannotated, which is why coverage is 55 rather than 65: `GetCommandStatus`, `GetCompletions`,
+`GetTime`, `ListKnownPackages`, `Prune`, `SetTime`, `UpdatePartyIdentityProviderId`, and the
+three experimental `PartyManagementAlphaService` RPCs (`GeneratePartyTopologyUpdate`,
+`AuthorizePartyUpdate` and `GetAddPartyStatus`).
 
 A patch that fails to apply after a `$(CantonVersion)` bump is the upstream-drift alarm:
 re-export from a rebased fork branch, never hand-edit `spec/openapi.yaml`.
@@ -140,14 +147,14 @@ generate` by hand against an unsubstituted `buf.gen.yaml` emits the placeholder 
 
 Plugin: `buf.build/community/google-gnostic-openapi:v0.7.0`. The output
 lands at `gen/openapi.yaml` in the temp copy and is committed as `spec/openapi.yaml`.
-Spec surface: OpenAPI 3.0.3, 45 paths / 52 operations / 14 services, with `info.version`
+Spec surface: OpenAPI 3.0.3, 48 paths / 55 operations / 15 services, with `info.version`
 equal to `$(CantonVersion)`.
 Verified 1:1 against the annotated RPC set (every annotated RPC has exactly one
 operation, and vice versa).
 
 That correspondence is pinned **by name, not by count**, in
 `tests/Canton.Ledger.Rest.Client.Tests/RestEndpointCoverageTests.cs`, whose
-`PinnedSpecOperations` maps all 52 `operationId`s to their `VERB route` and asserts that
+`PinnedSpecOperations` maps all 55 `operationId`s to their `VERB route` and asserts that
 `spec/openapi.yaml` declares exactly those and that the raw Refit surface routes every one of
 them plus the twelve hand-authored off-spec endpoints in `PinnedOffSpecEndpoints`. The raw
 surface is compared per declaring interface **and method** —

@@ -5,7 +5,7 @@ Part of the [Canton .NET SDK](https://github.com/peacefulstudio/canton-dotnet-sd
 ## Installation
 
 ```bash
-dotnet add package Canton.Ledger.Kernel --version 0.8.2
+dotnet add package Canton.Ledger.Kernel --version 0.8.3
 ```
 
 ## Key Types

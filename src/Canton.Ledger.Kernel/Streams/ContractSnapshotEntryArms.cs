@@ -19,9 +19,16 @@ internal static class ContractSnapshotEntryArms<T>
             Disclosure = disclosure,
         },
         ContractStreamEvent<T>.Unassigned unassigned => new AcsSnapshotEntry<T>.Unclassified(
-            unassigned.Offset, UnclassifiedKind.UnassignedEvent),
+            unassigned.Offset, UnclassifiedKind.UnassignedEvent)
+        {
+            ContractId = unassigned.ContractId.Value,
+        },
         ContractStreamEvent<T>.Unclassified unclassified => new AcsSnapshotEntry<T>.Unclassified(
-            unclassified.Offset, unclassified.Kind, unclassified.RawKind),
+            unclassified.Offset, unclassified.Kind, unclassified.RawKind)
+        {
+            ContractId = unclassified.ContractId,
+            TemplateId = unclassified.TemplateId,
+        },
         _ => throw new InvalidOperationException(
             $"Active-contract snapshot produced an unexpected entry variant: {entry.GetType().Name}"),
     };

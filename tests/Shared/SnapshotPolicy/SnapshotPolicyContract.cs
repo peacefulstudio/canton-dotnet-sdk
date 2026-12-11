@@ -3,6 +3,7 @@
 
 using Daml.Ledger.Abstractions;
 using Daml.Runtime;
+using Daml.Runtime.Data;
 using Daml.Runtime.Outcomes;
 using Daml.Runtime.Streams;
 
@@ -26,7 +27,9 @@ internal abstract record SnapshotStep
     public sealed record Unclassified(
         long? Offset,
         UnclassifiedKind Kind,
-        string? RawKind = null) : SnapshotStep;
+        string? RawKind = null,
+        string? ContractId = null,
+        Identifier? TemplateId = null) : SnapshotStep;
 
     public sealed record Stall(StallEnding Ending = StallEnding.ThrowsCancellation) : SnapshotStep;
 }

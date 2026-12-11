@@ -30,6 +30,10 @@ public sealed class RestCallKindFailureContractTests : IDisposable
         nameof(RestLedgerClient.GetUpdateByIdAsync),
         nameof(RestLedgerClient.GetUpdateTreeByOffsetAsync),
         nameof(RestLedgerClient.GetLatestPrunedOffsetsAsync),
+        nameof(RestLedgerClient.ConvertRecordTimeToOffsetAsync),
+        nameof(RestLedgerClient.GetUpdateByHashAsync),
+        nameof(RestLedgerClient.GetCompletionByHashAsync),
+        nameof(RestLedgerClient.GetJwksAsync),
         nameof(RestLedgerClient.EstimateTrafficCostAsync),
         nameof(RestLedgerClient.PrepareSubmissionAsync),
         nameof(RestLedgerClient.GetPreferredPackagesAsync),
@@ -425,6 +429,14 @@ public sealed class RestCallKindFailureContractTests : IDisposable
         return operation switch
         {
             nameof(RestLedgerClient.GetLatestPrunedOffsetsAsync) => ledger.GetLatestPrunedOffsetsAsync(cancellationToken: token),
+            nameof(RestLedgerClient.ConvertRecordTimeToOffsetAsync) => ledger.ConvertRecordTimeToOffsetAsync(
+                DateTimeOffset.UnixEpoch, new SynchronizerId("sync::a"), cancellationToken: token),
+            nameof(RestLedgerClient.GetUpdateByHashAsync) =>
+                ledger.GetUpdateByHashAsync(new byte[] { 1, 2, 3 }, AliceSubmitter(), cancellationToken: token),
+            nameof(RestLedgerClient.GetCompletionByHashAsync) =>
+                ledger.GetCompletionByHashAsync(new byte[] { 1, 2, 3 }, cancellationToken: token),
+            nameof(RestLedgerClient.GetJwksAsync) =>
+                ledger.GetJwksAsync(new SynchronizerId("sync::a"), Alice, cancellationToken: token),
             nameof(RestLedgerClient.EstimateTrafficCostAsync) => ledger.EstimateTrafficCostAsync(Submission(), cancellationToken: token),
             nameof(RestLedgerClient.PrepareSubmissionAsync) => ledger.PrepareSubmissionAsync(Submission(), cancellationToken: token),
             nameof(RestLedgerClient.GetPreferredPackagesAsync) => ledger.GetPreferredPackagesAsync(

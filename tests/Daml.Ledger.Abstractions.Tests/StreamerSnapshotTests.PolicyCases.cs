@@ -146,7 +146,11 @@ public sealed partial class StreamerSnapshotTests
                 SnapshotStep.Unclassified unclassified => new AcsSnapshotEntry<Probe>.Unclassified(
                     unclassified.Offset is { } offset ? LedgerOffset.At(offset) : null,
                     unclassified.Kind,
-                    unclassified.RawKind),
+                    unclassified.RawKind)
+                {
+                    ContractId = unclassified.ContractId,
+                    TemplateId = unclassified.TemplateId,
+                },
                 _ => throw new ArgumentOutOfRangeException(nameof(step), step, null),
             };
     }

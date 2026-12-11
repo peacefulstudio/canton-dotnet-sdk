@@ -34,6 +34,11 @@ internal static class DalfTestFixtures
     internal static Expr DeclaredNoParties() =>
         new() { Nil = new Expr.Types.Nil { Type = new Type { Builtin = new Type.Types.Builtin { Builtin_ = BuiltinType.Party } } } };
 
+    internal static Type UnitType() =>
+        new() { Builtin = new Type.Types.Builtin { Builtin_ = BuiltinType.Unit } };
+
+    internal static VarWithType UnitArgumentBinder() => new() { Type = UnitType() };
+
     internal static byte[] SerializeArchive(Package package) =>
         ArchiveWithVerifiedHash(PayloadBytes(package)).ToByteArray();
 

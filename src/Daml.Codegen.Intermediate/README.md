@@ -15,7 +15,7 @@ own consumer of the intermediate representation.
 ## Installation
 
 ```bash
-dotnet add package Daml.Codegen.Intermediate --version 0.8.2
+dotnet add package Daml.Codegen.Intermediate --version 0.8.3
 ```
 
 ## Usage

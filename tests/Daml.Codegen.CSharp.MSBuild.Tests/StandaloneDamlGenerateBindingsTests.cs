@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 
 using Daml.Codegen.MSBuild.TestSupport;
+using System.Text.Json;
 using AwesomeAssertions;
 using Xunit;
 
@@ -70,6 +71,99 @@ public class StandaloneDamlGenerateBindingsTests : DamlGenerateBindingsAdapterCo
         Directory.GetFiles(ProjectDir, "*.binpb", SearchOption.AllDirectories).Should().ContainSingle(
             "only the Standalone adapter writes an intermediate protobuf ahead of the emitter");
         Directory.GetFiles(generatedDir, "*.cs", SearchOption.AllDirectories).Should().NotBeEmpty();
+    }
+
+    [Fact]
+    public void DamlGenerateBindings_generated_dir_without_a_trailing_separator_keeps_stamps_and_compile_items_inside_it()
+    {
+        var generatedDir = Path.Combine(ProjectDir, "DamlGenerated");
+        WriteConsumerProject(generatedDir, [_fx.FixtureDar]);
+
+        var (exit, stdout, stderr) = MsBuildProcessRunner.RunDotnetBuild(
+            ProjectDir, "--target DamlGenerateBindings;DamlIncludeGeneratedFiles -getItem:Compile");
+
+        exit.Should().Be(0, $"build must succeed.\nSTDOUT:\n{stdout}\nSTDERR:\n{stderr}");
+        File.Exists(Path.Combine(generatedDir, ".codegen-version")).Should().BeTrue();
+        File.Exists(Path.Combine(generatedDir, ".daml-generated")).Should().BeTrue();
+        File.Exists(generatedDir + ".codegen-version").Should().BeFalse();
+        var generatedFiles = Directory.GetFiles(generatedDir, "*.cs", SearchOption.AllDirectories);
+        generatedFiles.Should().NotBeEmpty();
+        var compileItems = JsonElement.Parse(stdout).GetProperty("Items").GetProperty("Compile")
+            .EnumerateArray()
+            .Select(item => item.GetProperty("FullPath").GetString())
+            .ToList();
+        compileItems.Should().Contain(generatedFiles);
+    }
+
+    [Fact]
+    public void DamlGenerateBindings_stamp_records_the_codegen_mode()
+    {
+        var generatedDir = Path.Combine(ProjectDir, "DamlGenerated") + Path.DirectorySeparatorChar;
+        WriteConsumerProject(generatedDir, [_fx.FixtureDar]);
+
+        var (exit, stdout, stderr) = MsBuildProcessRunner.RunDotnetBuild(
+            ProjectDir, "--target DamlGenerateBindings --verbosity minimal");
+
+        exit.Should().Be(0, $"build must succeed.\nSTDOUT:\n{stdout}\nSTDERR:\n{stderr}");
+        File.ReadAllLines(Path.Combine(generatedDir, ".codegen-version")).Should().Contain("mode=Standalone");
+    }
+
+    [Fact]
+    public void DamlGenerateBindings_switching_from_dpm_to_standalone_reruns_generation()
+    {
+        var generatedDir = Path.Combine(ProjectDir, "DamlGenerated") + Path.DirectorySeparatorChar;
+        ConsumerProjectWriter.Write(ProjectDir, _fx.PropsFile, _fx.TargetsFile, generatedDir, [_fx.FixtureDar],
+            damlCodegenMode: "Dpm",
+            damlCodegenBundleDigest: "sha256:9d056e899e4d1ff071d2b438785650a1e81bdd6c26f613e42d3afd1081211432");
+        var toolsDir = Path.Combine(ProjectDir, "fake-tools");
+        _fx.SeedFakeToolsDir(toolsDir);
+        var environment = new Dictionary<string, string?> { ["PATH"] = MsBuildProcessRunner.BuildPath(toolsDir) };
+
+        var (dpmExit, dpmOut, dpmErr) = MsBuildProcessRunner.RunDotnetBuild(
+            ProjectDir, "--target DamlGenerateBindings --verbosity minimal", environment);
+        dpmExit.Should().Be(0, $"the Dpm build must succeed.\nSTDOUT:\n{dpmOut}\nSTDERR:\n{dpmErr}");
+
+        var (standaloneExit, standaloneOut, standaloneErr) = MsBuildProcessRunner.RunDotnetBuild(
+            ProjectDir, "--target DamlGenerateBindings -p:DamlCodegenMode=Standalone --verbosity minimal", environment);
+        standaloneExit.Should().Be(0, $"the Standalone build must succeed.\nSTDOUT:\n{standaloneOut}\nSTDERR:\n{standaloneErr}");
+        standaloneOut.Should().Contain(
+            "Generating Daml C# bindings...",
+            "the bindings on disk came from the other adapter, so switching DamlCodegenMode must rerun generation");
+        Directory.GetFiles(ProjectDir, "*.binpb", SearchOption.AllDirectories).Should().ContainSingle();
+    }
+
+    [Fact]
+    public void DamlGenerateBindings_changing_the_codegen_tool_reruns_generation() =>
+        AssertChangingTheCommandReruns(command => ConsumerProjectWriter.Write(
+            ProjectDir, _fx.PropsFile, _fx.TargetsFile, GeneratedDir, [_fx.FixtureDar],
+            damlCodegenMode: "Standalone",
+            damlCodegenTool: command("Daml.Codegen.DarParser.Cli.dll")));
+
+    [Fact]
+    public void DamlGenerateBindings_changing_the_codegen_emitter_tool_reruns_generation() =>
+        AssertChangingTheCommandReruns(command => ConsumerProjectWriter.Write(
+            ProjectDir, _fx.PropsFile, _fx.TargetsFile, GeneratedDir, [_fx.FixtureDar],
+            damlCodegenMode: "Standalone",
+            damlCodegenEmitterTool: command("Daml.Codegen.CSharp.Cli.dll")));
+
+    private string GeneratedDir => Path.Combine(ProjectDir, "DamlGenerated") + Path.DirectorySeparatorChar;
+
+    private void AssertChangingTheCommandReruns(Action<Func<string, string>> writeConsumerProjectWithCommand)
+    {
+        WriteConsumerProject(GeneratedDir, [_fx.FixtureDar]);
+        var (firstExit, firstOut, firstErr) = MsBuildProcessRunner.RunDotnetBuild(
+            ProjectDir, "--target DamlGenerateBindings --verbosity minimal");
+        firstExit.Should().Be(0, $"first build must succeed.\nSTDOUT:\n{firstOut}\nSTDERR:\n{firstErr}");
+
+        writeConsumerProjectWithCommand(dll =>
+            $"dotnet \"{Path.Combine(_fx.AdapterProjectDirectory, "tools", "net10.0", ".", dll)}\"");
+        var (secondExit, secondOut, secondErr) = MsBuildProcessRunner.RunDotnetBuild(
+            ProjectDir, "--target DamlGenerateBindings --verbosity minimal");
+
+        secondExit.Should().Be(0, $"second build must succeed.\nSTDOUT:\n{secondOut}\nSTDERR:\n{secondErr}");
+        secondOut.Should().Contain(
+            "Generating Daml C# bindings...",
+            "the bindings on disk came from a different command, so changing it must rerun generation");
     }
 
     [Fact]

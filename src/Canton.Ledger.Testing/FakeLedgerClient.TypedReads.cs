@@ -100,6 +100,61 @@ public sealed partial class FakeLedgerClient
     }
 
     /// <inheritdoc />
+    public Task<LedgerOffset> ConvertRecordTimeToOffsetAsync(
+        DateTimeOffset recordTime, SynchronizerId synchronizerId, TimeSpan? timeout = null, CancellationToken cancellationToken = default)
+    {
+        PerCallTimeoutRule.ThrowIfInvalid(timeout);
+        var synchronizer = synchronizerId.Value;
+
+        return Answering(() => TypedReads.RecordTimeOffsets.TryGetValue((synchronizerId, recordTime), out var offset)
+            ? offset
+            : throw StagingMissing(
+                $"offset for record time {recordTime:O} on synchronizer '{synchronizer}'",
+                nameof(ConvertRecordTimeToOffsetAsync),
+                "WithRecordTimeOffset"));
+    }
+
+    /// <inheritdoc />
+    public Task<IReadOnlyList<string>> GetJwksAsync(
+        SynchronizerId synchronizerId, Party party, TimeSpan? timeout = null, CancellationToken cancellationToken = default)
+    {
+        PerCallTimeoutRule.ThrowIfInvalid(timeout);
+        var synchronizer = synchronizerId.Value;
+        var partyId = party.Value;
+
+        return Answering<IReadOnlyList<string>>(() => TypedReads.Jwks.TryGetValue((synchronizerId, party), out var keys)
+            ? keys
+            : throw StagingMissing(
+                $"keys for party '{partyId}' on synchronizer '{synchronizer}'", nameof(GetJwksAsync), "WithJwks"));
+    }
+
+    /// <inheritdoc />
+    public Task<TransactionResult> GetUpdateByHashAsync(
+        ReadOnlyMemory<byte> transactionHash, RuntimeCommands.SubmitterInfo submitter, TimeSpan? timeout = null, CancellationToken cancellationToken = default)
+    {
+        PerCallTimeoutRule.ThrowIfInvalid(timeout);
+        TransactionHashArgument.ThrowIfEmpty(transactionHash, nameof(transactionHash));
+        var hash = Convert.ToHexString(transactionHash.Span);
+
+        return Answering(() => TypedReads.UpdatesByHash.TryGetValue(hash, out var result)
+            ? result
+            : throw StagingMissing($"update with hash '{hash}'", nameof(GetUpdateByHashAsync), "WithUpdateByHash"));
+    }
+
+    /// <inheritdoc />
+    public Task<CompletionByHashResult> GetCompletionByHashAsync(
+        ReadOnlyMemory<byte> transactionHash, TimeSpan? timeout = null, CancellationToken cancellationToken = default)
+    {
+        PerCallTimeoutRule.ThrowIfInvalid(timeout);
+        TransactionHashArgument.ThrowIfEmpty(transactionHash, nameof(transactionHash));
+        var hash = Convert.ToHexString(transactionHash.Span);
+
+        return Answering(() => TypedReads.CompletionsByHash.TryGetValue(hash, out var result)
+            ? result
+            : throw StagingMissing($"completion with hash '{hash}'", nameof(GetCompletionByHashAsync), "WithCompletionByHash"));
+    }
+
+    /// <inheritdoc />
     public Task<UpdatesPage> GetUpdatesPageAsync(
         RuntimeCommands.SubmitterInfo submitter, LedgerOffset? beginExclusive = null, LedgerOffset? endInclusive = null, int? maxPageSize = null,
         bool descendingOrder = false, LedgerPageToken? pageToken = null, TimeSpan? timeout = null, CancellationToken cancellationToken = default)
@@ -151,7 +206,11 @@ internal sealed record FakeTypedReads(
     IReadOnlyDictionary<Type, object> ActiveContractsPages,
     IReadOnlyDictionary<string, RuntimeCommands.DisclosedContract> Disclosures,
     IReadOnlyList<UpdatesPage>? UpdatesPages,
-    PrunedOffsets? PrunedOffsets)
+    PrunedOffsets? PrunedOffsets,
+    IReadOnlyDictionary<(SynchronizerId Synchronizer, DateTimeOffset RecordTime), LedgerOffset> RecordTimeOffsets,
+    IReadOnlyDictionary<string, TransactionResult> UpdatesByHash,
+    IReadOnlyDictionary<string, CompletionByHashResult> CompletionsByHash,
+    IReadOnlyDictionary<(SynchronizerId Synchronizer, Party Party), IReadOnlyList<string>> Jwks)
 {
     internal static FakeTypedReads Empty { get; } = new(
         new Dictionary<(Type Template, string ContractId), object>(),
@@ -159,5 +218,9 @@ internal sealed record FakeTypedReads(
         new Dictionary<Type, object>(),
         new Dictionary<string, RuntimeCommands.DisclosedContract>(),
         null,
-        null);
+        null,
+        new Dictionary<(SynchronizerId Synchronizer, DateTimeOffset RecordTime), LedgerOffset>(),
+        new Dictionary<string, TransactionResult>(),
+        new Dictionary<string, CompletionByHashResult>(),
+        new Dictionary<(SynchronizerId Synchronizer, Party Party), IReadOnlyList<string>>());
 }

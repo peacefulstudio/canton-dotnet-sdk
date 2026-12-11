@@ -67,6 +67,23 @@ public class AcsSnapshotEntryJsonTests
     }
 
     [Fact]
+    public void Unclassified_naming_its_contract_writes_the_contract_id_and_the_template_id_and_reads_back()
+    {
+        AcsSnapshotEntry<TestTemplate> value = new AcsSnapshotEntry<TestTemplate>.Unclassified(
+            LedgerOffset.At(7), UnclassifiedKind.Unknown, "TopologyEvent")
+        {
+            ContractId = "00unreadable",
+            TemplateId = new Identifier("pkg", "Mod", "Holding"),
+        };
+
+        var written = JsonSerializer.Serialize(value);
+
+        written.Should().Be(
+            """{"$case":"Unclassified","Offset":7,"Kind":0,"RawKind":"TopologyEvent","ContractId":"00unreadable","TemplateId":{"PackageId":"pkg","ModuleName":"Mod","EntityName":"Holding","FullyQualifiedName":"Mod:Holding"}}""");
+        JsonSerializer.Deserialize<AcsSnapshotEntry<TestTemplate>>(written).Should().Be(value);
+    }
+
+    [Fact]
     public void Unclassified_reads_its_own_write_back_with_a_null_offset()
     {
         AcsSnapshotEntry<TestTemplate> value = new AcsSnapshotEntry<TestTemplate>.Unclassified(

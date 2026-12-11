@@ -28,7 +28,7 @@ public sealed partial class CSharpCodeGenerator
         foreach (var template in registration.Templates)
         {
             var context = moduleContexts.Single(candidate => candidate.Module.Name == template.Module.Name);
-            calls.AddRange(RegistrationCallsOf(template, context, new DamlTypeMapper(context, resolver)));
+            calls.AddRange(RegistrationCallsOf(template, context, new DamlTypeMapper(context, resolver, options)));
         }
         foreach (var iface in registration.Interfaces)
         {

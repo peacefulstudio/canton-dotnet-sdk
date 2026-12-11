@@ -19,8 +19,8 @@
          When bumping CantonVersion or GoogleCommonProtosVersion, refresh all three in
          the same commit: curl -sL <jar-url> | shasum -a 256, cross-checked against
          <jar-url>.sha1 from Maven Central. -->
-    <LedgerApiProtoHash>0bad3c0813d3af087c49a57960ec570672c40fe764c9c8c81390b4b4eb3d600f</LedgerApiProtoHash>
-    <LedgerApiValueProtoHash>337df715f2111fe307ba3c9fa72747e2b002a65cd51e065f8eb7ffad41f1cdf9</LedgerApiValueProtoHash>
+    <LedgerApiProtoHash>52a56f0182f8aa038c10e63db0b4c721c1d8233161f91daf9eb6d9cc677acd32</LedgerApiProtoHash>
+    <LedgerApiValueProtoHash>b95c0f69c0b54733ffc3d9bca6a973a0999210a43fca81501828db582cd6a925</LedgerApiValueProtoHash>
     <GoogleCommonProtosHash>31048b6ce4bf3e68776e3e7adb4c7a133964fa170c135fea0a9d4e09ea33b221</GoogleCommonProtosHash>
 
     <!-- Maven Central URLs -->

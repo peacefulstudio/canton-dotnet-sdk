@@ -56,7 +56,7 @@ public class ChoiceEmitterUnitReturnExerciserTests
         var resolution = RealResolution.Of(package, new CodeGenOptions { NamespacePrefix = "Test.Package" });
         var context = resolution.Context;
         var resolver = resolution.Resolver;
-        var emitter = new ChoiceEmitter(context, resolver, new CodeGenOptions { NamespacePrefix = "Test.Package" }, new DamlTypeMapper(context, resolver), new PartyAnalysis());
+        var emitter = new ChoiceEmitter(context, resolver, new CodeGenOptions { NamespacePrefix = "Test.Package" }, new DamlTypeMapper(context, resolver, new CodeGenOptions()), new PartyAnalysis());
         var sb = new StringBuilder();
         var indent = new IndentWriter(sb);
         emitter.TryWriteNonContractChoiceExtensions(indent, template);

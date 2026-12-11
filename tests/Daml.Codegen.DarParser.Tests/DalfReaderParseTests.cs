@@ -83,6 +83,21 @@ public sealed class DalfReaderParseTests
     }
 
     [Fact]
+    public void Parse_rejects_a_dalf_declaring_an_empty_hash()
+    {
+        var archive = Archive.Parser.ParseFrom(DalfTestFixtures.MinimalDalf());
+        archive.Hash = "";
+
+        var act = () => DalfReader.Parse(archive.ToByteArray());
+
+        act.Should().Throw<InvalidDataException>()
+            .WithMessage(
+                "*declares no package id*",
+                "the JVM decoder refuses a DALF without a declared hash, so accepting one here builds "
+                + "in Standalone the same DAR that fails in Dpm");
+    }
+
+    [Fact]
     public void Parse_rejects_an_archive_declaring_a_hash_function_the_reader_does_not_implement()
     {
         const HashFunction unimplemented = (HashFunction)7;

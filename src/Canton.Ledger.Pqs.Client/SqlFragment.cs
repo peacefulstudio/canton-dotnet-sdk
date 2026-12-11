@@ -68,7 +68,7 @@ internal sealed partial class SqlFragment
         return sql.ToString();
     }
 
-    [GeneratedRegex(@"^[a-zA-Z_][a-zA-Z0-9_]*$")]
+    [GeneratedRegex(@"^[a-zA-Z_$][a-zA-Z0-9_$]*$")]
     private static partial Regex SafeFieldNamePattern();
 
     private sealed record BoundValue(object Value);

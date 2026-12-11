@@ -4,6 +4,7 @@
 using AwesomeAssertions;
 using Daml.Ledger.Abstractions;
 using Daml.Runtime;
+using Daml.Runtime.Data;
 using Daml.Runtime.Outcomes;
 using Daml.Runtime.Streams;
 using Microsoft.Extensions.Time.Testing;
@@ -429,6 +430,22 @@ internal static class SnapshotPolicyCases
 
             read.Ids.Should().Equal("cid-1");
             read.Unreadable.Should().Equal(new UnreadableRow(UnclassifiedKind.Unknown, "ACTIVE_CONTRACT", LedgerOffset.At(42)));
+        }, UnreadableRows.Return),
+
+        new("unreadable_row_names_the_contract_and_the_template_it_stands_for", async driver =>
+        {
+            var read = await Read(
+                driver,
+                new SnapshotStep.Unclassified(
+                    9,
+                    UnclassifiedKind.InterfaceViewUnavailable,
+                    ContractId: "00counterparty-holding",
+                    TemplateId: new Identifier("other-pkg", "Other.Module", "OtherHolding")),
+                new SnapshotStep.Checkpoint(9));
+
+            var unreadable = read.Unreadable.Should().ContainSingle().Subject;
+            unreadable.ContractId.Should().Be("00counterparty-holding");
+            unreadable.TemplateId.Should().Be(new Identifier("other-pkg", "Other.Module", "OtherHolding"));
         }, UnreadableRows.Return),
 
         new("unreadable_row_of_an_enumerated_kind_carries_no_raw_descriptor", async driver =>

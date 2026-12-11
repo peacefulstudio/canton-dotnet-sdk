@@ -1,6 +1,7 @@
 // Copyright 2026 Peaceful Studio OÜ
 // SPDX-License-Identifier: Apache-2.0
 
+using Daml.Ledger.Abstractions;
 using Daml.Runtime.Commands;
 using Daml.Runtime.Contracts;
 using Daml.Runtime.Data;
@@ -33,6 +34,14 @@ public static class TransactionResultExerciseExtensions
     /// <exception cref="ArgumentNullException"><paramref name="result"/> is <c>null</c>.</exception>
     /// <exception cref="ArgumentException"><paramref name="choiceName"/> is <c>null</c> or empty.</exception>
     /// <exception cref="InvalidOperationException">Zero or more than one event matches <paramref name="choiceName"/>.</exception>
+    /// <exception cref="LedgerOperationException">
+    /// The transaction committed, but a matching choice result could not be decoded as
+    /// <typeparamref name="TReturn"/>, for example a Daml <c>Numeric</c> that overflows
+    /// <see cref="decimal"/>. <see cref="LedgerOperationException.CommitState"/> is
+    /// <see cref="CommitState.Committed"/> and <see cref="LedgerOperationException.UpdateId"/> is
+    /// the transaction's <see cref="TransactionResult.UpdateId"/>; do not resubmit the command.
+    /// The decode failure is the <see cref="Exception.InnerException"/>.
+    /// </exception>
     public static TReturn? ExerciseResult<TReturn>(this TransactionResult result, string choiceName)
     {
         ArgumentNullException.ThrowIfNull(result);
@@ -41,7 +50,7 @@ public static class TransactionResultExerciseExtensions
         var matches = MatchingExercisedEvents(result, choiceName);
         return matches.Count switch
         {
-            1 => ExercisedResultDecoder.Decode<TReturn>(matches[0]),
+            1 => DecodeCommitted<TReturn>(result, matches[0]),
             0 => throw new InvalidOperationException(
                 $"Transaction contains no exercised event for choice '{choiceName}'."),
             _ => throw new InvalidOperationException(
@@ -59,6 +68,14 @@ public static class TransactionResultExerciseExtensions
     /// <paramref name="choiceName"/> is a default (uninitialized) <see cref="ChoiceName"/>,
     /// or zero or more than one event matches it.
     /// </exception>
+    /// <exception cref="LedgerOperationException">
+    /// The transaction committed, but a matching choice result could not be decoded as
+    /// <typeparamref name="TReturn"/>, for example a Daml <c>Numeric</c> that overflows
+    /// <see cref="decimal"/>. <see cref="LedgerOperationException.CommitState"/> is
+    /// <see cref="CommitState.Committed"/> and <see cref="LedgerOperationException.UpdateId"/> is
+    /// the transaction's <see cref="TransactionResult.UpdateId"/>; do not resubmit the command.
+    /// The decode failure is the <see cref="Exception.InnerException"/>.
+    /// </exception>
     public static TReturn? ExerciseResult<TReturn>(this TransactionResult result, ChoiceName choiceName) =>
         result.ExerciseResult<TReturn>(choiceName.Value);
 
@@ -74,6 +91,14 @@ public static class TransactionResultExerciseExtensions
     /// </returns>
     /// <exception cref="ArgumentNullException"><paramref name="result"/> is <c>null</c>.</exception>
     /// <exception cref="ArgumentException"><paramref name="choiceName"/> is <c>null</c> or empty.</exception>
+    /// <exception cref="LedgerOperationException">
+    /// The transaction committed, but a matching choice result could not be decoded as
+    /// <typeparamref name="TReturn"/>, for example a Daml <c>Numeric</c> that overflows
+    /// <see cref="decimal"/>. <see cref="LedgerOperationException.CommitState"/> is
+    /// <see cref="CommitState.Committed"/> and <see cref="LedgerOperationException.UpdateId"/> is
+    /// the transaction's <see cref="TransactionResult.UpdateId"/>; do not resubmit the command.
+    /// The decode failure is the <see cref="Exception.InnerException"/>.
+    /// </exception>
     public static IReadOnlyList<TReturn?> AllExerciseResults<TReturn>(this TransactionResult result, string choiceName)
     {
         ArgumentNullException.ThrowIfNull(result);
@@ -83,7 +108,7 @@ public static class TransactionResultExerciseExtensions
         var results = new TReturn?[matches.Count];
         for (var i = 0; i < matches.Count; i++)
         {
-            results[i] = ExercisedResultDecoder.Decode<TReturn>(matches[i]);
+            results[i] = DecodeCommitted<TReturn>(result, matches[i]);
         }
         return results;
     }
@@ -97,8 +122,33 @@ public static class TransactionResultExerciseExtensions
     /// <exception cref="InvalidOperationException">
     /// <paramref name="choiceName"/> is a default (uninitialized) <see cref="ChoiceName"/>.
     /// </exception>
+    /// <exception cref="LedgerOperationException">
+    /// The transaction committed, but a matching choice result could not be decoded as
+    /// <typeparamref name="TReturn"/>, for example a Daml <c>Numeric</c> that overflows
+    /// <see cref="decimal"/>. <see cref="LedgerOperationException.CommitState"/> is
+    /// <see cref="CommitState.Committed"/> and <see cref="LedgerOperationException.UpdateId"/> is
+    /// the transaction's <see cref="TransactionResult.UpdateId"/>; do not resubmit the command.
+    /// The decode failure is the <see cref="Exception.InnerException"/>.
+    /// </exception>
     public static IReadOnlyList<TReturn?> AllExerciseResults<TReturn>(this TransactionResult result, ChoiceName choiceName) =>
         result.AllExerciseResults<TReturn>(choiceName.Value);
+
+    private static TReturn DecodeCommitted<TReturn>(TransactionResult result, ExercisedEvent exercised)
+    {
+        try
+        {
+            return ExercisedResultDecoder.Decode<TReturn>(exercised);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            throw new LedgerOperationException(
+                $"Transaction '{result.UpdateId}' committed, but the result of choice '{exercised.ChoiceName.Value}' "
+                + $"could not be decoded as {typeof(TReturn)}; do not resubmit the command, read the transaction "
+                + $"by its update id instead: {ex.Message}",
+                result.UpdateId,
+                ex);
+        }
+    }
 
     private static List<ExercisedEvent> MatchingExercisedEvents(TransactionResult result, string choiceName)
     {

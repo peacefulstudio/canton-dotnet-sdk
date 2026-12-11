@@ -39,6 +39,8 @@ public class SqlFragmentTests
     [InlineData("with_underscores", "'with_underscores'")]
     [InlineData("name123", "'name123'")]
     [InlineData("name_123_456", "'name_123_456'")]
+    [InlineData("baz$u0027", "'baz$u0027'")]
+    [InlineData("$u003a$u002b$u003a", "'$u003a$u002b$u003a'")]
     public void JsonKey_quotes_a_safe_field_name(string fieldName, string expected)
     {
         Render(SqlFragment.JsonKey(fieldName)).Sql.Should().Be(expected);

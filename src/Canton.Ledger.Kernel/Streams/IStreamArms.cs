@@ -60,7 +60,8 @@ internal interface IStreamArms<TEvent, TMarker, TPayload>
     static abstract TEvent Unclassified(
         LedgerOffset? offset,
         UnclassifiedKind kind,
-        string? rawKind);
+        string? rawKind,
+        UnreadableContract contract);
 
     static abstract TEvent Checkpoint(LedgerOffset offset);
 

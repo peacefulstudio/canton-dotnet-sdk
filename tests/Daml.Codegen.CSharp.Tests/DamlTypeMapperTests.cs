@@ -38,7 +38,7 @@ public class DamlTypeMapperTests
             Package("test-package", EmptyModule("Test.Module")),
             new CodeGenOptions { NamespacePrefix = "Test.Package" },
             dependencies);
-        return new DamlTypeMapper(resolution.Context, resolution.Resolver);
+        return new DamlTypeMapper(resolution.Context, resolution.Resolver, new CodeGenOptions());
     }
 
     private static DamlPrimitiveType Prim(DamlPrimitive primitive) => new(primitive);

@@ -15,7 +15,7 @@ public sealed record Identifier(
     string EntityName)
 {
     /// <summary>
-    /// Gets the fully qualified name (module.entity).
+    /// Gets the fully qualified name, <c>module:entity</c>.
     /// </summary>
     public string FullyQualifiedName => $"{ModuleName}:{EntityName}";
 
@@ -52,8 +52,11 @@ public sealed record Identifier(
     /// <summary>
     /// Parses an identifier from its string representation.
     /// </summary>
+    /// <exception cref="ArgumentNullException"><paramref name="value"/> is <c>null</c>.</exception>
+    /// <exception cref="FormatException"><paramref name="value"/> is neither <c>packageId:module:entity</c> nor <c>module:entity</c>.</exception>
     public static Identifier Parse(string value)
     {
+        ArgumentNullException.ThrowIfNull(value);
         var parts = value.Split(':');
         return parts.Length switch
         {

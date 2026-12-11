@@ -39,12 +39,16 @@ public sealed class LedgerClientOptions : IValidatableObject
     /// Interval between HTTP/2 keep-alive pings sent on the gRPC connection so a silently dropped
     /// connection behind a NAT or L4 load balancer surfaces promptly instead of leaving a long-running
     /// <c>SubscribeAsync</c>/<c>CompletionStreamAsync</c> reader hung forever. Default is 60 seconds.
+    /// Must be at least 1 second, or <see cref="System.Threading.Timeout.InfiniteTimeSpan"/> to send no
+    /// pings; any other value fails options validation at startup.
     /// </summary>
     public TimeSpan KeepAlivePingDelay { get; set; } = TimeSpan.FromSeconds(60);
 
     /// <summary>
     /// How long a keep-alive ping waits for its acknowledgement before the connection is treated as
-    /// dead and the stream fails. Default is 20 seconds.
+    /// dead and the stream fails. Default is 20 seconds. Must be at least 1 second, or
+    /// <see cref="System.Threading.Timeout.InfiniteTimeSpan"/> to wait without limit; any other value
+    /// fails options validation at startup.
     /// </summary>
     public TimeSpan KeepAlivePingTimeout { get; set; } = TimeSpan.FromSeconds(20);
 
@@ -181,6 +185,19 @@ public sealed class LedgerClientOptions : IValidatableObject
                 [nameof(Timeout)]));
         }
 
+        AddKeepAliveFailure(nestedResults, KeepAlivePingDelay, nameof(KeepAlivePingDelay));
+        AddKeepAliveFailure(nestedResults, KeepAlivePingTimeout, nameof(KeepAlivePingTimeout));
+
         return nestedResults;
+    }
+
+    private static void AddKeepAliveFailure(List<ValidationResult> results, TimeSpan value, string option)
+    {
+        if (value >= TimeSpan.FromSeconds(1) || value == System.Threading.Timeout.InfiniteTimeSpan)
+            return;
+
+        results.Add(new ValidationResult(
+            $"{option} must be at least 1 second, or Timeout.InfiniteTimeSpan, but was {value}.",
+            [option]));
     }
 }

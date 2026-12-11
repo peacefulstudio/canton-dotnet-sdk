@@ -59,6 +59,8 @@ public sealed class DalfReaderOracleRejectionTests
             NameInternedStr = builder.Intern("Go"),
             Controllers = EmptyPartyList(),
             Observers = EmptyPartyList(),
+            ArgBinder = DalfTestFixtures.UnitArgumentBinder(),
+            RetType = Builtin(BuiltinType.Unit),
         };
 
     private static void ParseTemplate(DalfPackageBuilder builder, DefTemplate template)
@@ -75,6 +77,7 @@ public sealed class DalfReaderOracleRejectionTests
         {
             TyconInternedDname = builder.DottedName("I"),
             ParamInternedStr = builder.Intern("this"),
+            View = DalfTestFixtures.UnitType(),
         };
         iface.Choices.Add(choice);
         var module = new Module { NameInternedDname = builder.DottedName("M") };
@@ -345,6 +348,64 @@ public sealed class DalfReaderOracleRejectionTests
         var act = () => ParseTemplate(builder, template);
 
         act.Should().Throw<InvalidDataException>().WithMessage("*observer*declares no expression*");
+    }
+
+    [Fact]
+    public void Parse_rejects_a_template_choice_declaring_no_argument_binder()
+    {
+        var builder = new DalfPackageBuilder();
+        var template = TemplateWithValidClauses(builder);
+        var choice = ChoiceWithValidClauses(builder);
+        choice.ArgBinder = null;
+        template.Choices.Add(choice);
+
+        var act = () => ParseTemplate(builder, template);
+
+        act.Should().Throw<InvalidDataException>()
+            .WithMessage(
+                "*choice 'Go' declares no argument binder*",
+                "reading an absent binder as Unit makes the generated exerciser submit an empty record "
+                + "where the ledger expects the choice's argument, and the JVM decoder refuses it");
+    }
+
+    [Fact]
+    public void Parse_rejects_a_template_choice_declaring_no_return_type()
+    {
+        var builder = new DalfPackageBuilder();
+        var template = TemplateWithValidClauses(builder);
+        var choice = ChoiceWithValidClauses(builder);
+        choice.RetType = null;
+        template.Choices.Add(choice);
+
+        var act = () => ParseTemplate(builder, template);
+
+        act.Should().Throw<InvalidDataException>()
+            .WithMessage(
+                "*choice 'Go' declares no return type*",
+                "Unit is a real Daml type, so reading an absent return type as Unit types the exercise "
+                + "result as a shape the archive never declared, and the JVM decoder refuses it");
+    }
+
+    [Fact]
+    public void Parse_rejects_an_interface_declaring_no_view()
+    {
+        var builder = new DalfPackageBuilder();
+        var iface = new DefInterface
+        {
+            TyconInternedDname = builder.DottedName("I"),
+            ParamInternedStr = builder.Intern("this"),
+        };
+        var module = new Module { NameInternedDname = builder.DottedName("M") };
+        module.Interfaces.Add(iface);
+        builder.Package.Modules.Add(module);
+
+        var act = () => Parse(builder);
+
+        act.Should().Throw<InvalidDataException>()
+            .WithMessage(
+                "*interface 'I' declares no view type*",
+                "every Daml-LF 2 interface declares a view, and the JVM decoder refuses one without, "
+                + "so reading it as viewless builds in Standalone what fails in Dpm");
     }
 
     [Fact]

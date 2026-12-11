@@ -69,6 +69,9 @@ public class ICantonLedgerClientTests
     [InlineData(nameof(ICantonLedgerClient.GetLedgerApiVersionAsync))]
     [InlineData(nameof(ICantonLedgerClient.GetUpdateByOffsetAsync))]
     [InlineData(nameof(ICantonLedgerClient.GetUpdateByIdAsync))]
+    [InlineData(nameof(ICantonLedgerClient.GetUpdateByHashAsync))]
+    [InlineData(nameof(ICantonLedgerClient.GetCompletionByHashAsync))]
+    [InlineData(nameof(ICantonLedgerClient.GetJwksAsync))]
     [InlineData(nameof(ICantonLedgerClient.GetUpdateTreeByOffsetAsync))]
     [InlineData(nameof(ICantonLedgerClient.TrySubmitAndWaitForTransactionTreeAsync))]
     [InlineData(nameof(ICantonLedgerClient.EstimateTrafficCostAsync))]
@@ -88,6 +91,9 @@ public class ICantonLedgerClientTests
     [InlineData(nameof(ICantonLedgerClient.GetLedgerApiVersionAsync))]
     [InlineData(nameof(ICantonLedgerClient.GetUpdateByOffsetAsync))]
     [InlineData(nameof(ICantonLedgerClient.GetUpdateByIdAsync))]
+    [InlineData(nameof(ICantonLedgerClient.GetUpdateByHashAsync))]
+    [InlineData(nameof(ICantonLedgerClient.GetCompletionByHashAsync))]
+    [InlineData(nameof(ICantonLedgerClient.GetJwksAsync))]
     [InlineData(nameof(ICantonLedgerClient.GetUpdateTreeByOffsetAsync))]
     public void ICantonLedgerClient_gives_every_unary_operation_an_optional_timeout_before_the_cancellation_token(
         string operation)

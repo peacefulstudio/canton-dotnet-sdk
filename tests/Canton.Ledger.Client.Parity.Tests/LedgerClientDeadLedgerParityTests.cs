@@ -41,6 +41,10 @@ public sealed class LedgerClientDeadLedgerParityTests
                      nameof(ICantonLedgerClient.GetLedgerApiVersionAsync),
                      nameof(ICantonLedgerClient.GetConnectedSynchronizersAsync),
                      nameof(ICantonLedgerClient.GetUpdateByIdAsync),
+                     nameof(ICantonLedgerClient.ConvertRecordTimeToOffsetAsync),
+                     nameof(ICantonLedgerClient.GetUpdateByHashAsync),
+                     nameof(ICantonLedgerClient.GetCompletionByHashAsync),
+                     nameof(ICantonLedgerClient.GetJwksAsync),
                  })
         {
             data.Add(Grpc, read);
@@ -80,6 +84,11 @@ public sealed class LedgerClientDeadLedgerParityTests
         nameof(ICantonLedgerClient.GetLedgerApiVersionAsync) => client.GetLedgerApiVersionAsync(),
         nameof(ICantonLedgerClient.GetConnectedSynchronizersAsync) => client.GetConnectedSynchronizersAsync(),
         nameof(ICantonLedgerClient.GetUpdateByIdAsync) => client.GetUpdateByIdAsync("update-1", Submitter),
+        nameof(ICantonLedgerClient.ConvertRecordTimeToOffsetAsync) => client.ConvertRecordTimeToOffsetAsync(
+            DateTimeOffset.UnixEpoch, new SynchronizerId("sync::a")),
+        nameof(ICantonLedgerClient.GetUpdateByHashAsync) => client.GetUpdateByHashAsync(new byte[] { 1, 2, 3 }, Submitter),
+        nameof(ICantonLedgerClient.GetCompletionByHashAsync) => client.GetCompletionByHashAsync(new byte[] { 1, 2, 3 }),
+        nameof(ICantonLedgerClient.GetJwksAsync) => client.GetJwksAsync(new SynchronizerId("sync::a"), new Party("party::alice")),
         _ => throw new ArgumentOutOfRangeException(nameof(read), read, "Unknown read."),
     };
 

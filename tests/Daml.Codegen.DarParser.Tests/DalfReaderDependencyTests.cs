@@ -1,9 +1,7 @@
 // Copyright 2026 Peaceful Studio OÜ
 // SPDX-License-Identifier: Apache-2.0
 
-using Com.DigitalAsset.Daml.Lf.Archive.DamlLf;
 using Com.DigitalAsset.Daml.Lf.Archive.DamlLf2;
-using Google.Protobuf;
 using Daml.Codegen.Intermediate.Model;
 using Daml.Codegen.DarParser;
 using AwesomeAssertions;
@@ -336,24 +334,5 @@ public sealed class DalfReaderDependencyTests
                 "*no package-id case set*",
                 "an unset discriminator otherwise resolved to the empty package id, minting a "
                 + "self-referential DamlTypeRef for an interface this package does not define");
-    }
-
-    [Fact]
-    public void Parse_computes_package_id_from_payload_hash_when_archive_hash_is_empty()
-    {
-        var builder = new DalfPackageBuilder();
-        var payload = new ArchivePayload
-        {
-            Minor = "1",
-            DamlLf2 = ByteString.CopyFrom(builder.Package.ToByteArray()),
-        };
-        var payloadBytes = payload.ToByteArray();
-        var archive = new Archive { Hash = "", Payload = ByteString.CopyFrom(payloadBytes) };
-
-        var expected = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(payloadBytes)).ToLowerInvariant();
-
-        var result = DalfReader.Parse(archive.ToByteArray());
-
-        result.PackageId.Should().Be(expected);
     }
 }

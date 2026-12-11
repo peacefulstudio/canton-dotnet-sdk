@@ -1,6 +1,6 @@
 # Packages
 
-All 16 packages share one version and publish together. The README holds the authoritative
+All 18 packages share one version and publish together. The README holds the authoritative
 [package table](../../../../README.md#nuget-packages); each package also has its own README:
 
 | Package | README |
@@ -11,6 +11,7 @@ All 16 packages share one version and publish together. The README holds the aut
 | `Daml.Codegen.CSharp.MSBuild` | [README](../../../../src/Daml.Codegen.CSharp.MSBuild/README.md) |
 | `Daml.Ledger.Abstractions` | [README](../../../../src/Daml.Ledger.Abstractions/README.md) |
 | `Canton.Ledger.Abstractions` | [README](../../../../src/Canton.Ledger.Abstractions/README.md) |
+| `Canton.Ledger.AspNetCore` | [README](../../../../src/Canton.Ledger.AspNetCore/README.md) |
 | `Canton.Ledger.Kernel` | [README](../../../../src/Canton.Ledger.Kernel/README.md) |
 | `Canton.Ledger.Grpc.Client` | [README](../../../../src/Canton.Ledger.Grpc.Client/README.md) |
 | `Canton.Ledger.Rest.Client` | [README](../../../../src/Canton.Ledger.Rest.Client/README.md) |
@@ -19,10 +20,12 @@ All 16 packages share one version and publish together. The README holds the aut
 | `Canton.Ledger.Grpc` | [README](../../../../src/Canton.Ledger.Grpc/README.md) |
 | `Canton.Ledger.Rest` | [README](../../../../src/Canton.Ledger.Rest/README.md) |
 | `Canton.Ledger.Testing` | [README](../../../../src/Canton.Ledger.Testing/README.md) |
+| `Canton.ProjectTemplates` | [README](../../../../src/Canton.ProjectTemplates/README.md) |
 | `Daml.Ledger.Abstractions.Testing.Conformance` | [README](../../../../src/Daml.Ledger.Abstractions.Testing.Conformance/README.md) |
 | `Daml.Codegen.Testing.Conformance` | [README](../../../../src/Daml.Codegen.Testing.Conformance/README.md) |
 
-The [API reference](../api/index.md) documents the public types of every package above.
+The [API reference](../api/index.md) documents the public types of every package above except
+`Canton.ProjectTemplates`, which ships `dotnet new` templates rather than a library.
 
 ## Wire-level types
 

@@ -173,4 +173,20 @@ public class ModuleNamespaceGuardsTests
             .WithMessage("*pkg:A.B*")
             .WithMessage("*A.B.C*");
     }
+
+    [Fact]
+    public void Check_fails_when_an_emitted_type_is_spelled_like_a_runtime_namespace_the_generated_code_references()
+    {
+        var act = () => ModuleNamespaceGuards.Check(
+        [
+            Module("pkg", "Daml.Runtime", "Daml.Runtime", "Data"),
+        ]);
+
+        act.Should().Throw<CodegenException>()
+            .WithMessage(
+                "The C# namespace 'Daml.Runtime.Data' is referenced by the generated code and is also the fully " +
+                "qualified name of type Data declared by Daml module pkg:Daml.Runtime (namespace 'Daml.Runtime'). " +
+                "C# does not allow a namespace and a type to share a fully qualified name: the generated code's " +
+                "references to the namespace would no longer compile. Rename the module or the type.");
+    }
 }

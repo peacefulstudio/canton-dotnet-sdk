@@ -5,7 +5,7 @@ Part of the [Canton .NET SDK](https://github.com/peacefulstudio/canton-dotnet-sd
 ## Installation
 
 ```bash
-dotnet add package Canton.Ledger.Abstractions --version 0.8.2
+dotnet add package Canton.Ledger.Abstractions --version 0.8.3
 ```
 
 ## Key Types
@@ -35,7 +35,7 @@ dotnet add package Canton.Ledger.Abstractions --version 0.8.2
 | `VettedPackage` | A package vetted on a participant and synchronizer |
 | `PackageIdResolver` / `Identifier.ForPackageName` | Package-name addressing: `ForPackageName` builds the `#<package-name>:<module>:<entity>` identifier Canton resolves per request, and `PackageIdResolver` caches the package id of a name's highest known version over any `IAdminClient` |
 | `ParsedLedgerError` | A participant error decoded from the `google.rpc.Status` payload (category, error id, message, `ErrorInfo` metadata, the `TransportStatus` the transport reported), in the one shape both clients produce; `MapCategory` is the single classifier turning the wire `category` into a `DamlErrorCategory` |
-| `TransactionResultExerciseExtensions` | Typed accessors over `TransactionResult.ExercisedEvents` — `ExerciseResult<TReturn>(choice)` for the single matching event and `AllExerciseResults<TReturn>(choice)` for every one, in transaction order, decoded through the generated choice descriptor the event's own `InterfaceId` and then `TemplateId` resolve to (variants, enums, generic types and collections included), falling back to `FromDamlValue` when no binding resolves or its result type is not assignable to `TReturn`, and handing a `DamlValue` target the raw value; both transports project into the same `TransactionResult`, so the accessors read the same either way |
+| `TransactionResultExerciseExtensions` | Typed accessors over `TransactionResult.ExercisedEvents` — `ExerciseResult<TReturn>(choice)` for the single matching event and `AllExerciseResults<TReturn>(choice)` for every one, in transaction order, decoded through the generated choice descriptor the event's own `InterfaceId` and then `TemplateId` resolve to (variants, enums, generic types and collections included), falling back to `FromDamlValue` when no binding resolves or its result type is not assignable to `TReturn`, and handing a `DamlValue` target the raw value; a result that does not decode throws `LedgerOperationException` with `CommitState.Committed` and the transaction's `UpdateId`, since the transaction already committed; both transports project into the same `TransactionResult`, so the accessors read the same either way |
 | `MalformedTransactionTreeException` | Thrown when the node ids on a transaction's events cannot describe a tree, so no `TransactionTree` can be reconstructed from them — the one exception both transports' tree projections raise, so a consumer catches it once regardless of transport |
 | `MalformedResponseException` | Describes why a participant's response body cannot be read as the Ledger API describes it — a required field is absent, or a value does not decode into the type it claims. A throwing gRPC call raises it as the `InnerException` of a `LedgerOperationException` with `Status` `UndecodableBody`; the JSON Ledger API client reports the same status with whichever failure the read raised, which can be a `JsonException`. Says the fault is the participant's, not the caller's, and carries the un-prefixed `Detail` behind the message |
 | `ITokenProvider` | The bearer-token source every transport authenticates through — `Task<string> GetTokenAsync(CancellationToken)` |

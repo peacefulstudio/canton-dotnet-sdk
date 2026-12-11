@@ -13,6 +13,9 @@
     <PropertyGroup Condition="'$(DamlGeneratedDir)' == ''">
       <DamlGeneratedDir>$(IntermediateOutputPath)DamlGenerated/</DamlGeneratedDir>
     </PropertyGroup>
+    <PropertyGroup>
+      <DamlGeneratedDir>$([MSBuild]::EnsureTrailingSlash('$(DamlGeneratedDir)'))</DamlGeneratedDir>
+    </PropertyGroup>
   </Target>
 
   <!--
@@ -93,6 +96,9 @@
           Condition="'@(DamlArchive)' != ''">
     <ItemGroup>
       <_DamlCodegenVersionStampLines Include="package-version=$(_DamlCodegenPackageVersion)" />
+      <_DamlCodegenVersionStampLines Include="mode=$(DamlCodegenMode)" />
+      <_DamlCodegenVersionStampLines Include="tool=$(DamlCodegenTool)" />
+      <_DamlCodegenVersionStampLines Include="emitter-tool=$(DamlCodegenEmitterTool)" />
       <_DamlCodegenVersionStampLines Include="bundle-version=$(DamlCodegenBundleVersion)" Condition="'$(DamlCodegenBundleVersion)' != ''" />
       <_DamlCodegenVersionStampLines Include="bundle-digest=$(DamlCodegenBundleDigest)" Condition="'$(DamlCodegenBundleDigest)' != ''" />
       <_DamlCodegenVersionStampLines Include="namespace=$(DamlNamespace)" />
