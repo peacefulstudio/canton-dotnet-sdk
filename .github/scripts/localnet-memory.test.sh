@@ -116,7 +116,13 @@ case "$1" in
     esac
     ;;
   stats) printf 'postgres\t100MiB / 2GiB\t4.88%%\n' ;;
-  top) printf 'COMMAND\npostgres\npostgres\nsh\n' ;;
+  top)
+    if [ -n "${STUB_TOP_FAILS:-}" ] || [[ "$*" != *pid* ]]; then
+      echo "Error response from daemon: Couldn't find PID field in ps output" >&2
+      exit 1
+    fi
+    printf 'PID COMMAND\n1 postgres\n40 postgres\n41 sh\n'
+    ;;
   inspect)
     case "$*" in
       *State.OOMKilled*) printf 'false\t0\t4294967296\n' ;;
@@ -148,6 +154,10 @@ expect_status "sample stops by itself" 0 stubbed "${evidence_script}" sample "${
 if [ $((SECONDS - started)) -le 6 ]; then pass "sample stayed within its bound"; else fail "sample stayed within its bound"; fi
 expect_file_contains "${work_dir}/evidence/docker-stats.tsv" "postgres	100MiB / 2GiB" "sample records docker stats"
 expect_file_contains "${work_dir}/evidence/postgres-processes.tsv" "postgres	2" "sample counts postgres server processes"
+
+expect_status "sample survives a process count that cannot be taken" 0 stubbed STUB_TOP_FAILS=1 "${evidence_script}" sample "${work_dir}/uncounted" 1 1
+expect_file_contains "${work_dir}/uncounted/postgres-processes.tsv" "postgres	unavailable" "an uncountable process count is marked unavailable, not 0"
+if grep -q "	0$" "${work_dir}/uncounted/postgres-processes.tsv"; then fail "no uncountable row is written as 0"; else pass "no uncountable row is written as 0"; fi
 
 mkdir -p "${work_dir}/cgroup/system.slice/docker-pgid.scope"
 printf '4294967296\n' >"${work_dir}/cgroup/system.slice/docker-pgid.scope/memory.max"

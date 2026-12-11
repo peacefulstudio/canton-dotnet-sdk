@@ -24,6 +24,12 @@ postgres_container_ids() {
   timeout 30 docker ps -q --filter label=com.docker.compose.service=postgres
 }
 
+postgres_process_count() {
+  local listing
+  listing="$(timeout 30 docker top "$1" -eo pid,comm)" || return 1
+  printf '%s\n' "${listing}" | awk 'NR > 1 && $2 == "postgres" { count++ } END { print count + 0 }'
+}
+
 sample() {
   local out="$1" interval="$2" max_seconds="$3" end timestamp id name count
   mkdir -p "${out}"
@@ -35,7 +41,7 @@ sample() {
       echo "${timestamp} docker stats failed" >>"${out}/sampler-errors.log"
     for id in $(postgres_container_ids 2>>"${out}/sampler-errors.log"); do
       name="$(timeout 30 docker inspect --format '{{.Name}}' "${id}" 2>>"${out}/sampler-errors.log")"
-      count="$(timeout 30 docker top "${id}" -eo comm 2>>"${out}/sampler-errors.log" | grep -c '^postgres$')"
+      count="$(postgres_process_count "${id}" 2>>"${out}/sampler-errors.log")" || count="unavailable"
       printf '%s\t%s\t%s\n' "${timestamp}" "${name#/}" "${count}" >>"${out}/postgres-processes.tsv"
     done
     sleep "${interval}"
