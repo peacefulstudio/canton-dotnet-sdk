@@ -69,3 +69,8 @@ Copyright Google LLC, licensed under the Apache License, Version 2.0. These prot
 are downloaded at build time and are not vendored. src/Canton.Ledger.Rest/spec/openapi.yaml is
 generated from the Ledger API protos, its descriptions taken verbatim from them,
 and src/Canton.Ledger.Rest/spec/patches/ carries patches against those protos.
+
+Trademarks
+----------
+
+Canton and Daml are registered trademarks of Digital Asset (Switzerland) GmbH. Digital Asset is not affiliated with, and has not sponsored or endorsed, this SDK.
