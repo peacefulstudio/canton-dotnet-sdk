@@ -14,6 +14,7 @@ public sealed partial record AmuletConversionRateFeed
     /// <summary>
     /// Choice argument type for AmuletConversionRateFeed_ArchiveAsDso.
     /// </summary>
+    [global::Daml.Runtime.Data.DamlEntityAttribute(global::Splice.Ans.AmuletConversionRateFeed.DamlPackage.Id, "Splice.Ans.AmuletConversionRateFeed", "AmuletConversionRateFeed_ArchiveAsDso")]
     public sealed record AmuletConversionRateFeed_ArchiveAsDso(
         [property: global::Daml.Runtime.Data.DamlFieldAttribute("reason")] string Reason
     ) : global::Daml.Runtime.Data.IDamlRecord<AmuletConversionRateFeed_ArchiveAsDso>

@@ -15,6 +15,7 @@ namespace CollectionOptionals;
 /// <summary>
 /// Generated from Daml record NestedOptionalCollections
 /// </summary>
+[global::Daml.Runtime.Data.DamlEntityAttribute(global::CollectionOptionals.DamlPackage.Id, "CollectionOptionals", "NestedOptionalCollections")]
 public sealed record NestedOptionalCollections(
     global::System.Collections.Generic.IReadOnlyList<long?>? MaybeInts,
     global::System.Collections.Generic.IReadOnlyList<global::System.Collections.Generic.IReadOnlyDictionary<string, long?>> CountMaps,

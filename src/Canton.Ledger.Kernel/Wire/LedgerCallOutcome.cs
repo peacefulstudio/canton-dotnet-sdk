@@ -70,6 +70,14 @@ internal static class LedgerCallOutcome
                 metadata: null,
                 unreadable.Cause,
                 CommitStateOf(ending, kind)),
+            LedgerCallEnding.TooLarge tooLarge => LedgerOperationException.FromFailedCall(
+                tooLarge.Cause.Message,
+                new TransportStatus.UndecodableBody(),
+                category: null,
+                errorId: null,
+                metadata: null,
+                tooLarge.Cause,
+                CommitStateOf(ending, kind)),
             _ => throw Unhandled(ending),
         };
 
@@ -99,6 +107,9 @@ internal static class LedgerCallOutcome
                 unreadable.UpdateId,
                 unreadable.Message,
                 unreadable.Cause ?? new InvalidOperationException(unreadable.Message)),
+        LedgerCallEnding.TooLarge tooLarge =>
+            new ExerciseOutcome<T>.InfraError(
+                new TransportStatus.UndecodableBody(), tooLarge.Cause.Message, SourceException: tooLarge.Cause),
         _ => throw Unhandled(ending),
     };
 
@@ -116,6 +127,8 @@ internal static class LedgerCallOutcome
             new TransportStatus.NoResponse(), neverSent.Message, category: null, errorId: null, neverSent.Cause),
         LedgerCallEnding.Unreadable unreadable => StreamFault.FromTransport(
             new TransportStatus.UndecodableBody(), unreadable.Message, category: null, errorId: null, unreadable.Cause),
+        LedgerCallEnding.TooLarge tooLarge => StreamFault.FromTransport(
+            new TransportStatus.UndecodableBody(), tooLarge.Cause.Message, category: null, errorId: null, tooLarge.Cause),
         _ => throw Unhandled(ending),
     };
 
@@ -163,6 +176,7 @@ internal static class LedgerCallOutcome
         (_, LedgerCallEnding.Rejected) => CommitState.Unknown,
         (LedgerCallKind.AcceptedOnlyWrite, LedgerCallEnding.Unreadable) => CommitState.Unknown,
         (LedgerCallKind.EffectAppliedWrite, LedgerCallEnding.Unreadable) => CommitState.Committed,
+        (_, LedgerCallEnding.TooLarge) => CommitState.Unknown,
         _ => throw new InvalidOperationException($"Unhandled ledger call kind: {kind}"),
     };
 

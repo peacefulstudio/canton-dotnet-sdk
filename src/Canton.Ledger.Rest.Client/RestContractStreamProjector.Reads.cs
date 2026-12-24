@@ -22,7 +22,7 @@ internal static partial class RestContractStreamProjector
             throw MalformedResponse.MissingRequiredField("the contract-by-id response has no createdEvent");
         }
 
-        RestProjectionCore.RequireTemplateId(created.TemplateId, nameof(Raw.CreatedEvent), created.ContractId);
+        RestProjectionCore.RequireIdentifiers(created);
         if (!RestMarkerMatcher<T>.MatchesCreated(created) || !RestProjectionCore.TryResolvePayload<T, T>(created, out var payload))
         {
             throw new ProjectionRefusalException(

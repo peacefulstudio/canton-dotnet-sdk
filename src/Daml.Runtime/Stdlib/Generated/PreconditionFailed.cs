@@ -12,6 +12,7 @@ namespace Daml.Runtime.Stdlib;
 /// <summary>
 /// Generated from Daml record PreconditionFailed
 /// </summary>
+[global::Daml.Runtime.Data.DamlEntityAttribute("91e167fa7a256f21f990c526a0a0df840e99aeef0e67dc1f5415b0309486de74", "DA.Exception.PreconditionFailed", "PreconditionFailed")]
 public sealed record PreconditionFailed(
     [property: global::Daml.Runtime.Data.DamlFieldAttribute("message")] string Message
 ) : global::Daml.Runtime.Data.IDamlRecord<PreconditionFailed>

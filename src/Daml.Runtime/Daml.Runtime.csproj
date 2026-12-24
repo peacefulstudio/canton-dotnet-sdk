@@ -2,7 +2,7 @@
 
   <PropertyGroup>
     <PackageId>Daml.Runtime</PackageId>
-    <Description>Runtime library for Daml-generated C# code. Provides base types and serialization support for Daml contracts.</Description>
+    <Description>Runtime library for Daml-generated C# code. Provides base types and serialization support for Daml contracts. $(TrademarkNotice)</Description>
     <PackageTags>daml;canton;blockchain;smart-contracts;ledger</PackageTags>
     <PackageReadmeFile>README.md</PackageReadmeFile>
   </PropertyGroup>

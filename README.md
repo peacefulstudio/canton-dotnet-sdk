@@ -5,16 +5,24 @@
 [![License](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](https://opensource.org/licenses/Apache-2.0)
 [![.NET](https://img.shields.io/badge/.NET-10.0%20%7C%2011.0-white.svg)](https://dotnet.microsoft.com/)
 
-Build .NET applications on a Canton/Daml ledger with full type safety. `dpm codegen-cs` turns a
-Daml `.dar` archive into strongly-typed C#: records for every template and data type, typed
-choices, and `Try…Async` methods that create contracts and exercise choices. One transport-neutral
-`ICantonLedgerClient` then submits them over gRPC or the JSON Ledger API, with a PQS client,
-authentication, OpenTelemetry tracing and in-memory test doubles alongside.
+> Canton and Daml are registered trademarks of Digital Asset (Switzerland) GmbH. Digital Asset is not affiliated with, and has not sponsored or endorsed, this SDK.
+
+Build .NET applications on a Canton/Daml ledger with full type safety. At `dotnet build` time, the
+`Daml.Codegen.CSharp.MSBuild` package turns a Daml `.dar` archive into strongly-typed C#: records for
+every template and data type, typed choices, and `Try…Async` methods that create contracts and
+exercise choices. One transport-neutral `ICantonLedgerClient` then submits them over gRPC or the
+JSON Ledger API, with a PQS client, authentication, OpenTelemetry tracing and in-memory test doubles
+alongside.
 
 Maintained by [Peaceful Studio](https://peaceful.studio), which also offers
 [consulting](#consulting) for teams building on Canton.
 
 ## NuGet Packages
+
+> [!NOTE]
+> Version 0.8.4 is not on nuget.org yet. The latest published version is 0.8.3: use `0.8.3` wherever
+> this README, the docs or a package README pins `0.8.4`. Features the [CHANGELOG](CHANGELOG.md) lists
+> under 0.8.4 are not in 0.8.3.
 
 All 18 packages share one version and publish together from one `v*` tag, alongside the
 `dpm codegen-cs` component of the same version. Upgrade them together.
@@ -40,7 +48,8 @@ All 18 packages share one version and publish together from one `v*` tag, alongs
 | [`Daml.Ledger.Abstractions.Testing.Conformance`](https://www.nuget.org/packages/Daml.Ledger.Abstractions.Testing.Conformance/) | An abstract xUnit suite any `ILedgerClient` implementation subclasses to verify the behavioral contract. |
 | [`Daml.Codegen.Testing.Conformance`](https://www.nuget.org/packages/Daml.Codegen.Testing.Conformance/) | The conformance corpus: generated types plus their DARs, for live-ledger round-trip tests. Not for production. |
 
-`Daml.Codegen.CSharp.Cli`, the emitter CLI inside `dpm codegen-cs`, is source-only, not on NuGet.
+`Daml.Codegen.DarParser.Cli` (the DAR decoder) and `Daml.Codegen.CSharp.Cli` (the emitter) are not NuGet
+packages of their own: `Daml.Codegen.CSharp.MSBuild` bundles both, and `dpm codegen-cs` bundles the emitter.
 
 ## Supported .NET versions
 
@@ -69,9 +78,11 @@ Daml source to generated C# bindings. Neither step needs a ledger.
 
 | Tool | Version | Needed for |
 |---|---|---|
-| [.NET SDK](https://dotnet.microsoft.com/download) | 10.0.100 or later (`dotnet --version`); see [Supported .NET versions](#supported-net-versions) | building the generated C# into your app |
-| JDK | 17 or later on `PATH` (`java -version`) | `dpm codegen-cs`, which decodes the DAR with a bundled JVM helper |
-| dpm and Daml SDK 3.7.1 | dpm 1.0.20 or later | `dpm build` and `dpm codegen-cs` |
+| [.NET SDK](https://dotnet.microsoft.com/download) | 10.0.100 or later (`dotnet --version`); see [Supported .NET versions](#supported-net-versions) | generating the bindings and building them into your app |
+| dpm and Daml SDK 3.7.1 | dpm 1.0.20 or later | `dpm build`, which compiles Daml source to a `.dar`; not needed when you start from a `.dar` you already have |
+
+No JDK is involved: the default `DamlCodegenMode=Standalone` decodes the DAR with the .NET decoder
+bundled in `Daml.Codegen.CSharp.MSBuild`.
 
 The dpm installer takes the Daml SDK version as its argument and installs that SDK with it:
 
@@ -80,27 +91,22 @@ curl -sSL https://get.digitalasset.com/install/install.sh | sh -s -- 3.7.1
 export PATH="$HOME/.dpm/bin:$PATH"
 ```
 
-With dpm already installed, `dpm install 3.7.1` fetches the same SDK. JDK 24 and later print a few
-`sun.misc.Unsafe` deprecation warnings during `dpm codegen-cs`; they are harmless.
+With dpm already installed, `dpm install 3.7.1` fetches the same SDK.
 
-### 1. Lay out two dpm projects
+### 1. Build the DAR
 
-dpm refuses a `daml.yaml` that sets both `sdk-version:` and `components:`, so the Daml build and
-the code generator live in two small projects side by side:
+Lay the project out with the Daml package in a `daml/` folder:
 
 ```text
 quickstart/
 ├── daml/
-│   ├── daml.yaml    sdk-version: builds the DAR
+│   ├── daml.yaml
 │   └── Iou.daml
-├── codegen/
-│   └── daml.yaml    components: runs dpm codegen-cs
 ├── Quickstart.csproj
 └── Program.cs
 ```
 
-`daml/daml.yaml` selects the Daml SDK; copy [`Iou.daml`](samples/QuickstartExample/daml/Iou.daml)
-next to it:
+Copy [`Iou.daml`](samples/QuickstartExample/daml/Iou.daml) into `daml/`, next to this `daml.yaml`:
 
 ```yaml
 sdk-version: 3.7.1
@@ -112,37 +118,71 @@ dependencies:
   - daml-stdlib
 ```
 
-`codegen/daml.yaml` lists the `dpm codegen-cs` component and nothing else. The component and the
-SDK's NuGet packages share one version, so pin them together:
-
-```yaml
-name: quickstart-codegen
-version: 0.0.1
-components:
-  - oci://ghcr.io/peacefulstudio/dpm-codegen-cs:0.8.3
-```
-
-Other versions are on the [releases page](https://github.com/peacefulstudio/canton-dotnet-sdk/releases);
-use the tag without its leading `v`. On first use dpm rewrites the component line to add the
-digest it resolved.
-
-### 2. Generate C# from the DAR
-
-From the folder that holds `quickstart/`, build the DAR in `daml/`, then generate from `codegen/`.
-`DPM_AUTO_INSTALL=true` lets dpm fetch the component on first use:
+From the folder that holds `quickstart/`, build the DAR:
 
 ```bash
 cd quickstart/daml
 dpm build -o ../iou.dar
+```
 
-cd ../codegen
-DPM_AUTO_INSTALL=true dpm codegen-cs --dar ../iou.dar --out ../Generated
+### 2. Generate C# at build time
+
+Reference the MSBuild package, the runtime and the ledger abstractions that generated code compiles
+against, and point a `<DamlArchive>` item at the DAR. The packages share one version, so pin them
+together:
+
+```xml
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Daml.Runtime" Version="0.8.4" />
+    <PackageReference Include="Daml.Ledger.Abstractions" Version="0.8.4" />
+    <PackageReference Include="Daml.Codegen.CSharp.MSBuild" Version="0.8.4" PrivateAssets="all" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <DamlArchive Include="iou.dar" />
+  </ItemGroup>
+
+</Project>
+```
+
+Other versions are on the [releases page](https://github.com/peacefulstudio/canton-dotnet-sdk/releases);
+use the tag without its leading `v`. With a `Program.cs` that uses the generated type, `dotnet build`
+generates the bindings and compiles them into the project:
+
+```csharp
+using Daml.Runtime.Data;
+using IouContract = Iou.Iou;
+
+var iou = new IouContract(
+    Issuer: new Party("Alice::1220deadbeef"),
+    Owner: new Party("Bob::1220deadbeef"),
+    Currency: "USD",
+    Amount: 1000.00m);
+
+Console.WriteLine(iou.ToRecord().Fields.Count);
 ```
 
 Each Daml module becomes a C# namespace: here `Iou`, holding the `Iou.Iou` template record, its
 `Iou.Iou.Transfer` choice argument and the `IouExtensions` / `IouSubmissionExtensions` submission
-helpers. The checked-in output is in
+helpers. The files land under `obj/` (`obj/Debug/net10.0/DamlGenerated/Iou/`), outside your source
+tree; the checked-in output of the same model is in
 [`samples/QuickstartExample/Generated/Iou/`](samples/QuickstartExample/Generated/Iou/).
+
+To have the build run `dpm build` for you, point a `<DamlProject Include="daml" />` item at the folder
+that holds `daml.yaml` instead of a `<DamlArchive>`. To generate with `dpm codegen-cs`, which decodes
+Daml-LF 1.x DARs such as Daml Finance's, set `<DamlCodegenMode>Dpm</DamlCodegenMode>`; that mode needs
+dpm and a JDK 17 or later on `PATH`. See the
+[package README](src/Daml.Codegen.CSharp.MSBuild/README.md) for both modes and every property, and
+[codegen.md](docs/public/codegen.md) for running the generators by hand.
 
 ### Run it against a ledger
 
@@ -167,11 +207,12 @@ the SDK's end-to-end integration test, and its README covers the setup.
 | Topic | Page | Read this when you want to... |
 |---|---|---|
 | New project template | [dotnet-new-template.md](docs/public/dotnet-new-template.md) | start from `dotnet new canton-app` and see what each generated file does |
-| Code generation | [codegen.md](docs/public/codegen.md) | see what `dpm codegen-cs` emits, or build commands by hand |
+| Code generation | [codegen.md](docs/public/codegen.md) | see what the generators emit, run them by hand, or build commands by hand |
 | Type mappings | [type-mappings.md](docs/public/type-mappings.md) | know how a Daml type maps to C# (`Optional`, `Numeric`, `Party`) |
-| CLI reference | [cli-reference.md](docs/public/cli-reference.md) | look up a `dpm codegen-cs` or emitter flag |
+| CLI reference | [cli-reference.md](docs/public/cli-reference.md) | look up a `dpm codegen-cs`, decoder or emitter flag |
 | DAR to NuGet | [dar-to-nuget.md](docs/public/dar-to-nuget.md) | publish your DAR's bindings as a NuGet package |
 | Ledger clients | [ledger-clients.md](docs/public/ledger-clients.md) | use the ledger, admin and PQS clients, or authenticate |
+| External signing keys | [external-signing-keys.md](docs/public/external-signing-keys.md) | choose between P-384 and ML-DSA-65 for an external party and sign with it |
 | Configuration | [configuration-reference.md](docs/public/configuration-reference.md) | find every client option, default and environment variable |
 | Observability | [observability.md](docs/public/observability.md) | wire OpenTelemetry and trace propagation |
 | Raw Ledger API | [raw-ledger-api.md](docs/public/raw-ledger-api.md) | call the JSON or gRPC Ledger API without the clients |
@@ -219,3 +260,7 @@ validator nodes. If that would help your project, please write to
 ## License
 
 Apache-2.0. Copyright 2026 Peaceful Studio OÜ. See [LICENSE](LICENSE) and [NOTICE](NOTICE).
+
+## Trademarks
+
+Canton and Daml are registered trademarks of Digital Asset (Switzerland) GmbH. Digital Asset is not affiliated with, and has not sponsored or endorsed, this SDK.

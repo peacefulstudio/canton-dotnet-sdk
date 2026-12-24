@@ -6,7 +6,6 @@ set -euo pipefail
 
 : "${RELEASE_BASE_URL:=https://github.com/peacefulstudio/canton-dotnet-sdk/releases/download}"
 : "${SPLICE_GIT_URL:=https://github.com/canton-network/splice}"
-: "${SPLICE_RAW_URL:=https://raw.githubusercontent.com/canton-network/splice}"
 : "${GITHUB_OUTPUT:=/dev/null}"
 : "${GITHUB_STEP_SUMMARY:=/dev/null}"
 
@@ -144,8 +143,8 @@ fetch_splice_dars() {
   selected=$(git -C "$tree" ls-tree --name-only FETCH_HEAD daml/dars/ | sed 's|^daml/dars/||' | latest_dar_per_splice_family)
   [ -n "$selected" ] || fail "splice commit ${SPLICE_COMMIT} has no splice-* DAR under daml/dars/"
   while IFS= read -r file; do
-    curl -fsSL --retry 3 "${SPLICE_RAW_URL}/${SPLICE_COMMIT}/daml/dars/${file}" -o "${dars}/${file}" \
-      || fail "cannot fetch ${file} at splice ${SPLICE_COMMIT}"
+    git -C "$tree" cat-file blob "${SPLICE_COMMIT}:daml/dars/${file}" > "${dars}/${file}" \
+      || fail "cannot fetch ${file} as the blob splice commit ${SPLICE_COMMIT} holds"
     add_dar "$(basename "$file" .dar)" "${dars}/${file}" splice
   done <<< "$selected"
   echo "splice: $(wc -l <<< "$selected" | tr -d ' ') DARs at ${SPLICE_COMMIT}"

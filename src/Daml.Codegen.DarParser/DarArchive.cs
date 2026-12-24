@@ -41,17 +41,6 @@ public sealed class DarArchive : IDarSource
     /// Reads a DAR file asynchronously.
     /// </summary>
     /// <remarks>
-    /// Dependency references are resolved against the packages bundled in the
-    /// archive, by exact match on the package id — which
-    /// <see cref="DalfReader.Parse"/> holds to Daml-LF's lowercase hex form, so
-    /// that a malformed id fails at the DALF that declares it rather than turning
-    /// into an unresolved reference here. A reference whose package id is not
-    /// present in the archive is a
-    /// legal state (the package may be provided externally, e.g. by the
-    /// participant's package store): such a reference keeps its
-    /// <c>PackageId</c> but carries <c>null</c>
-    /// <see cref="Daml.Codegen.Intermediate.Model.DamlPackageReference.Name"/> and
-    /// <see cref="Daml.Codegen.Intermediate.Model.DamlPackageReference.Version"/>.
     /// <para>
     /// The manifest follows the JAR convention of folding long values across lines, where a line
     /// beginning with a space continues the previous one. Those continuations are rejoined before
@@ -162,29 +151,26 @@ public sealed class DarArchive : IDarSource
             packages[entry.FullName] = ParseDalfNamingEntryOnFailure(memoryStream.ToArray(), entry.FullName, cancellationToken);
         }
 
-        if (!packages.ContainsKey(mainDalfPath))
+        if (!packages.TryGetValue(mainDalfPath, out var mainPackage))
         {
             throw new InvalidDataException($"Main DALF not found: {mainDalfPath}");
         }
 
-        var packagesById = new Dictionary<string, DamlPackage>(StringComparer.Ordinal);
+        var seenPackageIds = new HashSet<string>(StringComparer.Ordinal);
         foreach (var package in packages.Values)
         {
-            if (!packagesById.TryAdd(package.PackageId, package))
+            if (!seenPackageIds.Add(package.PackageId))
             {
                 throw new InvalidDataException(
                     $"DAR contains two DALFs with the same package id '{package.PackageId}'. " +
                     "Package ids are content hashes, so a well-formed DAR carries each package at most once.");
             }
         }
-        var resolved = packages.ToDictionary(
-            p => p.Key,
-            p => WithResolvedDependencyReferences(p.Value, packagesById));
 
         return new DarArchive
         {
-            MainPackage = resolved[mainDalfPath],
-            Dependencies = resolved
+            MainPackage = mainPackage,
+            Dependencies = packages
                 .Where(p => p.Key != mainDalfPath)
                 .Select(p => p.Value)
                 .ToList()
@@ -323,33 +309,5 @@ public sealed class DarArchive : IDarSource
             await destination.WriteAsync(buffer.AsMemory(0, read), cancellationToken).ConfigureAwait(false);
         }
         return total;
-    }
-
-    private static DamlPackage WithResolvedDependencyReferences(
-        DamlPackage package,
-        IReadOnlyDictionary<string, DamlPackage> packagesById)
-    {
-        return new DamlPackage
-        {
-            PackageId = package.PackageId,
-            Name = package.Name,
-            Version = package.Version,
-            RawVersion = package.RawVersion,
-            LfVersion = package.LfVersion,
-            Modules = package.Modules,
-            DependencyReferences = package.DependencyReferences
-                .Select(reference =>
-                {
-                    var resolved = packagesById.GetValueOrDefault(reference.PackageId);
-                    return new DamlPackageReference
-                    {
-                        PackageId = reference.PackageId,
-                        Name = resolved?.Name,
-                        Version = resolved?.Version
-                    };
-                })
-                .ToList(),
-            UpgradedPackageId = package.UpgradedPackageId
-        };
     }
 }

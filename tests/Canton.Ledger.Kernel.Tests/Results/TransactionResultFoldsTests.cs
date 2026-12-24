@@ -144,14 +144,16 @@ public class TransactionResultFoldsTests
     }
 
     [Fact]
-    public void ToChoiceResult_throws_when_the_committed_transaction_declares_no_update_id_and_no_exercise()
+    public void ToChoiceResult_reports_CommittedUndecodable_when_the_committed_transaction_declares_no_update_id_and_no_exercise()
     {
         var result = Result() with { UpdateId = "" };
         var command = new ExerciseCommand(TemplateId, new ContractId<TemplateMarker>("00a"), new ChoiceName("Archive"), DamlUnit.Instance);
 
-        var act = () => TransactionResultFolds.ToChoiceResult<DamlUnit>(result, command);
+        var outcome = TransactionResultFolds.ToChoiceResult<DamlUnit>(result, command);
 
-        act.Should().Throw<InvalidOperationException>().Which.Message.Should().StartWith(
+        var undecodable = outcome.Should().BeOfType<ExerciseOutcome<DamlUnit>.CommittedUndecodable>().Subject;
+        undecodable.UpdateId.Should().BeNull();
+        undecodable.Message.Should().StartWith(
             "Submission succeeded but no 'Archive' exercise on contract '00a' was recorded on a transaction that declares no update id.");
     }
 
@@ -226,9 +228,11 @@ public class TransactionResultFoldsTests
             PackageName = "pkg-name",
         };
 
-        var act = () => TransactionResultFolds.ToChoiceResult<long>(result, command);
+        var outcome = TransactionResultFolds.ToChoiceResult<long>(result, command);
 
-        act.Should().Throw<InvalidOperationException>().Which.Message.Should().StartWith(
+        var undecodable = outcome.Should().BeOfType<ExerciseOutcome<long>.CommittedUndecodable>().Subject;
+        undecodable.UpdateId.Should().Be("u1");
+        undecodable.Message.Should().StartWith(
             "Submission succeeded but no 'GetCount' exercise on contract '00a' was recorded on transaction u1.");
     }
 

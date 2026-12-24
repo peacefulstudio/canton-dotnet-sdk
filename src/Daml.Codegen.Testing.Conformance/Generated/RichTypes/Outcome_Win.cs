@@ -12,6 +12,7 @@ namespace Daml.Codegen.Testing.Conformance.RichTypes;
 /// <summary>
 /// Generated from Daml record Outcome.Win
 /// </summary>
+[global::Daml.Runtime.Data.DamlEntityAttribute(global::Daml.Codegen.Testing.Conformance.RichTypes.DamlPackage.Id, "RichTypes", "Outcome.Win")]
 public sealed record Outcome_Win(
     [property: global::Daml.Runtime.Data.DamlFieldAttribute("prize")] decimal Prize,
     [property: global::Daml.Runtime.Data.DamlFieldAttribute("tier")] string Tier

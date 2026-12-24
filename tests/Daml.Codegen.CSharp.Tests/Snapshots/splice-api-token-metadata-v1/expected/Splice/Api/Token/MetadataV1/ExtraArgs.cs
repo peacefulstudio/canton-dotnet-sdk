@@ -12,6 +12,7 @@ namespace Splice.Api.Token.MetadataV1;
 /// <summary>
 /// Generated from Daml record ExtraArgs
 /// </summary>
+[global::Daml.Runtime.Data.DamlEntityAttribute(global::Splice.Api.Token.MetadataV1.DamlPackage.Id, "Splice.Api.Token.MetadataV1", "ExtraArgs")]
 public sealed record ExtraArgs(
     [property: global::Daml.Runtime.Data.DamlFieldAttribute("context")] global::Splice.Api.Token.MetadataV1.ChoiceContext Context,
     [property: global::Daml.Runtime.Data.DamlFieldAttribute("meta")] global::Splice.Api.Token.MetadataV1.Metadata Meta

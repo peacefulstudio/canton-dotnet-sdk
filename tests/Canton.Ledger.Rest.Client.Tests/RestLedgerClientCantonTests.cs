@@ -580,7 +580,7 @@ public sealed class RestLedgerClientCantonTests : IDisposable
         thrown.Which.Status.Should().Be(new TransportStatus.UndecodableBody());
         thrown.Which.CommitState.Should().Be(CommitState.NotCommitted);
         thrown.Which.Message.Should().Be(
-            "Server returned a malformed Ledger API version response body: no version was present for the Ledger API version query.");
+            "Server returned a malformed Ledger API version response body: Malformed response from ledger: no version was present for the Ledger API version query.");
     }
 
     [Fact]

@@ -16,6 +16,7 @@ namespace Splice.Api.Token.AllocationV2;
 /// <summary>
 /// Generated from Daml record SettlementInfo
 /// </summary>
+[global::Daml.Runtime.Data.DamlEntityAttribute(global::Splice.Api.Token.AllocationV2.DamlPackage.Id, "Splice.Api.Token.AllocationV2", "SettlementInfo")]
 public sealed record SettlementInfo(
     global::System.Collections.Generic.IReadOnlyList<global::Daml.Runtime.Data.Party> Executors,
     string Id,

@@ -25,7 +25,6 @@ public class InterfaceEmitterTests
             Version = new Version(1, 0, 0),
             LfVersion = "2.1",
             Modules = [module],
-            DependencyReferences = [],
         };
 
     private static DamlPackage DependencyDeclaring(string packageId, string moduleName, DamlDataType dataType) =>
@@ -36,7 +35,6 @@ public class InterfaceEmitterTests
             Version = new Version(1, 0, 0),
             LfVersion = "2.1",
             Modules = [new DamlModule { Name = moduleName, Templates = [], DataTypes = [dataType], Interfaces = [] }],
-            DependencyReferences = [],
         };
 
     private static CodeGenOptions Options(bool generateXmlDocs) =>
@@ -92,11 +90,10 @@ public class InterfaceEmitterTests
     {
         var output = EmitInterface(Interface("Holdable"));
 
-        output.Should().Contain("static global::Daml.Runtime.Data.Identifier global::Daml.Runtime.Contracts.IDamlInterface.InterfaceId =>");
-        output.Should().Contain("\"test-package-id\"");
-        output.Should().Contain("\"Test.Module\"");
-        output.Should().Contain("\"Holdable\"");
-        output.Should().Contain("static string global::Daml.Runtime.Contracts.IDamlInterface.PackageId =>");
+        output.Should().Contain("static global::Daml.Runtime.Data.Identifier global::Daml.Runtime.Contracts.IDamlInterface.InterfaceId => InterfaceId;");
+        output.Should().Contain("public static new global::Daml.Runtime.Data.Identifier InterfaceId { get; } = new(global::Test.Package.Test.Module.DamlPackage.Id, \"Test.Module\", \"Holdable\");");
+        output.Should().Contain("static string global::Daml.Runtime.Contracts.IDamlInterface.PackageId => global::Test.Package.Test.Module.DamlPackage.Id;");
+        output.Should().NotContain("\"test-package-id\"");
         output.Should().Contain("static string global::Daml.Runtime.Contracts.IDamlInterface.PackageName =>");
         output.Should().Contain("static global::System.Version global::Daml.Runtime.Contracts.IDamlInterface.PackageVersion =>");
     }
@@ -107,7 +104,7 @@ public class InterfaceEmitterTests
         var output = EmitInterface(Interface("Holdable"));
 
         output.Should().Contain(
-            "static global::Daml.Runtime.Contracts.DamlTypeDescriptor global::Daml.Runtime.IDamlType.DamlTypeId => new(new global::Daml.Runtime.Data.Identifier(\"test-package-id\", \"Test.Module\", \"Holdable\"), global::Daml.Runtime.Contracts.DamlTypeKind.Interface, \"test-package\");");
+            "static global::Daml.Runtime.Contracts.DamlTypeDescriptor global::Daml.Runtime.IDamlType.DamlTypeId => new(new global::Daml.Runtime.Data.Identifier(global::Test.Package.Test.Module.DamlPackage.Id, \"Test.Module\", \"Holdable\"), global::Daml.Runtime.Contracts.DamlTypeKind.Interface, \"test-package\");");
     }
 
     private static DamlDataType AssetViewRecord() =>

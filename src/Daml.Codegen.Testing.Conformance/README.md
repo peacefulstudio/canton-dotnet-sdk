@@ -6,7 +6,7 @@ Consumers (typically ledger-client integration test suites) round-trip these typ
 participant to prove codegen output works end-to-end. Not for production use.
 
 ```bash
-dotnet add package Daml.Codegen.Testing.Conformance --version 0.8.3
+dotnet add package Daml.Codegen.Testing.Conformance --version 0.8.4
 ```
 
 `ConformanceCorpus.OpenDar()` returns the embedded rich-types DAR to upload to a
@@ -55,3 +55,7 @@ no Daml-LF target requested, so it ships the version damlc picks for a project
 that asks for none — the version a scaffolded project actually produces. Its
 generated types are compiled and shipped like the other two, so that version is
 covered on the code-generation path and not only on the reading one.
+
+## Trademarks
+
+Canton and Daml are registered trademarks of Digital Asset (Switzerland) GmbH. Digital Asset is not affiliated with, and has not sponsored or endorsed, this SDK.

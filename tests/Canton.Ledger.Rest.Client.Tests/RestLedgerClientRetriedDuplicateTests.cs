@@ -355,7 +355,7 @@ public sealed class RestLedgerClientRetriedDuplicateTests : IDisposable
         transport.Paths.Should().Equal(SubmitPath, SubmitPath, UpdateByOffsetPath);
     }
 
-    private async Task<(string Category, LogLevel Level, string Message, Exception? Exception)> WarningOfAFailedPointRead(bool emitPartyAndContractSpanTags)
+    private async Task<IReadOnlyList<(string Category, LogLevel Level, string Message, Exception? Exception)>> LogsOfAFailedPointRead(bool emitPartyAndContractSpanTags)
     {
         var transport = new ScriptedHandler(
             LostResponse,
@@ -369,8 +369,11 @@ public sealed class RestLedgerClientRetriedDuplicateTests : IDisposable
 
         await client.TrySubmitAndWaitForTransactionAsync(Submission, cancellationToken: TestContext.Current.CancellationToken);
 
-        return logs.Records.Single(record => record.Level == LogLevel.Warning);
+        return [.. logs.Records];
     }
+
+    private async Task<(string Category, LogLevel Level, string Message, Exception? Exception)> WarningOfAFailedPointRead(bool emitPartyAndContractSpanTags) =>
+        (await LogsOfAFailedPointRead(emitPartyAndContractSpanTags)).Single(record => record.Level == LogLevel.Warning);
 
     [Fact]
     public async Task TrySubmitAndWaitForTransactionAsync_logs_a_failed_point_read_with_its_status_but_not_the_server_message_by_default()
@@ -383,12 +386,18 @@ public sealed class RestLedgerClientRetriedDuplicateTests : IDisposable
     }
 
     [Fact]
-    public async Task TrySubmitAndWaitForTransactionAsync_logs_the_server_message_of_a_failed_point_read_when_opted_in()
+    public async Task TrySubmitAndWaitForTransactionAsync_logs_the_server_message_of_a_failed_point_read_only_at_Debug_when_opted_in()
     {
-        var warning = await WarningOfAFailedPointRead(emitPartyAndContractSpanTags: true);
+        var logs = await LogsOfAFailedPointRead(emitPartyAndContractSpanTags: true);
 
-        warning.Message.Should().Contain("failed (no update for party::alice); surfacing the DUPLICATE_COMMAND error");
-        warning.Exception.Should().NotBeNull();
+        var warning = logs.Single(record => record.Level == LogLevel.Warning);
+        warning.Message.Should().Be(
+            "Retried submission cmd-1 was rejected as DUPLICATE_COMMAND but the point read at completion offset 9663 failed with 404; surfacing the DUPLICATE_COMMAND error");
+        warning.Exception.Should().BeNull();
+        var detail = logs.Single(record => record.Level == LogLevel.Debug && record.Message.Contains("no update for party::alice", StringComparison.Ordinal));
+        detail.Message.Should().Be(
+            "Retried submission cmd-1 point read at completion offset 9663 failed (no update for party::alice)");
+        detail.Exception.Should().NotBeNull();
     }
 
     [Fact]

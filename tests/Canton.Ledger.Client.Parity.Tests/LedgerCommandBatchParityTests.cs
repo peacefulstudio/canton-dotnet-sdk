@@ -30,6 +30,9 @@ public abstract class LedgerCommandBatchParityTests
 
         /// <summary>A Marker create and archive, then a batch whose second command archives that Marker again.</summary>
         RejectedPartway,
+
+        /// <summary>A Marker create, then a batch whose Mint on that Marker creates the very Asset a later create also creates.</summary>
+        CreatesWhatAnExerciseCreated,
     }
 
     /// <summary>Opens a lane over this provider's <see cref="ILedgerWriter"/> for one test.</summary>
@@ -55,6 +58,25 @@ public abstract class LedgerCommandBatchParityTests
         AmountOf(results, results.Get(minted)).Should().Be(5m);
         AmountOf(results, results.Get(second)).Should().Be(20m);
         outcome.Operation!.Label.Should().Be("Asset.Create ×2, Marker.Mint");
+    }
+
+    [Fact]
+    public async Task TrySubmitBatchAsync_tells_the_contract_an_exercise_created_from_an_identical_one_a_later_create_made()
+    {
+        await using var lane = await OpenWriterAsync(BatchScenario.CreatesWhatAnExerciseCreated, TestContext.Current.CancellationToken);
+        var (writer, owner) = lane.Capability;
+        var marker = await CreateMarkerAsync(writer, owner);
+        var batch = new CommandBatch();
+        var minted = batch.Add(Marker.ChoiceMint, marker, new Marker.Mint(10m));
+        var created = batch.AddCreate(new Asset(owner, 10m));
+
+        var outcome = await writer.TrySubmitBatchAsync(batch, owner, cancellationToken: TestContext.Current.CancellationToken);
+
+        var results = outcome.Should().BeOfType<ExerciseOutcome<BatchResult>.One>().Subject.Result;
+        results.Transaction.CreatedContracts.Should().HaveCount(2);
+        results.Get(minted).Value.Should().NotBe(results.Get(created).Value);
+        AmountOf(results, results.Get(minted)).Should().Be(10m);
+        AmountOf(results, results.Get(created)).Should().Be(10m);
     }
 
     [Fact]

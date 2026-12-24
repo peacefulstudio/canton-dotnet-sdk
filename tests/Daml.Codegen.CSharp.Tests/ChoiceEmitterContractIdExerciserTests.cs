@@ -33,7 +33,6 @@ public class ChoiceEmitterContractIdExerciserTests
                     Interfaces = [],
                 },
             ],
-            DependencyReferences = [],
         };
 
     private static DamlPartyAnalysis StaticParties(params string[] fieldNames) =>

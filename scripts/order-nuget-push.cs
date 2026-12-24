@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 
 #:property PublishAot=false
+#:property RestorePackagesWithLockFile=false
 
 using System.Diagnostics;
 using System.IO.Compression;

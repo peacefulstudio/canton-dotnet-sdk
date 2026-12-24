@@ -14,6 +14,7 @@ public sealed partial record Account
     /// <summary>
     /// Choice argument type for CurrentBalance.
     /// </summary>
+    [global::Daml.Runtime.Data.DamlEntityAttribute(global::Daml.Codegen.Testing.Conformance.ContractKeys.DamlPackage.Id, "ContractKeys", "CurrentBalance")]
     public sealed record CurrentBalance : global::Daml.Runtime.Data.IDamlRecord<CurrentBalance>
     {
         /// <summary>Converts this value to a DamlRecord.</summary>

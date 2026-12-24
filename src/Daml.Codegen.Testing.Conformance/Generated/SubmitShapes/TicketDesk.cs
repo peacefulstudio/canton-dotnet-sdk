@@ -22,6 +22,7 @@ namespace Daml.Codegen.Testing.Conformance.SubmitShapes;
 /// <summary>
 /// Generated from Daml template SubmitShapes:TicketDesk
 /// </summary>
+[global::Daml.Runtime.Data.DamlEntityAttribute(global::Daml.Codegen.Testing.Conformance.SubmitShapes.DamlPackage.Id, "SubmitShapes", "TicketDesk")]
 public sealed partial record TicketDesk(
     [property: global::Daml.Runtime.Data.DamlFieldAttribute("issuer")] global::Daml.Runtime.Data.Party Issuer,
     [property: global::Daml.Runtime.Data.DamlFieldAttribute("patron")] global::Daml.Runtime.Data.Party Patron
@@ -37,10 +38,10 @@ public sealed partial record TicketDesk(
     }
 
     /// <summary>Gets the template identifier.</summary>
-    public static global::Daml.Runtime.Data.Identifier TemplateId { get; } = new("3acb9f11503a1c56db40eb057c7f630247329f66bde28d381d31955a1b334a2c", "SubmitShapes", "TicketDesk");
+    public static global::Daml.Runtime.Data.Identifier TemplateId { get; } = new(global::Daml.Codegen.Testing.Conformance.SubmitShapes.DamlPackage.Id, "SubmitShapes", "TicketDesk");
 
     /// <summary>Gets the package ID.</summary>
-    public static string PackageId => "3acb9f11503a1c56db40eb057c7f630247329f66bde28d381d31955a1b334a2c";
+    public static string PackageId => global::Daml.Codegen.Testing.Conformance.SubmitShapes.DamlPackage.Id;
 
     /// <summary>Gets the package name.</summary>
     public static string PackageName => "richtypes-h07285b495f9e";

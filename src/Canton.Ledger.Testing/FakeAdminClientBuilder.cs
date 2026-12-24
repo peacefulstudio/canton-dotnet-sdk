@@ -30,6 +30,7 @@ public sealed class FakeAdminClientBuilder
     private string[]? _packageIds;
     private readonly Dictionary<string, PackageStatus> _packageStatuses = [];
     private DateTimeOffset? _time;
+    private Func<FakeCall, Exception?>? _throwingCallFailure;
 
     /// <summary>Stages the participant id that <see cref="FakeAdminClient.GetParticipantIdAsync"/> returns.</summary>
     /// <returns>The same builder, for chaining.</returns>
@@ -236,6 +237,50 @@ public sealed class FakeAdminClientBuilder
         return this;
     }
 
+    /// <summary>
+    /// Stages the failure every member of the built <see cref="FakeAdminClient"/> raises from its
+    /// returned task, as the very instance staged, so a test can drive its handling of a failed admin
+    /// call the way a real transport fails, without a participant.
+    /// </summary>
+    /// <remarks>
+    /// A cancelled token and an invalid argument still throw ahead of the staged failure. To fail some
+    /// calls and let the others answer, use
+    /// <see cref="WithThrowingCallFailure(Func{FakeCall, Exception})"/>. A later call of either overload
+    /// replaces what an earlier one staged.
+    /// </remarks>
+    /// <param name="failure">
+    /// The exception every member raises, typically a <see cref="Daml.Ledger.Abstractions.LedgerOperationException"/>
+    /// built with the status, category and error id the code under test reads.
+    /// </param>
+    /// <returns>The same builder, for chaining.</returns>
+    public FakeAdminClientBuilder WithThrowingCallFailure(Exception failure)
+    {
+        ArgumentNullException.ThrowIfNull(failure);
+        return WithThrowingCallFailure(_ => failure);
+    }
+
+    /// <summary>
+    /// Stages a delegate the built <see cref="FakeAdminClient"/> asks, on every call, whether that call
+    /// fails, so a test can fail one call and let the others answer: the second call of a member, say,
+    /// or <see cref="FakeAdminClient.DeleteUserAsync"/> for one user id.
+    /// </summary>
+    /// <remarks>
+    /// The delegate runs after the member has checked its token and arguments, once per call, and may
+    /// run concurrently when the client is called concurrently. A later call of either overload
+    /// replaces what an earlier one staged.
+    /// </remarks>
+    /// <param name="failureFor">
+    /// Receives the <see cref="FakeCall"/> describing the call. The exception it returns is raised from
+    /// the member's task; <see langword="null"/> lets the call answer from what the builder staged.
+    /// </param>
+    /// <returns>The same builder, for chaining.</returns>
+    public FakeAdminClientBuilder WithThrowingCallFailure(Func<FakeCall, Exception?> failureFor)
+    {
+        ArgumentNullException.ThrowIfNull(failureFor);
+        _throwingCallFailure = failureFor;
+        return this;
+    }
+
     /// <summary>Builds a <see cref="FakeAdminClient"/> from the currently staged data.</summary>
     /// <returns>
     /// A fake whose behaviour is a snapshot of this builder; later mutation of the builder does
@@ -259,5 +304,6 @@ public sealed class FakeAdminClientBuilder
     {
         PackagesAndTime = new FakePackagesAndTime(
             _packageIds?.ToArray(), new Dictionary<string, PackageStatus>(_packageStatuses), _time),
+        CallFailures = new FakeCallFailures(_throwingCallFailure),
     };
 }

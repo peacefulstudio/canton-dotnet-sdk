@@ -12,6 +12,7 @@ namespace Splice.Api.Token.TransferInstructionV2;
 /// <summary>
 /// Generated from Daml record TransferFactoryView
 /// </summary>
+[global::Daml.Runtime.Data.DamlEntityAttribute(global::Splice.Api.Token.TransferInstructionV2.DamlPackage.Id, "Splice.Api.Token.TransferInstructionV2", "TransferFactoryView")]
 public sealed record TransferFactoryView(
     [property: global::Daml.Runtime.Data.DamlFieldAttribute("admin")] global::Daml.Runtime.Data.Party Admin,
     [property: global::Daml.Runtime.Data.DamlFieldAttribute("meta")] global::Splice.Api.Token.MetadataV1.Metadata Meta

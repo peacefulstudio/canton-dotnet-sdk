@@ -12,6 +12,7 @@ namespace Splice.Api.Token.AllocationRequestV2;
 /// <summary>
 /// Generated from Daml record AllocationRequestAction.ARA_Custom
 /// </summary>
+[global::Daml.Runtime.Data.DamlEntityAttribute(global::Splice.Api.Token.AllocationRequestV2.DamlPackage.Id, "Splice.Api.Token.AllocationRequestV2", "AllocationRequestAction.ARA_Custom")]
 public sealed record AllocationRequestAction_ARA_Custom(
     [property: global::Daml.Runtime.Data.DamlFieldAttribute("id")] string Id
 ) : global::Daml.Runtime.Data.IDamlRecord<AllocationRequestAction_ARA_Custom>

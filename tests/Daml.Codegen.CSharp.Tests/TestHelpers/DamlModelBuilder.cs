@@ -10,9 +10,7 @@ namespace Daml.Codegen.CSharp.Tests.TestHelpers;
 /// test suite. Defaults mirror the canonical single-package test DAR
 /// (<c>test-package-id</c> / <c>test-package</c> / <c>1.0.0</c> / LF <c>2.1</c>,
 /// no dependencies, no upgrade). Package id, name, version, LF version, modules,
-/// dependencies, and the upgraded-package id are all configurable;
-/// <see cref="DamlPackage.DependencyReferences"/> is always set to empty, matching
-/// every existing fixture. The static <see cref="CreateTestDar(DamlModule)"/>
+/// dependencies, and the upgraded-package id are all configurable. The static <see cref="CreateTestDar(DamlModule)"/>
 /// overloads cover the most common shapes for <c>using static</c> call sites;
 /// callers needing a custom package identity use the fluent instance API instead.
 /// </summary>
@@ -98,7 +96,6 @@ public sealed class DamlModelBuilder
             Version = _version,
             LfVersion = _lfVersion,
             Modules = _modules.ToList(),
-            DependencyReferences = [],
             UpgradedPackageId = _upgradedPackageId,
         };
 

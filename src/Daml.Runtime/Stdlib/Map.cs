@@ -34,6 +34,12 @@ namespace Daml.Runtime.Stdlib;
 /// would reject.
 /// </para>
 /// <para>
+/// "Ordered" means the entry order is preserved, not that entries are sorted: the wrapper never
+/// sorts by key, and equality compares entries in order. Two maps holding the same entries in a
+/// different order are not equal, so to compare a map you built with one read back from a ledger,
+/// list the entries in the order the ledger returned them.
+/// </para>
+/// <para>
 /// Through <see cref="System.Text.Json"/> it travels as the object its members derive —
 /// <c>{"Entries":[{"Key":...,"Value":...}],"Count":...}</c> — the same shape a bare
 /// <see cref="System.Text.Json"/> round trip produced before this type named

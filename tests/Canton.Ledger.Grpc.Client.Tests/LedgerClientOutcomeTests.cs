@@ -180,7 +180,7 @@ public sealed class LedgerClientOutcomeTests : IDisposable
         var undecodable = outcome.Should().BeOfType<ExerciseOutcome<TransactionResult>.CommittedUndecodable>().Subject;
         undecodable.UpdateId.Should().Be("u-1");
         undecodable.Message.Should().Contain("Numeric");
-        undecodable.SourceException.Should().BeOfType<FormatException>();
+        undecodable.SourceException.Should().BeOfType<MalformedResponseException>();
     }
 
     [Fact]

@@ -146,7 +146,7 @@ public static class DalfReader
 
         var version = PackageVersionParser.Parse(versionStr);
 
-        var dependencyRefs = ExtractDependencyReferences(package, ctx);
+        TypeReferenceValidator.Validate(package, ctx);
 
         string? upgradedPackageId = null;
         if (metadata.UpgradedPackageId != null)
@@ -162,130 +162,8 @@ public static class DalfReader
             RawVersion = versionStr,
             LfVersion = lfVersion,
             Modules = modules,
-            DependencyReferences = dependencyRefs,
             UpgradedPackageId = upgradedPackageId
         };
-    }
-
-    /// <remarks>
-    /// Two sources are unioned. <c>PackageImports</c> only exists from Daml-LF 2.2 on, so the
-    /// interned strings referenced by type definitions are scanned as well — that second sweep is
-    /// the only source of dependencies for the LF versions that predate the import table.
-    /// </remarks>
-    private static List<DamlPackageReference> ExtractDependencyReferences(Package package, PackageContext ctx)
-    {
-        var dependencies = new HashSet<string>();
-
-        if (package.ImportsSumCase == Package.ImportsSumOneofCase.PackageImports)
-        {
-            foreach (var importedPackageId in package.PackageImports.ImportedPackages)
-            {
-                if (!string.IsNullOrEmpty(importedPackageId))
-                {
-                    dependencies.Add(importedPackageId);
-                }
-            }
-        }
-
-        foreach (var module in package.Modules)
-        {
-            CollectDependenciesFromModule(module, ctx, dependencies);
-        }
-
-        return dependencies
-            .Select(pkgId => new DamlPackageReference { PackageId = pkgId })
-            .ToList();
-    }
-
-    private static void CollectDependenciesFromModule(Module module, PackageContext ctx, HashSet<string> dependencies)
-    {
-        foreach (var dataType in module.DataTypes)
-        {
-            CollectDependenciesFromDataType(dataType, ctx, dependencies);
-        }
-
-        foreach (var template in module.Templates)
-        {
-            CollectDependenciesFromTemplate(template, ctx, dependencies);
-        }
-
-        foreach (var iface in module.Interfaces)
-        {
-            CollectDependenciesFromInterface(iface, ctx, dependencies);
-        }
-    }
-
-    private static void CollectDependenciesFromDataType(DefDataType dataType, PackageContext ctx, HashSet<string> dependencies)
-    {
-        switch (dataType.DataConsCase)
-        {
-            case DefDataType.DataConsOneofCase.Record:
-                foreach (var field in dataType.Record.Fields_)
-                {
-                    ctx.CollectTypeDependencies(field.Type, dependencies);
-                }
-                break;
-            case DefDataType.DataConsOneofCase.Variant:
-                foreach (var field in dataType.Variant.Fields_)
-                {
-                    ctx.CollectTypeDependencies(field.Type, dependencies);
-                }
-                break;
-        }
-    }
-
-    private static void CollectDependenciesFromTemplate(DefTemplate template, PackageContext ctx, HashSet<string> dependencies)
-    {
-        if (template.Key != null)
-        {
-            ctx.CollectTypeDependencies(template.Key.Type, dependencies);
-        }
-
-        foreach (var choice in template.Choices)
-        {
-            if (choice.ArgBinder != null)
-            {
-                ctx.CollectTypeDependencies(choice.ArgBinder.Type, dependencies);
-            }
-            if (choice.RetType != null)
-            {
-                ctx.CollectTypeDependencies(choice.RetType, dependencies);
-            }
-        }
-
-        foreach (var impl in template.Implements)
-        {
-            var pkgId = ctx.GetImportedPackageId(impl.Interface);
-            if (!string.IsNullOrEmpty(pkgId))
-            {
-                dependencies.Add(pkgId);
-            }
-        }
-    }
-
-    private static void CollectDependenciesFromInterface(DefInterface iface, PackageContext ctx, HashSet<string> dependencies)
-    {
-        if (iface.View != null)
-        {
-            ctx.CollectTypeDependencies(iface.View, dependencies);
-        }
-
-        foreach (var method in iface.Methods)
-        {
-            ctx.CollectTypeDependencies(method.Type, dependencies);
-        }
-
-        foreach (var choice in iface.Choices)
-        {
-            if (choice.ArgBinder != null)
-            {
-                ctx.CollectTypeDependencies(choice.ArgBinder.Type, dependencies);
-            }
-            if (choice.RetType != null)
-            {
-                ctx.CollectTypeDependencies(choice.RetType, dependencies);
-            }
-        }
     }
 
     private static DamlModule ConvertModule(Module module, PackageContext ctx)

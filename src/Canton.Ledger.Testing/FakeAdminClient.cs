@@ -36,7 +36,11 @@ namespace Canton.Ledger.Testing;
 /// <see cref="ListUsersAsync"/>): staging an allocated party or a user does not automatically make it
 /// appear in the corresponding known-parties/known-users list — unlike a live participant, where
 /// allocating a party or creating a user makes it listable. Stage both sides explicitly if your test
-/// exercises an allocate/create-then-list flow. Construct instances through <see cref="Create"/>.
+/// exercises an allocate/create-then-list flow. Every member succeeds or throws that
+/// <see cref="NotSupportedException"/> unless a failure is staged: to test a failed call, such as a
+/// user or party the participant reports as not found, stage it through
+/// <see cref="FakeAdminClientBuilder.WithThrowingCallFailure(Func{FakeCall, Exception})"/>, which can
+/// fail one call or the calls for one id. Construct instances through <see cref="Create"/>.
 /// </remarks>
 public sealed partial class FakeAdminClient : IAdminClient
 {
@@ -54,6 +58,8 @@ public sealed partial class FakeAdminClient : IAdminClient
     private readonly VettedPackagesUpdateResult? _vettedPackagesUpdateResult;
     private readonly ExternalPartyTopology? _externalPartyTopology;
     private readonly Party? _allocatedExternalParty;
+
+    internal FakeCallFailures CallFailures { get; init; } = new(null);
 
     internal FakeAdminClient(
         string? participantId,
@@ -92,9 +98,12 @@ public sealed partial class FakeAdminClient : IAdminClient
     public static FakeAdminClientBuilder Create() => new();
 
     /// <inheritdoc />
-    public Task<string> GetParticipantIdAsync(CancellationToken cancellationToken = default) =>
-        Task.FromResult(_participantId ?? throw StagingMissing(
+    public Task<string> GetParticipantIdAsync(CancellationToken cancellationToken = default)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        return Answering(nameof(GetParticipantIdAsync), [], () => _participantId ?? throw StagingMissing(
             "participant id", "one", "WithParticipantId(...)"));
+    }
 
     /// <inheritdoc />
     public Task<PartyDetails> AllocatePartyAsync(
@@ -102,16 +111,16 @@ public sealed partial class FakeAdminClient : IAdminClient
         SynchronizerId? synchronizerId = null,
         CancellationToken cancellationToken = default)
     {
+        cancellationToken.ThrowIfCancellationRequested();
+
         ArgumentNullException.ThrowIfNull(partyIdHint);
 
-        if (_allocatedParties.TryGetValue(partyIdHint, out var details))
-        {
-            return Task.FromResult(details);
-        }
-
-        throw StagingMissing(
-            "allocated party", "one", $"WithAllocatedParty(\"{partyIdHint}\", ...)",
-            $" for party id hint '{partyIdHint}'");
+        return Answering(nameof(AllocatePartyAsync), [partyIdHint, synchronizerId], () =>
+            _allocatedParties.TryGetValue(partyIdHint, out var details)
+                ? details
+                : throw StagingMissing(
+                    "allocated party", "one", $"WithAllocatedParty(\"{partyIdHint}\", ...)",
+                    $" for party id hint '{partyIdHint}'"));
     }
 
     /// <inheritdoc />
@@ -119,16 +128,21 @@ public sealed partial class FakeAdminClient : IAdminClient
         IEnumerable<Party> parties,
         CancellationToken cancellationToken = default)
     {
+        cancellationToken.ThrowIfCancellationRequested();
+
         ArgumentNullException.ThrowIfNull(parties);
         var requested = new HashSet<Party>(parties);
-        return Task.FromResult<IReadOnlyList<PartyDetails>>(
+        return Answering<IReadOnlyList<PartyDetails>>(nameof(GetPartiesAsync), [parties], () =>
             KnownParties().Where(p => requested.Contains(p.Party)).ToList());
     }
 
     /// <inheritdoc />
     public Task<IReadOnlyList<PartyDetails>> ListKnownPartiesAsync(
-        CancellationToken cancellationToken = default) =>
-        Task.FromResult(KnownParties());
+        CancellationToken cancellationToken = default)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        return Answering(nameof(ListKnownPartiesAsync), [], KnownParties);
+    }
 
     /// <inheritdoc />
     public Task<UserDetails> CreateUserAsync(
@@ -137,22 +151,19 @@ public sealed partial class FakeAdminClient : IAdminClient
         IEnumerable<UserRight>? rights = null,
         CancellationToken cancellationToken = default)
     {
+        cancellationToken.ThrowIfCancellationRequested();
+
         ArgumentException.ThrowIfNullOrWhiteSpace(userId);
-
-        if (_users.TryGetValue(userId, out var details))
-        {
-            return Task.FromResult(details);
-        }
-
-        throw StagingMissing(
-            "user", "one", $"WithUser(new UserDetails(\"{userId}\", ...))", $" for user id '{userId}'");
+        return Answering(nameof(CreateUserAsync), [userId, primaryParty, rights], () => StagedUser(userId));
     }
 
     /// <inheritdoc />
     public Task<UserDetails?> GetUserAsync(string userId, CancellationToken cancellationToken = default)
     {
+        cancellationToken.ThrowIfCancellationRequested();
+
         ArgumentNullException.ThrowIfNull(userId);
-        return Task.FromResult(_users.TryGetValue(userId, out var details) ? details : null);
+        return Answering(nameof(GetUserAsync), [userId], () => _users.GetValueOrDefault(userId));
     }
 
     /// <inheritdoc />
@@ -161,9 +172,11 @@ public sealed partial class FakeAdminClient : IAdminClient
         IEnumerable<UserRight> rights,
         CancellationToken cancellationToken = default)
     {
+        cancellationToken.ThrowIfCancellationRequested();
+
         ArgumentException.ThrowIfNullOrWhiteSpace(userId);
         ArgumentNullException.ThrowIfNull(rights);
-        return Task.CompletedTask;
+        return Completing(nameof(GrantUserRightsAsync), [userId, rights]);
     }
 
     /// <inheritdoc />
@@ -172,9 +185,11 @@ public sealed partial class FakeAdminClient : IAdminClient
         IEnumerable<UserRight> rights,
         CancellationToken cancellationToken = default)
     {
+        cancellationToken.ThrowIfCancellationRequested();
+
         ArgumentException.ThrowIfNullOrWhiteSpace(userId);
         ArgumentNullException.ThrowIfNull(rights);
-        return Task.CompletedTask;
+        return Completing(nameof(RevokeUserRightsAsync), [userId, rights]);
     }
 
     /// <inheritdoc />
@@ -182,15 +197,20 @@ public sealed partial class FakeAdminClient : IAdminClient
         string userId,
         CancellationToken cancellationToken = default)
     {
+        cancellationToken.ThrowIfCancellationRequested();
+
         ArgumentNullException.ThrowIfNull(userId);
-        return Task.FromResult(_userRights.TryGetValue(userId, out var rights) ? rights : null);
+        return Answering(nameof(ListUserRightsAsync), [userId], () => _userRights.GetValueOrDefault(userId));
     }
 
     /// <inheritdoc />
     public Task<IReadOnlyList<UserDetails>> ListUsersAsync(
-        CancellationToken cancellationToken = default) =>
-        Task.FromResult(_knownUsers as IReadOnlyList<UserDetails> ?? throw StagingMissing(
+        CancellationToken cancellationToken = default)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        return Answering(nameof(ListUsersAsync), [], () => _knownUsers as IReadOnlyList<UserDetails> ?? throw StagingMissing(
             "known users", "them", "WithUsers(...)"));
+    }
 
     /// <inheritdoc />
     public Task<UserDetails> UpdateUserAsync(
@@ -199,17 +219,12 @@ public sealed partial class FakeAdminClient : IAdminClient
         string? identityProviderId = null,
         CancellationToken cancellationToken = default)
     {
+        cancellationToken.ThrowIfCancellationRequested();
+
         ArgumentException.ThrowIfNullOrWhiteSpace(userId);
         ArgumentNullException.ThrowIfNull(update);
         _ = update.UpdatePaths();
-
-        if (_users.TryGetValue(userId, out var details))
-        {
-            return Task.FromResult(details);
-        }
-
-        throw StagingMissing(
-            "user", "one", $"WithUser(new UserDetails(\"{userId}\", ...))", $" for user id '{userId}'");
+        return Answering(nameof(UpdateUserAsync), [userId, update, identityProviderId], () => StagedUser(userId));
     }
 
     /// <inheritdoc />
@@ -218,8 +233,10 @@ public sealed partial class FakeAdminClient : IAdminClient
         string? identityProviderId = null,
         CancellationToken cancellationToken = default)
     {
+        cancellationToken.ThrowIfCancellationRequested();
+
         ArgumentException.ThrowIfNullOrWhiteSpace(userId);
-        return Task.CompletedTask;
+        return Completing(nameof(DeleteUserAsync), [userId, identityProviderId]);
     }
 
     /// <inheritdoc />
@@ -229,8 +246,11 @@ public sealed partial class FakeAdminClient : IAdminClient
         string? targetIdentityProviderId,
         CancellationToken cancellationToken = default)
     {
+        cancellationToken.ThrowIfCancellationRequested();
+
         ArgumentException.ThrowIfNullOrWhiteSpace(userId);
-        return Task.CompletedTask;
+        return Completing(
+            nameof(UpdateUserIdentityProviderIdAsync), [userId, sourceIdentityProviderId, targetIdentityProviderId]);
     }
 
     /// <inheritdoc />
@@ -240,10 +260,13 @@ public sealed partial class FakeAdminClient : IAdminClient
         string? identityProviderId = null,
         CancellationToken cancellationToken = default)
     {
+        cancellationToken.ThrowIfCancellationRequested();
+
         ArgumentNullException.ThrowIfNull(update);
         _ = update.UpdatePaths();
 
-        return Task.FromResult(KnownParties().FirstOrDefault(details => details.Party == party)
+        return Answering(nameof(UpdatePartyDetailsAsync), [party, update, identityProviderId], () =>
+            KnownParties().FirstOrDefault(details => details.Party == party)
             ?? throw StagingMissing(
                 "known party", "it", "WithParties(...)", $" for party '{party.Value}'"));
     }
@@ -253,8 +276,12 @@ public sealed partial class FakeAdminClient : IAdminClient
         Party party,
         string? sourceIdentityProviderId,
         string? targetIdentityProviderId,
-        CancellationToken cancellationToken = default) =>
-        Task.CompletedTask;
+        CancellationToken cancellationToken = default)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        return Completing(
+            nameof(UpdatePartyIdentityProviderIdAsync), [party, sourceIdentityProviderId, targetIdentityProviderId]);
+    }
 
     /// <inheritdoc />
     public Task<IReadOnlyList<CommandStatus>> GetCommandStatusAsync(
@@ -263,15 +290,20 @@ public sealed partial class FakeAdminClient : IAdminClient
         int? limit = null,
         CancellationToken cancellationToken = default)
     {
+        cancellationToken.ThrowIfCancellationRequested();
+
         ArgumentNullException.ThrowIfNull(commandIdPrefix);
 
-        var statuses = _commandStatuses ?? throw StagingMissing(
-            "command statuses", "them", "WithCommandStatuses(...)");
-        var matching = statuses
-            .Where(status => status.CommandId.StartsWith(commandIdPrefix, StringComparison.Ordinal))
-            .Where(status => state == CommandState.Unspecified || status.State == state);
-        return Task.FromResult<IReadOnlyList<CommandStatus>>(
-            (limit is > 0 ? matching.Take(limit.Value) : matching).ToList());
+        return Answering<IReadOnlyList<CommandStatus>>(
+            nameof(GetCommandStatusAsync), [commandIdPrefix, state, limit], () =>
+            {
+                var statuses = _commandStatuses ?? throw StagingMissing(
+                    "command statuses", "them", "WithCommandStatuses(...)");
+                var matching = statuses
+                    .Where(status => status.CommandId.StartsWith(commandIdPrefix, StringComparison.Ordinal))
+                    .Where(status => state == CommandState.Unspecified || status.State == state);
+                return (limit is > 0 ? matching.Take(limit.Value) : matching).ToList();
+            });
     }
 
     /// <inheritdoc />
@@ -279,8 +311,11 @@ public sealed partial class FakeAdminClient : IAdminClient
         IdentityProviderConfig config,
         CancellationToken cancellationToken = default)
     {
+        cancellationToken.ThrowIfCancellationRequested();
+
         ArgumentNullException.ThrowIfNull(config);
-        return Task.FromResult(StagedIdentityProviderConfig(config.IdentityProviderId));
+        return Answering(
+            nameof(CreateIdentityProviderConfigAsync), [config], () => StagedIdentityProviderConfig(config.IdentityProviderId));
     }
 
     /// <inheritdoc />
@@ -288,15 +323,20 @@ public sealed partial class FakeAdminClient : IAdminClient
         string identityProviderId,
         CancellationToken cancellationToken = default)
     {
+        cancellationToken.ThrowIfCancellationRequested();
+
         ArgumentException.ThrowIfNullOrWhiteSpace(identityProviderId);
-        return Task.FromResult(StagedIdentityProviderConfigs()
+        return Answering(nameof(GetIdentityProviderConfigAsync), [identityProviderId], () => StagedIdentityProviderConfigs()
             .FirstOrDefault(config => config.IdentityProviderId == identityProviderId));
     }
 
     /// <inheritdoc />
     public Task<IReadOnlyList<IdentityProviderConfig>> ListIdentityProviderConfigsAsync(
-        CancellationToken cancellationToken = default) =>
-        Task.FromResult(StagedIdentityProviderConfigs());
+        CancellationToken cancellationToken = default)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        return Answering(nameof(ListIdentityProviderConfigsAsync), [], StagedIdentityProviderConfigs);
+    }
 
     /// <inheritdoc />
     public Task<IdentityProviderConfig> UpdateIdentityProviderConfigAsync(
@@ -304,10 +344,15 @@ public sealed partial class FakeAdminClient : IAdminClient
         IdentityProviderConfigUpdate update,
         CancellationToken cancellationToken = default)
     {
+        cancellationToken.ThrowIfCancellationRequested();
+
         ArgumentException.ThrowIfNullOrWhiteSpace(identityProviderId);
         ArgumentNullException.ThrowIfNull(update);
         _ = update.UpdatePaths();
-        return Task.FromResult(StagedIdentityProviderConfig(identityProviderId));
+        return Answering(
+            nameof(UpdateIdentityProviderConfigAsync),
+            [identityProviderId, update],
+            () => StagedIdentityProviderConfig(identityProviderId));
     }
 
     /// <inheritdoc />
@@ -315,8 +360,10 @@ public sealed partial class FakeAdminClient : IAdminClient
         string identityProviderId,
         CancellationToken cancellationToken = default)
     {
+        cancellationToken.ThrowIfCancellationRequested();
+
         ArgumentException.ThrowIfNullOrWhiteSpace(identityProviderId);
-        return Task.CompletedTask;
+        return Completing(nameof(DeleteIdentityProviderConfigAsync), [identityProviderId]);
     }
 
     /// <inheritdoc />
@@ -328,9 +375,14 @@ public sealed partial class FakeAdminClient : IAdminClient
         VettingOverrides safetyOverrides = VettingOverrides.None,
         CancellationToken cancellationToken = default)
     {
+        cancellationToken.ThrowIfCancellationRequested();
+
         ArgumentNullException.ThrowIfNull(changes);
-        return Task.FromResult(_vettedPackagesUpdateResult ?? throw StagingMissing(
-            "vetted packages update result", "it", "WithVettedPackagesUpdateResult(...)"));
+        return Answering(
+            nameof(UpdateVettedPackagesAsync),
+            [changes, dryRun, synchronizerId, expectedTopologySerial, safetyOverrides],
+            () => _vettedPackagesUpdateResult ?? throw StagingMissing(
+                "vetted packages update result", "it", "WithVettedPackagesUpdateResult(...)"));
     }
 
     /// <inheritdoc />
@@ -338,8 +390,11 @@ public sealed partial class FakeAdminClient : IAdminClient
         long pruneUpTo,
         string? submissionId = null,
         bool pruneAllDivulgedContracts = false,
-        CancellationToken cancellationToken = default) =>
-        Task.CompletedTask;
+        CancellationToken cancellationToken = default)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        return Completing(nameof(PruneAsync), [pruneUpTo, submissionId, pruneAllDivulgedContracts]);
+    }
 
     private IReadOnlyList<IdentityProviderConfig> StagedIdentityProviderConfigs() =>
         _identityProviderConfigs ?? throw StagingMissing(
@@ -351,22 +406,25 @@ public sealed partial class FakeAdminClient : IAdminClient
             "identity provider config", "one", "WithIdentityProviderConfigs(...)", $" for id '{identityProviderId}'");
 
     /// <inheritdoc />
-    public Task<IReadOnlyList<PackageDetails>> ListKnownPackagesAsync(CancellationToken cancellationToken = default) =>
-        Task.FromResult(_knownPackages as IReadOnlyList<PackageDetails> ?? throw StagingMissing(
+    public Task<IReadOnlyList<PackageDetails>> ListKnownPackagesAsync(CancellationToken cancellationToken = default)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        return Answering(nameof(ListKnownPackagesAsync), [], () => _knownPackages as IReadOnlyList<PackageDetails> ?? throw StagingMissing(
             "known packages", "them", "WithKnownPackages(...)"));
+    }
 
     /// <inheritdoc />
     public Task<PackageArchive> GetPackageAsync(string packageId, CancellationToken cancellationToken = default)
     {
+        cancellationToken.ThrowIfCancellationRequested();
+
         ArgumentException.ThrowIfNullOrWhiteSpace(packageId);
 
-        if (_packages.TryGetValue(packageId, out var archive))
-        {
-            return Task.FromResult(archive);
-        }
-
-        throw StagingMissing(
-            "package archive", "one", $"WithPackage(\"{packageId}\", ...)", $" for package id '{packageId}'");
+        return Answering(nameof(GetPackageAsync), [packageId], () =>
+            _packages.TryGetValue(packageId, out var archive)
+                ? archive
+                : throw StagingMissing(
+                    "package archive", "one", $"WithPackage(\"{packageId}\", ...)", $" for package id '{packageId}'"));
     }
 
     /// <inheritdoc />
@@ -374,19 +432,16 @@ public sealed partial class FakeAdminClient : IAdminClient
         IEnumerable<string>? packageNamePrefixes = null,
         CancellationToken cancellationToken = default)
     {
-        if (_vettedPackages is null)
-        {
-            throw StagingMissing("vetted packages", "them", "WithVettedPackages(...)");
-        }
+        cancellationToken.ThrowIfCancellationRequested();
 
-        var prefixes = packageNamePrefixes?.ToList();
-        if (prefixes is not { Count: > 0 })
+        return Answering<IReadOnlyList<VettedPackage>>(nameof(ListVettedPackagesAsync), [packageNamePrefixes], () =>
         {
-            return Task.FromResult<IReadOnlyList<VettedPackage>>(_vettedPackages);
-        }
-
-        return Task.FromResult<IReadOnlyList<VettedPackage>>(
-            _vettedPackages.Where(p => prefixes.Any(prefix => p.PackageName.StartsWith(prefix, StringComparison.Ordinal))).ToList());
+            var vetted = _vettedPackages ?? throw StagingMissing("vetted packages", "them", "WithVettedPackages(...)");
+            var prefixes = packageNamePrefixes?.ToList();
+            return prefixes is not { Count: > 0 }
+                ? vetted
+                : vetted.Where(p => prefixes.Any(prefix => p.PackageName.StartsWith(prefix, StringComparison.Ordinal))).ToList();
+        });
     }
 
     /// <inheritdoc />
@@ -395,8 +450,10 @@ public sealed partial class FakeAdminClient : IAdminClient
         string? submissionId = null,
         CancellationToken cancellationToken = default)
     {
+        cancellationToken.ThrowIfCancellationRequested();
+
         ThrowIfNullOrEmpty(darFile);
-        return Task.CompletedTask;
+        return Completing(nameof(UploadDarAsync), [darFile, submissionId]);
     }
 
     /// <inheritdoc />
@@ -406,8 +463,10 @@ public sealed partial class FakeAdminClient : IAdminClient
         string? submissionId,
         CancellationToken cancellationToken = default)
     {
+        cancellationToken.ThrowIfCancellationRequested();
+
         ThrowIfNullOrEmpty(darFile);
-        return Task.CompletedTask;
+        return Completing(nameof(UploadDarAsync), [darFile, synchronizerId, submissionId]);
     }
 
     /// <inheritdoc />
@@ -415,8 +474,10 @@ public sealed partial class FakeAdminClient : IAdminClient
         byte[] darFile,
         CancellationToken cancellationToken = default)
     {
+        cancellationToken.ThrowIfCancellationRequested();
+
         ThrowIfNullOrEmpty(darFile);
-        return Task.CompletedTask;
+        return Completing(nameof(ValidateDarAsync), [darFile]);
     }
 
     /// <inheritdoc />
@@ -425,8 +486,10 @@ public sealed partial class FakeAdminClient : IAdminClient
         SynchronizerId synchronizerId,
         CancellationToken cancellationToken = default)
     {
+        cancellationToken.ThrowIfCancellationRequested();
+
         ThrowIfNullOrEmpty(darFile);
-        return Task.CompletedTask;
+        return Completing(nameof(ValidateDarAsync), [darFile, synchronizerId]);
     }
 
     /// <inheritdoc />
@@ -434,8 +497,10 @@ public sealed partial class FakeAdminClient : IAdminClient
         ExternalPartyTopologyRequest request,
         CancellationToken cancellationToken = default)
     {
+        cancellationToken.ThrowIfCancellationRequested();
+
         ArgumentNullException.ThrowIfNull(request);
-        return Task.FromResult(_externalPartyTopology ?? throw StagingMissing(
+        return Answering(nameof(GenerateExternalPartyTopologyAsync), [request], () => _externalPartyTopology ?? throw StagingMissing(
             "external party topology", "one", "WithExternalPartyTopology(...)"));
     }
 
@@ -449,8 +514,10 @@ public sealed partial class FakeAdminClient : IAdminClient
         ExternalPartyAllocation allocation,
         CancellationToken cancellationToken = default)
     {
+        cancellationToken.ThrowIfCancellationRequested();
+
         ArgumentNullException.ThrowIfNull(allocation);
-        return Task.FromResult(_allocatedExternalParty ?? throw StagingMissing(
+        return Answering(nameof(AllocateExternalPartyAsync), [allocation], () => _allocatedExternalParty ?? throw StagingMissing(
             "allocated external party", "one", "WithAllocatedExternalParty(...)"));
     }
 
@@ -460,6 +527,18 @@ public sealed partial class FakeAdminClient : IAdminClient
         if (darFile.Length == 0)
             throw new ArgumentException("DAR file must not be empty.", nameof(darFile));
     }
+
+    private Task<T> Answering<T>(string member, object?[] arguments, Func<T> answer) =>
+        CallFailures.For(member, arguments) is { } failure ? Task.FromException<T>(failure) : Task.FromResult(answer());
+
+    private Task Completing(string member, object?[] arguments) =>
+        CallFailures.For(member, arguments) is { } failure ? Task.FromException(failure) : Task.CompletedTask;
+
+    private UserDetails StagedUser(string userId) =>
+        _users.TryGetValue(userId, out var details)
+            ? details
+            : throw StagingMissing(
+                "user", "one", $"WithUser(new UserDetails(\"{userId}\", ...))", $" for user id '{userId}'");
 
     private IReadOnlyList<PartyDetails> KnownParties() =>
         _knownParties ?? throw StagingMissing("known parties", "them", "WithParties(...)");

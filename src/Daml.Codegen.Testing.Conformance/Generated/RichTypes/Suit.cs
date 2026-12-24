@@ -13,6 +13,7 @@ namespace Daml.Codegen.Testing.Conformance.RichTypes;
 /// <summary>
 /// Generated from Daml enum Suit
 /// </summary>
+[global::Daml.Runtime.Data.DamlEntityAttribute(global::Daml.Codegen.Testing.Conformance.RichTypes.DamlPackage.Id, "RichTypes", "Suit")]
 public enum Suit
 {
     /// <summary>Clubs enum constructor.</summary>

@@ -13,6 +13,7 @@ namespace Splice.Api.Token.AllocationV2;
 /// <summary>
 /// Generated from Daml enum TransferSide
 /// </summary>
+[global::Daml.Runtime.Data.DamlEntityAttribute(global::Splice.Api.Token.AllocationV2.DamlPackage.Id, "Splice.Api.Token.AllocationV2", "TransferSide")]
 public enum TransferSide
 {
     /// <summary>SenderSide enum constructor.</summary>

@@ -5,7 +5,7 @@ High-level gRPC client for the Canton Ledger API with integration to `Daml.Runti
 ## Installation
 
 ```bash
-dotnet add package Canton.Ledger.Grpc.Client --version 0.8.3
+dotnet add package Canton.Ledger.Grpc.Client --version 0.8.4
 ```
 
 ## Key Types
@@ -108,6 +108,7 @@ Every call reports failure through one contract, the same on the gRPC and JSON L
 - A throwing call (`SubmitAndWaitAsync`, `GetLedgerEndAsync`, the point and typed reads, interactive submission, `IAdminClient`) raises `LedgerOperationException`, never `Grpc.Core.RpcException`. `Status` is `TransportStatus.Grpc(code)` (a deadline overrun is `Grpc(DeadlineExceeded)`), `Category`, `ErrorId` and `Metadata` carry the participant's structured error, and `InnerException` is the original `RpcException`. A response the participant sent but this client cannot decode is `Status` `UndecodableBody` with a `MalformedResponseException` as `InnerException`.
 - A `Try*` call returns an `ExerciseOutcome<T>` instead of throwing.
 - A stream ends with a terminal `StreamError` event instead of throwing.
+- A response message larger than `MaxMessageSize` raises `LedgerOperationException` with `Status` `UndecodableBody` and a `ResponseTooLargeException` as `InnerException`. Its `CommitState` is `NotCommitted` for a read and `Unknown` for a write: look the command id up on the completion stream before resubmitting.
 - Only your own `CancellationToken` surfaces as `OperationCanceledException`. A null argument or a value that cannot be encoded still throws synchronously with its own type.
 
 `CommitState` follows the kind of call: a failed read is always `NotCommitted`, a write the participant may have received without answering is `Unknown`, and a write it rejected reports from its error (`DUPLICATE_COMMAND` is `Committed` unless its `accepted` metadata is `"false"`, and `SUBMISSION_ALREADY_IN_FLIGHT` is `Unknown`). A write that `Retry` re-sent after a transient failure is `Unknown` for any rejection other than `DUPLICATE_COMMAND`, because the first attempt may have committed before its response was lost; the `Try*` members return that rejection as an `InfraError` rather than a `DamlError`. Branch on `Category` and `CommitState` rather than on the transport status:
@@ -326,3 +327,7 @@ This package is maintained by [Peaceful Studio](https://peaceful.studio).
 For consulting beyond this SDK (Daml development, .NET integration with
 Canton, validator operations), please write to
 [info@peaceful.studio](mailto:info@peaceful.studio).
+
+## Trademarks
+
+Canton and Daml are registered trademarks of Digital Asset (Switzerland) GmbH. Digital Asset is not affiliated with, and has not sponsored or endorsed, this SDK.

@@ -12,6 +12,7 @@ namespace Conformance.Kit;
 /// <summary>
 /// Generated from Daml record ConformanceProbeView
 /// </summary>
+[global::Daml.Runtime.Data.DamlEntityAttribute(global::Conformance.Kit.DamlPackage.Id, "Conformance.Kit", "ConformanceProbeView")]
 public sealed record ConformanceProbeView(
     [property: global::Daml.Runtime.Data.DamlFieldAttribute("amount")] decimal Amount
 ) : global::Conformance.Kit.IConformanceProbe, global::Daml.Runtime.Data.IDamlRecord<ConformanceProbeView>

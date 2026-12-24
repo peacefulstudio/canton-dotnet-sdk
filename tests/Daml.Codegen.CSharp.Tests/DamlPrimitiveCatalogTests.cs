@@ -507,7 +507,6 @@ public sealed class DamlPrimitiveCatalogTests
                     Interfaces = [],
                 },
             ],
-            DependencyReferences = [],
         };
         var options = new CodeGenOptions { NamespacePrefix = "Test.Package" };
         var resolution = RealResolution.Of(package, options);

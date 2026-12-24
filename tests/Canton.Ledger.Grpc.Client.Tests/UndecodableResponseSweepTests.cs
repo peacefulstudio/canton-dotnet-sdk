@@ -23,8 +23,6 @@ public sealed class UndecodableResponseSweepTests
         "point reads only project transaction-shaped updates",
         "which cannot be read as",
         "its interface view is unavailable",
-        "pagination is not progressing",
-        "pagination did not complete after",
     ];
 
     private static readonly Member[] Members =

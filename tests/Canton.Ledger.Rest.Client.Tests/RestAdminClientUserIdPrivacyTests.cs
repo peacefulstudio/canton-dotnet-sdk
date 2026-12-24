@@ -257,14 +257,14 @@ public sealed class RestAdminClientUserIdPrivacyTests : IDisposable
 
         var act = () => client.ListKnownPartiesAsync(TestContext.Current.CancellationToken);
 
-        await act.Should().ThrowAsync<InvalidOperationException>();
+        await act.Should().ThrowAsync<LedgerOperationException>();
         var activity = capture.Activities.Should().ContainSingle().Subject;
-        activity.StatusDescription.Should().Be("InvalidOperationException");
-        activity.GetTagItem(RestActivityHandler.ErrorType).Should().Be("System.InvalidOperationException");
+        activity.StatusDescription.Should().Be("UndecodableBody");
+        activity.GetTagItem(RestActivityHandler.ErrorType).Should().Be("Daml.Ledger.Abstractions.LedgerOperationException");
     }
 
     [Fact]
-    public async Task A_repeated_page_token_reaches_the_span_status_when_opted_in()
+    public async Task A_repeated_page_token_reaches_the_span_status_by_its_length_when_opted_in()
     {
         _options.EmitPartyAndContractSpanTags = true;
         using var capture = ActivityCapture.Of(LedgerActivitySourceNames.RestAdminClient);
@@ -272,9 +272,11 @@ public sealed class RestAdminClientUserIdPrivacyTests : IDisposable
 
         var act = () => client.ListKnownPartiesAsync(TestContext.Current.CancellationToken);
 
-        await act.Should().ThrowAsync<InvalidOperationException>();
+        await act.Should().ThrowAsync<LedgerOperationException>();
         capture.Activities.Should().ContainSingle().Subject.StatusDescription.Should().Be(
-            "ListKnownParties pagination is not progressing: the server returned the page token 'party::alice-page-token' that was already used earlier in this call.");
+            "Server returned a malformed known parties response body: Malformed response from ledger: "
+            + "ListKnownParties pagination is not progressing: the server returned a page token of 23 characters "
+            + "that was already used earlier in this call.");
     }
 
     [Fact]

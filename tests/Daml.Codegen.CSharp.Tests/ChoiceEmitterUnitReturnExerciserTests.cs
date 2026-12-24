@@ -31,7 +31,6 @@ public class ChoiceEmitterUnitReturnExerciserTests
                     Interfaces = [],
                 },
             ],
-            DependencyReferences = [],
         };
 
     private static DamlChoice Choice(string name, DamlType returnType) =>

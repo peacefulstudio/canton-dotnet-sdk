@@ -1,6 +1,7 @@
 // Copyright 2026 Peaceful Studio OÜ
 // SPDX-License-Identifier: Apache-2.0
 
+using System.Data;
 using System.Data.Common;
 using System.Diagnostics;
 using Canton.Ledger.Abstractions;
@@ -31,7 +32,8 @@ internal sealed partial class PqsClient : IPqsClient
     private readonly PqsClientOptions _options;
     private readonly ILogger _logger;
     private readonly Func<CancellationToken, ValueTask<NpgsqlConnection>> _openConnectionAsync;
-    private readonly Func<NpgsqlCommand, CancellationToken, Task<DbDataReader>> _executeReaderAsync;
+    private readonly Func<NpgsqlCommand, CommandBehavior, CancellationToken, Task<DbDataReader>> _executeReaderAsync;
+    private readonly int _queryBudgetCharacters;
 
     internal PqsClient(IOptions<PqsClientOptions> options, ILogger<PqsClient>? logger = null)
         : this((options ?? throw new ArgumentNullException(nameof(options))).Value, openConnectionAsync: null, logger)
@@ -42,8 +44,10 @@ internal sealed partial class PqsClient : IPqsClient
         PqsClientOptions options,
         Func<CancellationToken, ValueTask<NpgsqlConnection>>? openConnectionAsync,
         ILogger<PqsClient>? logger,
-        Func<NpgsqlCommand, CancellationToken, Task<DbDataReader>>? executeReaderAsync = null)
+        Func<NpgsqlCommand, CommandBehavior, CancellationToken, Task<DbDataReader>>? executeReaderAsync = null,
+        int queryBudgetCharacters = PqsQueryBudget.Characters)
     {
+        _queryBudgetCharacters = queryBudgetCharacters;
         _options = ValidateOptions(options);
         _logger = (logger ?? NullLogger<PqsClient>.Instance).RedactingExceptionsUnless(_options.EmitPartyAndContractSpanTags);
         _openConnectionAsync = openConnectionAsync ?? OpenConnectionFromOptionsAsync;
@@ -51,8 +55,8 @@ internal sealed partial class PqsClient : IPqsClient
     }
 
     private static async Task<DbDataReader> ExecuteReaderDirectlyAsync(
-        NpgsqlCommand command, CancellationToken cancellationToken) =>
-        await command.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
+        NpgsqlCommand command, CommandBehavior behavior, CancellationToken cancellationToken) =>
+        await command.ExecuteReaderAsync(behavior, cancellationToken).ConfigureAwait(false);
 
     private async ValueTask<NpgsqlConnection> OpenConnectionFromOptionsAsync(CancellationToken cancellationToken)
     {
@@ -295,12 +299,14 @@ internal sealed partial class PqsClient : IPqsClient
             async (command, activity) =>
             {
                 var items = new List<TItem>();
-                var reader = await _executeReaderAsync(command, cancellationToken).ConfigureAwait(false);
+                var budget = new PqsQueryBudget(_queryBudgetCharacters);
+                var reader = await _executeReaderAsync(command, CommandBehavior.SequentialAccess, cancellationToken).ConfigureAwait(false);
                 await using (reader.ConfigureAwait(false))
                 {
                     while (await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
                     {
-                        items.Add(project(reader.GetString(0), reader.GetString(1)));
+                        items.Add(
+                            await ProjectRowAsync(command, reader, budget, project, cancellationToken).ConfigureAwait(false));
                     }
 
                     LogQueryResult(_logger, items.Count, identifier);
@@ -339,12 +345,14 @@ internal sealed partial class PqsClient : IPqsClient
             notFoundResult: null,
             async (command, _) =>
             {
-                var reader = await _executeReaderAsync(command, cancellationToken).ConfigureAwait(false);
+                var reader = await _executeReaderAsync(command, CommandBehavior.SequentialAccess, cancellationToken).ConfigureAwait(false);
                 await using (reader.ConfigureAwait(false))
                 {
                     if (await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
                     {
-                        var item = project(reader.GetString(0), reader.GetString(1));
+                        var budget = new PqsQueryBudget(_queryBudgetCharacters);
+                        var item = await ProjectRowAsync(command, reader, budget, project, cancellationToken)
+                            .ConfigureAwait(false);
                         LogQueryOneResult(_logger, "found", identifier);
                         return item;
                     }
@@ -354,6 +362,30 @@ internal sealed partial class PqsClient : IPqsClient
                 }
             },
             cancellationToken);
+    }
+
+    private static async Task<TItem> ProjectRowAsync<TItem>(
+        NpgsqlCommand command,
+        DbDataReader reader,
+        PqsQueryBudget budget,
+        Func<string, string, TItem> project,
+        CancellationToken cancellationToken)
+    {
+        try
+        {
+            var contractId = await BoundedPayloadReader.ReadContractIdAsync(reader, 0, budget, cancellationToken)
+                .ConfigureAwait(false);
+            var payloadJson = await BoundedPayloadReader.ReadPayloadAsync(reader, 1, budget, cancellationToken)
+                .ConfigureAwait(false);
+            return project(contractId, payloadJson);
+        }
+        catch (ResponseTooLargeException)
+        {
+            // Npgsql: disposing a reader that still has unread rows reads them all off the wire
+            // unless the command was cancelled first.
+            command.Cancel();
+            throw;
+        }
     }
 
     private async Task<TResult> ExecuteWithDiagnosticsAsync<TResult>(

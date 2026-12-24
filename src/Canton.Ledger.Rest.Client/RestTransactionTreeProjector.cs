@@ -60,6 +60,7 @@ internal static class RestTransactionTreeProjector
 
     private static TreeEvent Close(WireExercisedEvent exercised, int nodeId, EquatableArray<TreeEvent> children)
     {
+        RestWireConversions.RequireNonBlankIdentifiers(exercised);
         var templateId = exercised.TemplateId
             ?? throw MalformedResponse.MissingRequiredField(
                 $"ExercisedEvent for contract '{exercised.ContractId}' has no templateId");
@@ -94,6 +95,7 @@ internal static class RestTransactionTreeProjector
                 + "trees are read from ledger-effects transactions, whose events are creates and exercises only");
         }
 
+        RestWireConversions.RequireNonBlankIdentifiers(created);
         var templateId = created.TemplateId
             ?? throw MalformedResponse.MissingRequiredField(
                 $"CreatedEvent for contract '{created.ContractId}' has no templateId");

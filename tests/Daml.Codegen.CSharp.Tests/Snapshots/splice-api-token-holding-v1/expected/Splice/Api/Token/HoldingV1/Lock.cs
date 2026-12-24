@@ -16,6 +16,7 @@ namespace Splice.Api.Token.HoldingV1;
 /// <summary>
 /// Generated from Daml record Lock
 /// </summary>
+[global::Daml.Runtime.Data.DamlEntityAttribute(global::Splice.Api.Token.HoldingV1.DamlPackage.Id, "Splice.Api.Token.HoldingV1", "Lock")]
 public sealed record Lock(
     global::System.Collections.Generic.IReadOnlyList<global::Daml.Runtime.Data.Party> Holders,
     global::System.DateTimeOffset? ExpiresAt,

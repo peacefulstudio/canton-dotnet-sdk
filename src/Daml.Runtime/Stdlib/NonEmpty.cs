@@ -35,7 +35,10 @@ namespace Daml.Runtime.Stdlib;
 /// surfaces as a <see cref="JsonException"/> naming the offending slot, on bare
 /// <see cref="JsonSerializerOptions"/> as well as under
 /// <see cref="Serialization.DamlJsonConverters.AddDamlConverters"/>, mirroring
-/// <see cref="Set{T}"/>'s <see cref="SetJsonConverter{T}"/>.
+/// <see cref="Set{T}"/>'s <see cref="SetJsonConverter{T}"/>. <c>Hd</c> is written whatever
+/// <see cref="JsonSerializerOptions.DefaultIgnoreCondition"/> says, and a payload that omits it is
+/// refused with a <see cref="JsonException"/> naming it, so a missing head is never read as the
+/// default value of <typeparamref name="T"/>.
 /// </para>
 /// <para>
 /// A <see cref="JsonSerializerOptions.ReferenceHandler"/> is refused with a <see cref="JsonException"/>
@@ -257,7 +260,7 @@ internal sealed class NonEmptyJsonConverter<T> : JsonConverter<NonEmpty<T>>
             }
         }
 
-        if (!hdSeen && options.RespectRequiredConstructorParameters)
+        if (!hdSeen)
         {
             throw new JsonException($"{TypeName} requires '{hdName}'; the payload does not carry it.");
         }
@@ -277,11 +280,8 @@ internal sealed class NonEmptyJsonConverter<T> : JsonConverter<NonEmpty<T>>
         DiscriminatedUnionJson.EnsureNoReferenceHandler(options, TypeName);
 
         writer.WriteStartObject();
-        if (!IsOmittedFromWrite(value.Hd, options))
-        {
-            writer.WritePropertyName(PropertyName(nameof(NonEmpty<T>.Hd), options));
-            JsonSerializer.Serialize(writer, value.Hd, options);
-        }
+        writer.WritePropertyName(PropertyName(nameof(NonEmpty<T>.Hd), options));
+        JsonSerializer.Serialize(writer, value.Hd, options);
 
         writer.WritePropertyName(PropertyName(nameof(NonEmpty<T>.Tl), options));
         JsonSerializer.Serialize(writer, value.Tl, options);
@@ -320,9 +320,4 @@ internal sealed class NonEmptyJsonConverter<T> : JsonConverter<NonEmpty<T>>
 
     private static string PropertyName(string clrName, JsonSerializerOptions options) =>
         options.PropertyNamingPolicy?.ConvertName(clrName) ?? clrName;
-
-    private static bool IsOmittedFromWrite<TProperty>(TProperty value, JsonSerializerOptions options) =>
-        (options.DefaultIgnoreCondition == JsonIgnoreCondition.WhenWritingDefault
-            && EqualityComparer<TProperty>.Default.Equals(value, default!))
-        || (options.DefaultIgnoreCondition == JsonIgnoreCondition.WhenWritingNull && value is null);
 }

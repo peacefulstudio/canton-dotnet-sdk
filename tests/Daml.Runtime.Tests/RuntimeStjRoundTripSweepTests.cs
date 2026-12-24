@@ -147,9 +147,9 @@ public class RuntimeStjRoundTripSweepTests
     }
 
     [Fact]
-    public void RuntimeStjRoundTripSweep_discovers_exactly_216_public_types()
+    public void RuntimeStjRoundTripSweep_discovers_exactly_218_public_types()
     {
-        Exported.Should().HaveCount(216);
+        Exported.Should().HaveCount(218);
     }
 
     [Fact]

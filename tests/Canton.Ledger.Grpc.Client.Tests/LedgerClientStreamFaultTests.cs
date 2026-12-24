@@ -73,7 +73,8 @@ public sealed class LedgerClientStreamFaultTests : IDisposable
         await CollectAsync(CreateClient(logs.CreateLogger<LedgerClient>())
             .CompletionStreamAsync(ActAs, cancellationToken: TestContext.Current.CancellationToken));
 
-        StreamFailureLog(logs).Should().Be($"Completion stream failed: Grpc {{ StatusCode = Unavailable }} {detail}");
+        StreamFailureLog(logs).Should().Be("Completion stream failed: Grpc { StatusCode = Unavailable } Unavailable");
+        StreamFailureDetailLog(logs).Should().Be($"Completion stream failure detail: Grpc {{ StatusCode = Unavailable }} {detail}");
     }
 
     [Fact]
@@ -87,8 +88,9 @@ public sealed class LedgerClientStreamFaultTests : IDisposable
         await CollectAsync(CreateClient(logs.CreateLogger<LedgerClient>())
             .SubscribeAsync<FooBar>(ActAs, cancellationToken: TestContext.Current.CancellationToken));
 
-        StreamFailureLog(logs).Should().Be(
-            $"Subscribe stream failed for {nameof(FooBar)}: Grpc {{ StatusCode = Unavailable }} {detail}");
+        StreamFailureLog(logs).Should().Be("Subscribe stream failed for FooBar: Grpc { StatusCode = Unavailable } Unavailable");
+        StreamFailureDetailLog(logs).Should().Be(
+            $"Subscribe stream failure detail for FooBar: Grpc {{ StatusCode = Unavailable }} {detail}");
     }
 
     [Fact]
@@ -105,9 +107,13 @@ public sealed class LedgerClientStreamFaultTests : IDisposable
         events.Should().ContainSingle()
             .Which.Should().BeOfType<CompletionStreamEvent.StreamError>()
             .Which.Message.Should().Be(fault.Message);
-        StreamFailureLog(logs).Should().Be(
-            $"Completion stream failed: Grpc {{ StatusCode = Unavailable }} {fault.Message}");
+        StreamFailureLog(logs).Should().Be("Completion stream failed: Grpc { StatusCode = Unavailable } Unavailable");
+        StreamFailureDetailLog(logs).Should().Be(
+            $"Completion stream failure detail: Grpc {{ StatusCode = Unavailable }} {fault.Message}");
     }
+
+    private static string StreamFailureDetailLog(CapturingLoggerFactory logs) =>
+        logs.Records.Should().ContainSingle(record => record.Level == LogLevel.Debug && record.Message.Contains("failure detail", StringComparison.Ordinal)).Subject.Message;
 
     private static string StreamFailureLog(CapturingLoggerFactory logs) =>
         logs.Records.Should().ContainSingle(record => record.Level == LogLevel.Warning).Subject.Message;

@@ -14,6 +14,7 @@ public sealed partial record Membership
     /// <summary>
     /// Choice argument type for Renew.
     /// </summary>
+    [global::Daml.Runtime.Data.DamlEntityAttribute(global::Daml.Codegen.Testing.Conformance.ContractKeys.DamlPackage.Id, "ContractKeys", "Renew")]
     public sealed record Renew(
         [property: global::Daml.Runtime.Data.DamlFieldAttribute("newTier")] long NewTier
     ) : global::Daml.Runtime.Data.IDamlRecord<Renew>

@@ -234,7 +234,7 @@ public class DriftDetectionTests
         System.Text.Encoding.UTF8.GetBytes(
             System.Text.Encoding.UTF8.GetString(sourceBytes).Replace("Daml.Codegen.Testing.Conformance.", "", StringComparison.Ordinal));
 
-    private static IReadOnlyList<GeneratedFile> MainAndNonStdlibDependencySources(
+    internal static IReadOnlyList<GeneratedFile> MainAndNonStdlibDependencySources(
         CSharpCodeGenerator generator,
         DarModel dar,
         IReadOnlyList<GeneratedFile> mainGenerated)
@@ -248,9 +248,17 @@ public class DriftDetectionTests
         return mainGenerated
             .Concat(dependencySources)
             .Where(f => f.RelativePath.EndsWith(".cs", StringComparison.Ordinal))
-            .DistinctBy(f => f.RelativePath, StringComparer.Ordinal)
+            .GroupBy(f => f.RelativePath, StringComparer.Ordinal)
+            .Select(SingleContentOf)
             .ToList();
     }
+
+    private static GeneratedFile SingleContentOf(IGrouping<string, GeneratedFile> samePath) =>
+        samePath.DistinctBy(f => f.Content, StringComparer.Ordinal).Count() == 1
+            ? samePath.First()
+            : throw new InvalidOperationException(
+                $"Two separate generator runs emit '{samePath.Key}' with different content, so one would be lost from the compilation. " +
+                "Their packages declare one C# namespace, which cannot compile into one assembly: give the snapshot's packages distinct module namespaces.");
 
     private static string RenderDiagnostic(Diagnostic diagnostic)
     {

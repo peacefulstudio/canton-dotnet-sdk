@@ -29,11 +29,13 @@ public static class ExerciseOutcomeProjection
     ///   <item><see cref="ExerciseOutcome{T}.None"/> / <see cref="ExerciseOutcome{T}.Many"/> — re-wrapped
     ///   over <typeparamref name="TProjected"/>, <c>Many</c> carrying the same <c>ContractIds</c>.
     ///   These are only reachable from a non-conforming writer — a conforming
-    ///   <c>TrySubmitAndWaitForTransactionAsync</c> yields <c>One</c>, <c>DamlError</c>, or
-    ///   <c>InfraError</c> — and are propagated faithfully rather than collapsed into a success shape or a
+    ///   <c>TrySubmitAndWaitForTransactionAsync</c> yields <c>One</c>, <c>DamlError</c>,
+    ///   <c>InfraError</c>, or <c>CommittedUndecodable</c> (a success response the client could not
+    ///   read) — and are propagated faithfully rather than collapsed into a success shape or a
     ///   thrown exception, so a committed transaction is never misread as a submission failure and blindly
     ///   resubmitted.</item>
-    ///   <item><see cref="ExerciseOutcome{T}.DamlError"/> / <see cref="ExerciseOutcome{T}.InfraError"/> —
+    ///   <item><see cref="ExerciseOutcome{T}.DamlError"/> / <see cref="ExerciseOutcome{T}.InfraError"/> /
+    ///   <see cref="ExerciseOutcome{T}.CommittedUndecodable"/> —
     ///   re-wrapped over <typeparamref name="TProjected"/> with every field preserved.</item>
     /// </list>
     /// Whatever arm results carries the <see cref="ExerciseOutcome{T}.CommandId"/> and <see cref="ExerciseOutcome{T}.Operation"/> of
@@ -80,9 +82,9 @@ public static class ExerciseOutcomeProjection
     /// names no package, does not. An interface owner is compared by exact package id, module and
     /// entity with the event's interface id, because interfaces are not upgradeable. An exercise of the
     /// same choice on another contract in the same transaction is not a match.
-    /// A result that fails to decode is returned as <see cref="ExerciseOutcome{T}.CommittedUndecodable"/>
-    /// because the command already committed; an <see cref="OperationCanceledException"/> from the
-    /// decoder propagates.
+    /// A result that fails to decode, and a transaction with no matching exercised event, are returned as
+    /// <see cref="ExerciseOutcome{T}.CommittedUndecodable"/> because the command already committed; an
+    /// <see cref="OperationCanceledException"/> from the decoder propagates.
     /// </remarks>
     /// <typeparam name="TOwner">The template or interface marker that declares the choice.</typeparam>
     /// <typeparam name="TArg">The choice argument type.</typeparam>
@@ -91,10 +93,9 @@ public static class ExerciseOutcomeProjection
     /// <param name="choice">The generated choice descriptor, supplying the choice name and result decoder.</param>
     /// <param name="contractId">The contract the choice was exercised on.</param>
     /// <returns><see cref="ExerciseOutcome{T}.One"/> carrying the decoded result, or
-    /// <see cref="ExerciseOutcome{T}.CommittedUndecodable"/> when decoding fails.</returns>
-    /// <exception cref="InvalidOperationException">The transaction carries no matching exercised
-    /// event: a custom writer dropped exercised events, or the transaction was requested without
-    /// them (<c>ACS_DELTA</c>).</exception>
+    /// <see cref="ExerciseOutcome{T}.CommittedUndecodable"/> when decoding fails or the transaction carries
+    /// no matching exercised event (a custom writer dropped exercised events, or the transaction was
+    /// requested without them (<c>ACS_DELTA</c>)); its message says which.</returns>
     public static ExerciseOutcome<TResult> ProjectChoiceResult<TOwner, TArg, TResult>(
         this TransactionResult transaction,
         Choice<TOwner, TArg, TResult> choice,
@@ -126,9 +127,9 @@ public static class ExerciseOutcomeProjection
     /// is not relied on. It must belong to <typeparamref name="TOwner"/> (compared by package name, module
     /// and entity, as <see cref="ProjectChoiceResult{TOwner, TArg, TResult}"/> does) and carry the choice
     /// name. An event that carries no node ids encloses nothing and is enclosed by nothing, so a transaction
-    /// holding a single exercised event resolves to it. A result that fails to decode is returned as
-    /// <see cref="ExerciseOutcome{T}.CommittedUndecodable"/> because the command already committed; an
-    /// <see cref="OperationCanceledException"/> from the decoder propagates.
+    /// holding a single exercised event resolves to it. A result that fails to decode, and a transaction with
+    /// no single root exercise, are returned as <see cref="ExerciseOutcome{T}.CommittedUndecodable"/> because
+    /// the command already committed; an <see cref="OperationCanceledException"/> from the decoder propagates.
     /// </remarks>
     /// <typeparam name="TOwner">The keyed template that declares the choice.</typeparam>
     /// <typeparam name="TArg">The choice argument type.</typeparam>
@@ -136,13 +137,12 @@ public static class ExerciseOutcomeProjection
     /// <param name="transaction">The committed transaction to read.</param>
     /// <param name="choice">The generated choice descriptor, supplying the choice name and result decoder.</param>
     /// <returns><see cref="ExerciseOutcome{T}.One"/> carrying the resolved contract id and the decoded result,
-    /// or <see cref="ExerciseOutcome{T}.CommittedUndecodable"/> when decoding fails.</returns>
-    /// <exception cref="InvalidOperationException">The transaction has no single root exercise of the choice
-    /// on <typeparamref name="TOwner"/>: a custom writer dropped exercised events, or returned several exercised
-    /// events without node ids, or the transaction was requested without exercised events (<c>ACS_DELTA</c>). Node ids
-    /// cannot be set from outside the SDK, so a custom writer whose transaction nests exercises builds a
-    /// <see cref="TransactionTree"/> and returns <see cref="TransactionTreeExtensions.ToTransactionResult"/>
-    /// of it, which numbers the nodes.</exception>
+    /// or <see cref="ExerciseOutcome{T}.CommittedUndecodable"/> when decoding fails or the transaction has no
+    /// single root exercise of the choice on <typeparamref name="TOwner"/>: a custom writer dropped exercised
+    /// events, or returned several exercised events without node ids, or the transaction was requested without
+    /// exercised events (<c>ACS_DELTA</c>). Node ids cannot be set from outside the SDK, so a custom writer whose
+    /// transaction nests exercises builds a <see cref="TransactionTree"/> and returns
+    /// <see cref="TransactionTreeExtensions.ToTransactionResult"/> of it, which numbers the nodes.</returns>
     public static ExerciseOutcome<ByKeyExercise<TOwner, TResult>> ProjectByKeyExercise<TOwner, TArg, TResult>(
         this TransactionResult transaction,
         Choice<TOwner, TArg, TResult> choice)

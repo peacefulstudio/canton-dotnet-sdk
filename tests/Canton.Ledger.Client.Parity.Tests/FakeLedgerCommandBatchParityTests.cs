@@ -26,6 +26,8 @@ public sealed class FakeLedgerCommandBatchParityTests : LedgerCommandBatchParity
         var client = (scenario switch
         {
             BatchScenario.Commits => builder.WithSubmissionOutcome(LedgerOutcomes.One(CommittedBatch(owner))),
+            BatchScenario.CreatesWhatAnExerciseCreated => builder.WithSubmissionOutcome(
+                LedgerOutcomes.One(CommittedBatchWithIdenticalAssets(owner))),
             BatchScenario.RejectedPartway => builder
                 .WithExerciseResult<DamlUnit>(new ExerciseOutcome<DamlUnit>.One(DamlUnit.Instance))
                 .WithSubmissionOutcome(LedgerOutcomes.DamlError<TransactionResult>(
@@ -38,6 +40,18 @@ public sealed class FakeLedgerCommandBatchParityTests : LedgerCommandBatchParity
 
         return Task.FromResult(new CapabilityLane<(ILedgerWriter, Party)>((client, owner), client.DisposeAsync));
     }
+
+    private static TransactionResult CommittedBatchWithIdenticalAssets(Party owner) =>
+        CommittedBatch(owner)
+        with
+        {
+            CreatedContracts =
+            [
+                StagedAsset(owner, "00fake-asset-minted", 10m, nodeId: 2),
+                StagedAsset(owner, "00fake-asset-second", 10m, nodeId: 3),
+            ],
+            ExercisedEvents = [MintExercise(owner, 10m, "00fake-asset-minted")],
+        };
 
     private static TransactionResult CommittedBatch(Party owner) =>
         LedgerResults.Transaction(
@@ -52,24 +66,24 @@ public sealed class FakeLedgerCommandBatchParityTests : LedgerCommandBatchParity
             new CommandId("fake-batch-command"))
         with
         {
-            ExercisedEvents =
-            [
-                new ExercisedEvent(
-                    MarkerId,
-                    Marker.TemplateId,
-                    null,
-                    Marker.ChoiceMint.Name,
-                    new Marker.Mint(5m).ToRecord(),
-                    new DamlContractId("00fake-asset-minted"),
-                    false,
-                    [owner],
-                    [owner])
-                {
-                    PackageName = Marker.PackageName,
-                    NodeId = 1,
-                    LastDescendantNodeId = 2,
-                },
-            ],
+            ExercisedEvents = [MintExercise(owner, 5m, "00fake-asset-minted")],
+        };
+
+    private static ExercisedEvent MintExercise(Party owner, decimal amount, string mintedContractId) =>
+        new(
+            MarkerId,
+            Marker.TemplateId,
+            null,
+            Marker.ChoiceMint.Name,
+            new Marker.Mint(amount).ToRecord(),
+            new DamlContractId(mintedContractId),
+            false,
+            [owner],
+            [owner])
+        {
+            PackageName = Marker.PackageName,
+            NodeId = 1,
+            LastDescendantNodeId = 2,
         };
 
     private static CreatedContract StagedAsset(Party owner, string contractId, decimal amount, int nodeId) =>

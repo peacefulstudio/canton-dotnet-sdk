@@ -202,6 +202,7 @@ set `oracle-jar`, it fails when that proto differs from the one attached to rele
 
 With `splice` set, the Action fetches the highest-versioned DAR of each `splice-*` family
 (the `-current` DARs excluded) from `daml/dars/` of `canton-network/splice` at that commit,
+through git, which checks each DAR against the object id the commit records,
 and decodes them with the oracle jar to get the expected answers, so the run needs JDK 17.
 The Action sets that up itself when `splice` or `oracle-jar` is set. It logs the commit it
 resolved, so you can reproduce the run.

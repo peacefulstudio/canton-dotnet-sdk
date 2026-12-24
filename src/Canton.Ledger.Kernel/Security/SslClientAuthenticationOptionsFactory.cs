@@ -34,6 +34,10 @@ internal static class SslClientAuthenticationOptionsFactory
             chainPolicy.CustomTrustStore.AddRange(certificateAuthorities);
             authenticationOptions.CertificateChainPolicy = chainPolicy;
         }
+        else
+        {
+            authenticationOptions.CertificateRevocationCheckMode = options.RevocationMode;
+        }
 
         // Windows hands a handshake that configures no client certificate the credential structure an
         // earlier handshake in the same process built around one, so that certificate is presented

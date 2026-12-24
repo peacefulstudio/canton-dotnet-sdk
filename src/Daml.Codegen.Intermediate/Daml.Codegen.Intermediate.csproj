@@ -2,7 +2,7 @@
 
   <PropertyGroup>
     <PackageId>Daml.Codegen.Intermediate</PackageId>
-    <Description>Intermediate DAR contract for Daml C# codegen. Carries the generated IntermediateDar protobuf types and the language-neutral Daml model shared by producers of the intermediate representation and the C# emitter that consumes it.</Description>
+    <Description>Intermediate DAR contract for Daml C# codegen. Carries the generated IntermediateDar protobuf types and the language-neutral Daml model shared by producers of the intermediate representation and the C# emitter that consumes it. $(TrademarkNotice)</Description>
     <PackageTags>daml;canton;blockchain;smart-contracts;codegen;protobuf</PackageTags>
     <PackageReadmeFile>README.md</PackageReadmeFile>
   </PropertyGroup>

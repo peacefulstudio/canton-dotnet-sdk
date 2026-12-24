@@ -24,6 +24,9 @@ public sealed class NotSupportedLedgerClientTests
 {
     private static readonly SubmitterInfo Submitter = new(new Party("alice"));
 
+    private static CommandsSubmission OneCommandSubmission() =>
+        CommandsSubmission.Single(new CreateCommand(new Identifier("pkg", "M", "T"), DamlRecord.Create()));
+
     private sealed class BareClient : NotSupportedLedgerClient
     {
     }
@@ -50,7 +53,7 @@ public sealed class NotSupportedLedgerClientTests
         var client = new BareClient();
 
         Action act = () => client.SubmitAndWaitAsync(
-            new CommandsSubmission([]), Submitter);
+            OneCommandSubmission(), Submitter);
 
         act.Should().Throw<NotSupportedException>();
     }
@@ -61,7 +64,7 @@ public sealed class NotSupportedLedgerClientTests
         var client = new BareClient();
 
         Action act = () => client.TrySubmitAndWaitForTransactionAsync(
-            new CommandsSubmission([]), Submitter);
+            OneCommandSubmission(), Submitter);
 
         act.Should().Throw<NotSupportedException>();
     }

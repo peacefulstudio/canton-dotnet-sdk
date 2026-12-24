@@ -44,8 +44,10 @@ internal static class ExerciseResultProjector
         where TOwner : IDamlType
     {
         var updateId = UpdateIdOf(transaction);
-        var exercised = LocateRoot(transaction, owner, choiceName)
-            ?? throw new InvalidOperationException(NoRootExerciseMessage(updateId, owner, choiceName));
+        if (LocateRoot(transaction, owner, choiceName) is not { } exercised)
+            return new ExerciseOutcome<ByKeyExercise<TOwner, TResult>>.CommittedUndecodable(
+                updateId,
+                NoRootExerciseMessage(updateId, owner, choiceName));
 
         return Decode(
             updateId,
@@ -61,8 +63,10 @@ internal static class ExerciseResultProjector
         string contractId)
     {
         var updateId = UpdateIdOf(transaction);
-        var exercised = Locate(transaction, isOwnedByCaller, choiceName, contractId)
-            ?? throw new InvalidOperationException(NoExercisedEventMessage(updateId, choiceName, contractId));
+        if (Locate(transaction, isOwnedByCaller, choiceName, contractId) is not { } exercised)
+            return new ExerciseOutcome<TResult>.CommittedUndecodable(
+                updateId,
+                NoExercisedEventMessage(updateId, choiceName, contractId));
 
         return Decode(updateId, exercised, exercisedDecoder);
     }

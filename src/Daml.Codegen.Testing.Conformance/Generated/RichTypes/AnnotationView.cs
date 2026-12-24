@@ -13,6 +13,7 @@ namespace Daml.Codegen.Testing.Conformance.RichTypes;
 /// <summary>
 /// Generated from Daml record AnnotationView
 /// </summary>
+[global::Daml.Runtime.Data.DamlEntityAttribute(global::Daml.Codegen.Testing.Conformance.RichTypes.DamlPackage.Id, "RichTypes", "AnnotationView")]
 public sealed record AnnotationView(
     [property: global::Daml.Runtime.Data.DamlFieldAttribute("label")] string Label,
     [property: global::Daml.Runtime.Data.DamlFieldAttribute("nested")] global::Daml.Runtime.Stdlib.Optional<global::Daml.Runtime.Stdlib.Optional<string>> Nested

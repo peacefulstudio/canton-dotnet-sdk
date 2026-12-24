@@ -49,12 +49,11 @@ namespace Canton.Ledger.Kernel.Security;
 /// empty custom trust store rejects every peer.
 /// </description></item>
 /// <item><description>
-/// <see cref="RevocationMode"/> is a defined <see cref="X509RevocationMode"/> value.
+/// <see cref="UseOperatingSystemTrust"/> is not combined with a certificate authority source,
+/// which replaces the trust store it names.
 /// </description></item>
 /// <item><description>
-/// <see cref="RevocationMode"/>, when it is not <see cref="X509RevocationMode.NoCheck"/>,
-/// requires a certificate authority source — revocation checking rides the chain policy built
-/// only for custom root trust.
+/// <see cref="RevocationMode"/> is a defined <see cref="X509RevocationMode"/> value.
 /// </description></item>
 /// </list>
 /// <para>
@@ -124,14 +123,36 @@ public sealed record TlsOptions : IValidatableObject
     public X509Certificate2Collection? CertificateAuthorities { get; init; }
 
     /// <summary>
-    /// How the peer certificate's revocation status is checked. Default:
-    /// <see cref="X509RevocationMode.NoCheck"/>. Governs only when certificate
-    /// authorities are configured, because it is carried on the chain policy that
-    /// <see cref="X509ChainTrustMode.CustomRootTrust"/> requires; a value other than the default
-    /// with no authorities configured is rejected by <see cref="Validate"/> rather than left
-    /// silently inert.
+    /// States that this connection deliberately validates its peer against the operating system
+    /// trust store. It changes nothing about the handshake, which uses that store whenever no
+    /// certificate authority source is configured; it makes <see cref="IsConfigured"/>
+    /// <see langword="true"/>, so a host can say "this endpoint needs no TLS material" where an
+    /// unconfigured instance would read as forgotten. Default: <see langword="false"/>.
     /// </summary>
     /// <remarks>
+    /// Its use is on <c>ClientCredentialsOptions.Tls</c>: when the ledger connection configures TLS,
+    /// startup validation refuses an unconfigured token-endpoint TLS, and this member is the answer
+    /// for an identity provider on a publicly trusted certificate. It contradicts
+    /// <see cref="CertificateAuthorityBundlePemPath"/> and <see cref="CertificateAuthorities"/>,
+    /// which replace the operating system trust store, and is refused alongside either.
+    /// </remarks>
+    public bool UseOperatingSystemTrust { get; init; }
+
+    /// <summary>
+    /// How the peer certificate's revocation status is checked. Default:
+    /// <see cref="X509RevocationMode.NoCheck"/>. It applies on both trust paths: with certificate
+    /// authorities configured it is carried on the chain policy that
+    /// <see cref="X509ChainTrustMode.CustomRootTrust"/> requires, and with none, where the
+    /// operating system trust store decides, on
+    /// <see cref="System.Net.Security.SslClientAuthenticationOptions.CertificateRevocationCheckMode"/>.
+    /// </summary>
+    /// <remarks>
+    /// <para>
+    /// <see cref="X509RevocationMode.Online"/> fetches the CRL or OCSP response during the TLS
+    /// handshake, so every new connection depends on the certificate authority's revocation
+    /// endpoint being reachable. <see cref="X509RevocationMode.Offline"/> reads only what the
+    /// machine has already cached.
+    /// </para>
     /// <para>
     /// Once a chain policy is present, .NET reads revocation from its
     /// <see cref="X509ChainPolicy.RevocationMode"/> and stops consulting
@@ -152,8 +173,9 @@ public sealed record TlsOptions : IValidatableObject
     public X509RevocationMode RevocationMode { get; init; } = X509RevocationMode.NoCheck;
 
     /// <summary>
-    /// Whether this instance asks for anything at all — any TLS material, or a
-    /// <see cref="RevocationMode"/> other than <see cref="X509RevocationMode.NoCheck"/> — and so
+    /// Whether this instance asks for anything at all — any TLS material, a
+    /// <see cref="RevocationMode"/> other than <see cref="X509RevocationMode.NoCheck"/>, or
+    /// <see cref="UseOperatingSystemTrust"/> — and so
     /// <see langword="false"/> on a default-constructed instance. A host reads this to decide
     /// whether to register anything, instead of wiring options that would change nothing. A
     /// member that names no material on its own, such as <see cref="ClientCertificateKeyPemPath"/>
@@ -166,7 +188,8 @@ public sealed record TlsOptions : IValidatableObject
         || ClientCertificate is not null
         || HasCertificateAuthorityBundle
         || CertificateAuthorities is not null
-        || RevocationMode != X509RevocationMode.NoCheck;
+        || RevocationMode != X509RevocationMode.NoCheck
+        || UseOperatingSystemTrust;
 
     internal bool HasClientCertificatePem => !string.IsNullOrWhiteSpace(ClientCertificatePemPath);
 
@@ -224,18 +247,16 @@ public sealed record TlsOptions : IValidatableObject
                 + "rejects every peer certificate.",
                 [nameof(CertificateAuthorities)]);
 
+        if (UseOperatingSystemTrust && (HasCertificateAuthorityBundle || CertificateAuthorities is not null))
+            yield return new ValidationResult(
+                $"TlsOptions.{nameof(UseOperatingSystemTrust)} contradicts a certificate authority "
+                + "source, which replaces the operating system trust store; remove it or remove "
+                + $"{nameof(CertificateAuthorityBundlePemPath)} and {nameof(CertificateAuthorities)}.",
+                [nameof(UseOperatingSystemTrust)]);
+
         if (!Enum.IsDefined(RevocationMode))
             yield return new ValidationResult(
                 $"TlsOptions.{nameof(RevocationMode)} has an undefined value: {RevocationMode}.",
-                [nameof(RevocationMode)]);
-        else if (RevocationMode != X509RevocationMode.NoCheck
-            && !HasCertificateAuthorityBundle
-            && CertificateAuthorities is null or { Count: 0 })
-            yield return new ValidationResult(
-                $"TlsOptions.{nameof(RevocationMode)} requires "
-                + $"{nameof(CertificateAuthorityBundlePemPath)} or {nameof(CertificateAuthorities)} — "
-                + "it is carried on the chain policy built only for custom root trust, so with no "
-                + "authorities configured it checks nothing.",
                 [nameof(RevocationMode)]);
     }
 }

@@ -16,6 +16,7 @@ namespace Daml.Codegen.Testing.Conformance.RichTypes;
 /// Type parameters: a
 /// </summary>
 /// <typeparam name="TA">Type parameter a</typeparam>
+[global::Daml.Runtime.Data.DamlEntityAttribute(global::Daml.Codegen.Testing.Conformance.RichTypes.DamlPackage.Id, "RichTypes", "Slot")]
 [global::System.Text.Json.Serialization.JsonConverter(typeof(global::Daml.Runtime.Serialization.DamlVariantJsonConverterFactory))]
 public abstract record Slot<TA> where TA : notnull
 {

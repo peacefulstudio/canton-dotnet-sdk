@@ -36,6 +36,10 @@ generated/
 └── ... other modules
 ```
 
+The folder also holds a `.codegen-manifest` that is not C#. Compile `**/*.cs` and nothing else; the
+[output folder contract](cli-reference.md#output-folder-contract) covers the layout and what a regeneration
+overwrites and deletes.
+
 ## Generated Project File
 
 The `--generate-project` flag creates a `.csproj` file with:
@@ -60,8 +64,8 @@ The `--generate-project` flag creates a `.csproj` file with:
   <ItemGroup>
     <None Include="README.md" Pack="true" PackagePath="\" />
     <None Include="icon.png" Pack="true" PackagePath="\" />
-    <PackageReference Include="Daml.Runtime" Version="0.8.3" />
-    <PackageReference Include="Daml.Ledger.Abstractions" Version="0.8.3" />
+    <PackageReference Include="Daml.Runtime" Version="0.8.4" />
+    <PackageReference Include="Daml.Ledger.Abstractions" Version="0.8.4" />
   </ItemGroup>
 
 </Project>
@@ -74,7 +78,9 @@ and `<Nullable>enable</Nullable>` is emitted by default; pass `--nullable false`
 `Daml.Runtime` and `Daml.Ledger.Abstractions` default to the code generator's own
 version, so generated code and the runtime it compiles against stay in lockstep and
 the block above shows whichever generator produced it. `--runtime-version` overrides
-that default; pinning a runtime older than the generator fails to compile.
+that default. Any runtime of the same minor at or above the floor the bindings state compiles.
+The generator refuses a version below it, or of another minor, and writes nothing (see
+[Runtime compatibility](codegen.md#runtime-compatibility)).
 
 When the generated code references types from another DAR package, that package
 gets a `<PackageReference>` too, versioned `Major.Minor.Patch.*-*`. The DAR fixes
@@ -119,8 +125,8 @@ dependency as a package, named after its Daml package name:
 <ItemGroup>
   <None Include="README.md" Pack="true" PackagePath="\" />
   <None Include="icon.png" Pack="true" PackagePath="\" />
-  <PackageReference Include="Daml.Runtime" Version="0.8.3" />
-  <PackageReference Include="Daml.Ledger.Abstractions" Version="0.8.3" />
+  <PackageReference Include="Daml.Runtime" Version="0.8.4" />
+  <PackageReference Include="Daml.Ledger.Abstractions" Version="0.8.4" />
   <PackageReference Include="Daml.Finance" Version="2.0.0.*-*" />
   <PackageReference Include="Some.Library" Version="1.5.0.*-*" />
 </ItemGroup>

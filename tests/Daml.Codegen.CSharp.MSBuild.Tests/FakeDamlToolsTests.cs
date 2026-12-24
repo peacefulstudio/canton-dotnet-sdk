@@ -252,7 +252,7 @@ public class FakeDamlToolsTests : IDisposable
     {
         var (exit, stdout, stderr) = await RunJavaAsync("-version");
 
-        exit.Should().Be(0, "the adapter's JDK-presence check reads the exit code of `java -version`");
+        exit.Should().Be(0, "a real `java -version` exits zero");
         stderr.Should().Contain("fake-java version", "a real java writes its version banner to stderr, not stdout");
         stdout.Should().BeEmpty("nothing must reach stdout, matching a real java");
     }
@@ -291,7 +291,7 @@ public class FakeDamlToolsTests : IDisposable
         var (javaExit, javaOut, javaErr) = await MsBuildProcessRunner.RunThroughPlatformShellAsync(
             "java -version", _tempDir, env);
         javaExit.Should().Be(0,
-            $"the adapter runs `java -version` as a bare command.\nSTDOUT:\n{javaOut}\nSTDERR:\n{javaErr}");
+            $"the seeded java must resolve from PATH as a bare command.\nSTDOUT:\n{javaOut}\nSTDERR:\n{javaErr}");
         javaErr.Should().Contain("fake-java version");
     }
 }

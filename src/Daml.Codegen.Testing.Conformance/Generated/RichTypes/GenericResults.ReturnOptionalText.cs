@@ -14,6 +14,7 @@ public sealed partial record GenericResults
     /// <summary>
     /// Choice argument type for ReturnOptionalText.
     /// </summary>
+    [global::Daml.Runtime.Data.DamlEntityAttribute(global::Daml.Codegen.Testing.Conformance.RichTypes.DamlPackage.Id, "RichTypes", "ReturnOptionalText")]
     public sealed record ReturnOptionalText(
         [property: global::Daml.Runtime.Data.DamlFieldAttribute("wantSome")] bool WantSome
     ) : global::Daml.Runtime.Data.IDamlRecord<ReturnOptionalText>

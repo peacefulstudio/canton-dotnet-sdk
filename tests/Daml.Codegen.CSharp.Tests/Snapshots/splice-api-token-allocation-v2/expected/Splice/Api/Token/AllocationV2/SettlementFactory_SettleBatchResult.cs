@@ -15,6 +15,7 @@ namespace Splice.Api.Token.AllocationV2;
 /// <summary>
 /// Generated from Daml record SettlementFactory_SettleBatchResult
 /// </summary>
+[global::Daml.Runtime.Data.DamlEntityAttribute(global::Splice.Api.Token.AllocationV2.DamlPackage.Id, "Splice.Api.Token.AllocationV2", "SettlementFactory_SettleBatchResult")]
 public sealed record SettlementFactory_SettleBatchResult(
     global::System.Collections.Generic.IReadOnlyList<global::Splice.Api.Token.AllocationV2.AllocationResult> AllocationSettleResults,
     global::Splice.Api.Token.MetadataV1.Metadata Meta

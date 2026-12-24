@@ -3,6 +3,7 @@
 
 using AwesomeAssertions;
 using Daml.Codegen.CSharp.CodeGen;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using Xunit;
 
@@ -38,7 +39,7 @@ public sealed class GeneratedOutputWriterTests : IDisposable
             GeneratedFile.Text("Pkg/Mod/Payload.cs", "payload"),
             GeneratedFile.Text("Pkg.csproj", "<Project/>"));
 
-        File.ReadAllLines(InOutput(".codegen-manifest")).Should().Equal("# package: richtypes", "Pkg.csproj", "Pkg/Mod/Payload.cs");
+        File.ReadAllLines(InOutput(".codegen-manifest")).Should().Equal("# package: richtypes", "# runtime: 0.8.4", "Pkg.csproj", "Pkg/Mod/Payload.cs");
     }
 
     [Fact]
@@ -52,7 +53,7 @@ public sealed class GeneratedOutputWriterTests : IDisposable
 
         File.Exists(InOutput("Pkg/Removed.cs")).Should().BeFalse();
         File.ReadAllText(InOutput("Pkg/Kept.cs")).Should().Be("kept again");
-        File.ReadAllLines(InOutput(".codegen-manifest")).Should().Equal("# package: richtypes", "Pkg/Kept.cs");
+        File.ReadAllLines(InOutput(".codegen-manifest")).Should().Equal("# package: richtypes", "# runtime: 0.8.4", "Pkg/Kept.cs");
     }
 
     [Fact]
@@ -117,7 +118,7 @@ public sealed class GeneratedOutputWriterTests : IDisposable
         await Write(GeneratedFile.Text("Pkg/New.cs", "new"));
 
         File.ReadAllText(victim).Should().Be("precious");
-        File.ReadAllLines(InOutput(".codegen-manifest")).Should().Equal("# package: richtypes", "Pkg/New.cs");
+        File.ReadAllLines(InOutput(".codegen-manifest")).Should().Equal("# package: richtypes", "# runtime: 0.8.4", "Pkg/New.cs");
     }
 
     [Fact]
@@ -160,7 +161,7 @@ public sealed class GeneratedOutputWriterTests : IDisposable
         await Write(GeneratedFile.Binary("icon.png", [1, 2, 3]));
 
         File.ReadAllBytes(InOutput("icon.png")).Should().Equal(1, 2, 3);
-        File.ReadAllLines(InOutput(".codegen-manifest")).Should().Equal("# package: richtypes", "icon.png");
+        File.ReadAllLines(InOutput(".codegen-manifest")).Should().Equal("# package: richtypes", "# runtime: 0.8.4", "icon.png");
     }
 
     [Fact]
@@ -189,7 +190,7 @@ public sealed class GeneratedOutputWriterTests : IDisposable
         await WriteAs("richtypes", GeneratedFile.Text("Pkg/New.cs", "new"));
 
         File.Exists(InOutput("Pkg/Old.cs")).Should().BeFalse();
-        File.ReadAllLines(InOutput(".codegen-manifest")).Should().Equal("# package: richtypes", "Pkg/New.cs");
+        File.ReadAllLines(InOutput(".codegen-manifest")).Should().Equal("# package: richtypes", "# runtime: 0.8.4", "Pkg/New.cs");
     }
 
     [Fact]
@@ -201,7 +202,7 @@ public sealed class GeneratedOutputWriterTests : IDisposable
         await WriteAs("contractkeys", GeneratedFile.Text("Pkg/New.cs", "new"));
 
         File.Exists(InOutput("Pkg.cs")).Should().BeFalse();
-        File.ReadAllLines(InOutput(".codegen-manifest")).Should().Equal("# package: contractkeys", "Pkg/New.cs");
+        File.ReadAllLines(InOutput(".codegen-manifest")).Should().Equal("# package: contractkeys", "# runtime: 0.8.4", "Pkg/New.cs");
     }
 
     [Fact]
@@ -213,5 +214,70 @@ public sealed class GeneratedOutputWriterTests : IDisposable
         await Write(GeneratedFile.Text("Pkg/New.cs", "new"));
 
         File.ReadAllText(InOutput("# package: richtypes")).Should().Be("mine");
+    }
+
+    [Fact]
+    public async Task GeneratedOutputWriter_states_the_runtime_floor_on_the_second_line_of_the_manifest()
+    {
+        await Write(GeneratedFile.Text("Pkg/Mod/Payload.cs", "payload"));
+
+        File.ReadLines(InOutput(".codegen-manifest")).Take(2).Should().Equal("# package: richtypes", "# runtime: 0.8.4");
+    }
+
+    [Fact]
+    public async Task GeneratedOutputWriter_never_treats_the_runtime_line_as_a_file_to_delete()
+    {
+        await File.WriteAllTextAsync(InOutput("# runtime: 0.8.4"), "mine", TestContext.Current.CancellationToken);
+        await Write(GeneratedFile.Text("Pkg/Old.cs", "old"));
+
+        await Write(GeneratedFile.Text("Pkg/New.cs", "new"));
+
+        File.ReadAllText(InOutput("# runtime: 0.8.4")).Should().Be("mine");
+    }
+
+    [Fact]
+    public async Task GeneratedOutputWriter_cancelled_mid_write_leaves_no_file_the_manifest_does_not_name()
+    {
+        await Write(GeneratedFile.Text("Pkg/Old.cs", "old"));
+        using var cancellation = new CancellationTokenSource();
+        var logger = new CancelAfterFirstGeneratedFileLogger(cancellation);
+
+        var interrupted = () => GeneratedOutputWriter.WriteAsync(
+            [
+                GeneratedFile.Text("Pkg/First.cs", "first"),
+                GeneratedFile.Text("Pkg/Second.cs", "second"),
+                GeneratedFile.Text("Pkg/Third.cs", "third"),
+            ],
+            "richtypes", _output, logger, cancellation.Token);
+
+        await interrupted.Should().ThrowAsync<OperationCanceledException>();
+        File.Exists(InOutput("Pkg/First.cs")).Should().BeTrue();
+        File.Exists(InOutput("Pkg/Second.cs")).Should().BeFalse();
+        var manifest = File.ReadAllLines(InOutput(".codegen-manifest"));
+        manifest.Should().Contain("Pkg/First.cs");
+
+        await Write(GeneratedFile.Text("Pkg/Narrower.cs", "narrower"));
+
+        Directory.GetFiles(InOutput("Pkg")).Select(Path.GetFileName).Should().Equal("Narrower.cs");
+    }
+
+    private sealed class CancelAfterFirstGeneratedFileLogger(CancellationTokenSource cancellation) : ILogger
+    {
+        public IDisposable? BeginScope<TState>(TState state) where TState : notnull => null;
+
+        public bool IsEnabled(LogLevel logLevel) => true;
+
+        public void Log<TState>(
+            LogLevel logLevel,
+            EventId eventId,
+            TState state,
+            Exception? exception,
+            Func<TState, Exception?, string> formatter)
+        {
+            if (eventId.Id == 2012)
+            {
+                cancellation.Cancel();
+            }
+        }
     }
 }

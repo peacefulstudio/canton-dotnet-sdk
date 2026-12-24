@@ -154,9 +154,9 @@ public class ExerciseResultProjectionTests
     {
         var tx = TransactionWith(Exercised("contract-1", "GetCount", new DamlInt64(99), packageName: "gauge"));
 
-        var act = () => tx.ProjectChoiceResult(GetCount, "contract-1");
+        var outcome = tx.ProjectChoiceResult(GetCount, "contract-1");
 
-        act.Should().Throw<InvalidOperationException>();
+        outcome.Should().BeOfType<ExerciseOutcome<long>.CommittedUndecodable>().Which.UpdateId.Should().Be("update-7");
     }
 
     [Theory]
@@ -166,9 +166,9 @@ public class ExerciseResultProjectionTests
     {
         var tx = TransactionWith(Exercised("contract-1", "GetCount", new DamlInt64(99), packageName: packageName));
 
-        var act = () => tx.ProjectChoiceResult(GetCount, "contract-1");
+        var outcome = tx.ProjectChoiceResult(GetCount, "contract-1");
 
-        act.Should().Throw<InvalidOperationException>();
+        outcome.Should().BeOfType<ExerciseOutcome<long>.CommittedUndecodable>().Which.UpdateId.Should().Be("update-7");
     }
 
     [Fact]
@@ -177,9 +177,9 @@ public class ExerciseResultProjectionTests
         var other = new Identifier("pkg-v1", "Test.Oracle", "Gauge");
         var tx = TransactionWith(Exercised("contract-1", "GetCount", new DamlInt64(99), templateId: other));
 
-        var act = () => tx.ProjectChoiceResult(GetCount, "contract-1");
+        var outcome = tx.ProjectChoiceResult(GetCount, "contract-1");
 
-        act.Should().Throw<InvalidOperationException>();
+        outcome.Should().BeOfType<ExerciseOutcome<long>.CommittedUndecodable>().Which.UpdateId.Should().Be("update-7");
     }
 
     [Fact]
@@ -188,9 +188,9 @@ public class ExerciseResultProjectionTests
         var other = new Identifier("pkg-v1", "Other.Oracle", "Oracle");
         var tx = TransactionWith(Exercised("contract-1", "GetCount", new DamlInt64(99), templateId: other));
 
-        var act = () => tx.ProjectChoiceResult(GetCount, "contract-1");
+        var outcome = tx.ProjectChoiceResult(GetCount, "contract-1");
 
-        act.Should().Throw<InvalidOperationException>();
+        outcome.Should().BeOfType<ExerciseOutcome<long>.CommittedUndecodable>().Which.UpdateId.Should().Be("update-7");
     }
 
     [Fact]
@@ -214,9 +214,9 @@ public class ExerciseResultProjectionTests
         var sameNameElsewhere = new Identifier("pkg-v2", "Test.Oracle", "Quotable");
         var tx = TransactionWith(Exercised("contract-1", "Quote", new DamlInt64(99), interfaceId: sameNameElsewhere));
 
-        var act = () => tx.ProjectChoiceResult(choice, "contract-1");
+        var outcome = tx.ProjectChoiceResult(choice, "contract-1");
 
-        act.Should().Throw<InvalidOperationException>();
+        outcome.Should().BeOfType<ExerciseOutcome<long>.CommittedUndecodable>().Which.UpdateId.Should().Be("update-7");
     }
 
     [Fact]
@@ -226,9 +226,9 @@ public class ExerciseResultProjectionTests
         var sameNameOnTheTemplate = new Identifier("pkg-v1", "Test.Oracle", "Quotable");
         var tx = TransactionWith(Exercised("contract-1", "Quote", new DamlInt64(99), templateId: sameNameOnTheTemplate));
 
-        var act = () => tx.ProjectChoiceResult(choice, "contract-1");
+        var outcome = tx.ProjectChoiceResult(choice, "contract-1");
 
-        act.Should().Throw<InvalidOperationException>();
+        outcome.Should().BeOfType<ExerciseOutcome<long>.CommittedUndecodable>().Which.UpdateId.Should().Be("update-7");
     }
 
     [Fact]
@@ -238,9 +238,9 @@ public class ExerciseResultProjectionTests
         var otherInterface = new Identifier("pkg-v1", "Test.Oracle", "Gaugeable");
         var tx = TransactionWith(Exercised("contract-1", "Quote", new DamlInt64(99), interfaceId: otherInterface));
 
-        var act = () => tx.ProjectChoiceResult(choice, "contract-1");
+        var outcome = tx.ProjectChoiceResult(choice, "contract-1");
 
-        act.Should().Throw<InvalidOperationException>();
+        outcome.Should().BeOfType<ExerciseOutcome<long>.CommittedUndecodable>().Which.UpdateId.Should().Be("update-7");
     }
 
     [Fact]
@@ -293,13 +293,16 @@ public class ExerciseResultProjectionTests
     }
 
     [Fact]
-    public void ProjectChoiceResult_throws_the_pinned_diagnostic_when_the_transaction_has_no_exercised_event()
+    public void ProjectChoiceResult_reports_the_pinned_diagnostic_as_CommittedUndecodable_when_the_transaction_has_no_exercised_event()
     {
         var tx = TransactionWith();
 
-        var act = () => tx.ProjectChoiceResult(GetCount, "contract-1");
+        var outcome = tx.ProjectChoiceResult(GetCount, "contract-1");
 
-        act.Should().Throw<InvalidOperationException>().WithMessage(
+        var undecodable = outcome.Should().BeOfType<ExerciseOutcome<long>.CommittedUndecodable>().Subject;
+        undecodable.UpdateId.Should().Be("update-7");
+        undecodable.SourceException.Should().BeNull();
+        undecodable.Message.Should().Be(
             "Submission succeeded but no 'GetCount' exercise on contract 'contract-1' was recorded on transaction update-7. " +
             "The transaction returned for this submission carries no exercised event for it. " +
             "Either a custom ILedgerWriter did not project the transaction's exercised events into TransactionResult.ExercisedEvents, " +
@@ -308,13 +311,15 @@ public class ExerciseResultProjectionTests
     }
 
     [Fact]
-    public void ProjectChoiceResult_throws_the_pinned_diagnostic_without_an_update_id_when_the_transaction_declares_an_empty_one()
+    public void ProjectChoiceResult_reports_the_pinned_diagnostic_without_an_update_id_when_the_transaction_declares_an_empty_one()
     {
         var tx = TransactionWithUpdateId("");
 
-        var act = () => tx.ProjectChoiceResult(GetCount, "contract-1");
+        var outcome = tx.ProjectChoiceResult(GetCount, "contract-1");
 
-        act.Should().Throw<InvalidOperationException>().WithMessage(
+        var undecodable = outcome.Should().BeOfType<ExerciseOutcome<long>.CommittedUndecodable>().Subject;
+        undecodable.UpdateId.Should().BeNull();
+        undecodable.Message.Should().Be(
             "Submission succeeded but no 'GetCount' exercise on contract 'contract-1' was recorded on a transaction that declares no update id. " +
             "The transaction returned for this submission carries no exercised event for it. " +
             "Either a custom ILedgerWriter did not project the transaction's exercised events into TransactionResult.ExercisedEvents, " +
@@ -323,14 +328,14 @@ public class ExerciseResultProjectionTests
     }
 
     [Fact]
-    public void ProjectChoiceResult_throws_when_only_other_contracts_were_exercised()
+    public void ProjectChoiceResult_reports_CommittedUndecodable_when_only_other_contracts_were_exercised()
     {
         var tx = TransactionWith(Exercised("other-contract", "GetCount", new DamlInt64(99)));
 
-        var act = () => tx.ProjectChoiceResult(GetCount, "contract-1");
+        var outcome = tx.ProjectChoiceResult(GetCount, "contract-1");
 
-        act.Should().Throw<InvalidOperationException>()
-            .WithMessage("Submission succeeded but no 'GetCount' exercise on contract 'contract-1' was recorded on transaction update-7. *");
+        outcome.Should().BeOfType<ExerciseOutcome<long>.CommittedUndecodable>().Which.Message
+            .Should().StartWith("Submission succeeded but no 'GetCount' exercise on contract 'contract-1' was recorded on transaction update-7. ");
     }
 
     [Fact]

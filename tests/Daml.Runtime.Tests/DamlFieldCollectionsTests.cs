@@ -134,4 +134,29 @@ public class DamlFieldCollectionsTests
         DamlFieldCollections.Hash((IReadOnlyList<string>?)null).Should().Be(0);
         DamlFieldCollections.Hash((IReadOnlyDictionary<string, string>?)null).Should().Be(0);
     }
+
+    [Fact]
+    public void Equal_on_dictionaries_is_symmetric_when_the_key_comparers_differ()
+    {
+        IReadOnlyDictionary<string, long> caseInsensitive =
+            new Dictionary<string, long>(StringComparer.OrdinalIgnoreCase) { ["a"] = 1 };
+        IReadOnlyDictionary<string, long> ordinal = new Dictionary<string, long> { ["A"] = 1 };
+
+        var forward = DamlFieldCollections.Equal(caseInsensitive, ordinal);
+        var backward = DamlFieldCollections.Equal(ordinal, caseInsensitive);
+
+        backward.Should().Be(forward);
+        forward.Should().BeFalse("the keys \"a\" and \"A\" are two different Daml Text values");
+    }
+
+    [Fact]
+    public void Equal_on_dictionaries_still_holds_for_equal_entries_under_different_key_comparers()
+    {
+        IReadOnlyDictionary<string, long> caseInsensitive =
+            new Dictionary<string, long>(StringComparer.OrdinalIgnoreCase) { ["a"] = 1 };
+        IReadOnlyDictionary<string, long> ordinal = new Dictionary<string, long> { ["a"] = 1 };
+
+        DamlFieldCollections.Equal(caseInsensitive, ordinal).Should().BeTrue();
+        DamlFieldCollections.Equal(ordinal, caseInsensitive).Should().BeTrue();
+    }
 }

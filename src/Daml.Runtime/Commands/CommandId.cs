@@ -23,6 +23,11 @@ namespace Daml.Runtime.Commands;
 /// <see cref="string"/>; project an optional wire field through <see cref="FromWire"/>,
 /// which returns <see langword="null"/> for an absent value.
 /// </para>
+/// <para>
+/// Only null, empty and whitespace-only ids are rejected here. The Ledger API requires a valid
+/// <c>LedgerString</c> (a bounded length and a restricted character set), and the participant
+/// owns that check: an id outside it is accepted by this type and refused when it is submitted.
+/// </para>
 /// </remarks>
 [JsonConverter(typeof(CommandIdJsonConverter))]
 public readonly record struct CommandId

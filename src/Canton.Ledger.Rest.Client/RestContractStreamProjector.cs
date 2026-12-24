@@ -56,10 +56,20 @@ internal static partial class RestContractStreamProjector
     }
 
     public static RuntimeDisclosedContract? DisclosureOf(
-        GetEventsByContractIdResponse response, ILogger? logger = null, bool logContractId = false) =>
-        response.Archived is not null
-            ? null
-            : DisclosureOf(response.Created?.CreatedEvent, wireSynchronizerId: null, logger, logContractId);
+        GetEventsByContractIdResponse response, ILogger? logger = null, bool logContractId = false)
+    {
+        if (response.Archived is not null)
+        {
+            return null;
+        }
+
+        var created = response.Created?.CreatedEvent;
+        if (created is not null)
+        {
+            RestWireConversions.RequireNonBlankIdentifiers(created);
+        }
+        return DisclosureOf(created, wireSynchronizerId: null, logger, logContractId);
+    }
 
     private static RuntimeDisclosedContract? DisclosureOf(
         WireCreatedEvent? createdEvent, string? wireSynchronizerId, ILogger? logger, bool logContractId)
@@ -86,7 +96,7 @@ internal static partial class RestContractStreamProjector
 
         return new RuntimeDisclosedContract(
             MalformedResponse.RequireContractId(created.ContractId, "a created event"),
-            RestWireConversions.ToRuntimeIdentifier(templateId),
+            RestWireConversions.ToUnvalidatedIdentifier(templateId),
             blob.AsMemory(0, blobLength))
         {
             SynchronizerId = StreamEventClassifier.Synchronizer(wireSynchronizerId),

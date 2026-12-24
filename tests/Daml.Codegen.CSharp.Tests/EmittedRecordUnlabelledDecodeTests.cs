@@ -68,7 +68,6 @@ public class EmittedRecordUnlabelledDecodeTests
             Version = new Version(1, 0, 0),
             LfVersion = "2.1",
             Modules = [module],
-            DependencyReferences = [],
         };
 
         var dar = new DarModel { MainPackage = package, Dependencies = [] };

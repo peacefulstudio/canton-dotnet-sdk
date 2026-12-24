@@ -11,6 +11,34 @@
     <Compile Include="..\Shared\Roslyn\*.cs" Link="Shared\%(Filename)%(Extension)" />
   </ItemGroup>
 
+  <PropertyGroup>
+    <RuntimeFloorVersion>0.8.4</RuntimeFloorVersion>
+    <FloorRuntimeIsPublished Condition="$([MSBuild]::VersionLessThanOrEquals('$(RuntimeFloorVersion)', '$(PackageValidationBaselineVersion)'))">true</FloorRuntimeIsPublished>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <AssemblyAttribute Include="System.Reflection.AssemblyMetadataAttribute">
+      <_Parameter1>FloorRuntimeIsPublished</_Parameter1>
+      <_Parameter2>$(FloorRuntimeIsPublished)</_Parameter2>
+    </AssemblyAttribute>
+  </ItemGroup>
+
+  <ItemGroup Condition="'$(FloorRuntimeIsPublished)' == 'true'">
+    <PackageDownload Include="Daml.Runtime" Version="[$(RuntimeFloorVersion)]" />
+    <PackageDownload Include="Daml.Ledger.Abstractions" Version="[$(RuntimeFloorVersion)]" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Compile Remove="RuntimeCompatibility\**\*.cs" />
+    <None Remove="RuntimeCompatibility\**\*" />
+    <Content Include="RuntimeCompatibility\**\*" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+  <ItemGroup Condition="'$(FloorRuntimeIsPublished)' == 'true'">
+    <Content Include="$([MSBuild]::EnsureTrailingSlash('$(NuGetPackageRoot)'))daml.runtime/$(RuntimeFloorVersion)/lib/net10.0/Daml.Runtime.dll" Link="RuntimeCompatibility\FloorRuntime\Daml.Runtime.dll" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="$([MSBuild]::EnsureTrailingSlash('$(NuGetPackageRoot)'))daml.ledger.abstractions/$(RuntimeFloorVersion)/lib/net10.0/Daml.Ledger.Abstractions.dll" Link="RuntimeCompatibility\FloorRuntime\Daml.Ledger.Abstractions.dll" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
   <ItemGroup>
     <PackageReference Include="NSubstitute" />
     <PackageReference Include="Microsoft.CodeAnalysis.CSharp" />

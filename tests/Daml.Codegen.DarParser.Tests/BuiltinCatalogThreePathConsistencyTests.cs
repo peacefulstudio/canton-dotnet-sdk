@@ -212,7 +212,6 @@ public sealed class BuiltinCatalogThreePathConsistencyTests
                     Interfaces = [],
                 },
             ],
-            DependencyReferences = [],
         },
         Dependencies = [],
     };

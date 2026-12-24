@@ -98,7 +98,7 @@ public abstract record AcsSnapshotEntry<T>
     /// <see cref="UnclassifiedKind.Unknown"/>, and <c>null</c> for every enumerated reason, so
     /// a consumer never sees a stale descriptor attached to a named kind.</param>
     /// <exception cref="ArgumentException"><paramref name="Kind"/> is
-    /// <see cref="UnclassifiedKind.Unknown"/> with a <c>null</c> <paramref name="RawKind"/>, or
+    /// <see cref="UnclassifiedKind.Unknown"/> with a <c>null</c> or blank <paramref name="RawKind"/>, an undefined <paramref name="Kind"/>, or
     /// an enumerated <paramref name="Kind"/> with a non-<c>null</c> <paramref name="RawKind"/>.</exception>
     public sealed record Unclassified(
         LedgerOffset? Offset,
@@ -119,7 +119,7 @@ public abstract record AcsSnapshotEntry<T>
         /// by a <c>with</c> expression.
         /// </summary>
         public string? RawKind { get; } = UnclassifiedRawKind.Validated(
-            Kind, RawKind, UnclassifiedRawKind.SnapshotRowSubject, nameof(RawKind));
+            Kind, RawKind, UnclassifiedRawKind.SnapshotRowSubject, nameof(Kind), nameof(RawKind));
 
         /// <summary>
         /// The id of the contract the row stands for, as the transport reported it, so a

@@ -51,8 +51,9 @@ Entries (default: all):
   conformance      src/Daml.Codegen.Testing.Conformance/Generated, one folder per
                    Daml module of every shipped fixture: ${SHIPPED_PACKAGES[*]}
   live-conformance tests/Canton.Ledger.Testing.LiveConformance/Generated, the probe
-                   template and kit interface bindings the live conformance run seeds (emitter, from
-                   conformance/conformancekit and conformance/conformanceprobe)
+                   template and kit interface bindings the live conformance run seeds, and the Daml-LF 2.2
+                   and 2.4 bindings the live target round trips use (emitter, from conformance/conformancekit,
+                   conformance/conformanceprobe, conformance/nonserializable and conformance/lf24)
   determinism      tests/determinism/shas/ pins of the richtypes pipeline
   runtime-stdlib  src/Daml.Runtime/Stdlib/Generated, the stdlib bindings the DAR
                    decoder generates from conformance/stable-packages
@@ -108,9 +109,10 @@ QUICKSTART_GENERATED_REL="samples/QuickstartExample/Generated"
 CONFORMANCE_GENERATED_REL="src/Daml.Codegen.Testing.Conformance/Generated"
 CONFORMANCE_ROOT_NAMESPACE="Daml.Codegen.Testing.Conformance"
 CONFORMANCE_ROOT_NAMESPACE_PATH="${CONFORMANCE_ROOT_NAMESPACE//.//}"
-LIVE_CONFORMANCE_DARS_REL=(conformance/conformancekit/conformancekit.dar conformance/conformanceprobe/conformanceprobe.dar)
+LIVE_CONFORMANCE_DARS_REL=(conformance/conformancekit/conformancekit.dar conformance/conformanceprobe/conformanceprobe.dar conformance/nonserializable/nonserializable.dar conformance/lf24/lf24.dar)
 LIVE_CONFORMANCE_GENERATED_REL="tests/Canton.Ledger.Testing.LiveConformance/Generated"
 LIVE_CONFORMANCE_PACKAGES=(conformancekit conformanceprobe)
+LIVE_TARGET_PACKAGES=(nonserializable lf24)
 DETERMINISM_DAR_REL="conformance/richtypes/richtypes.dar"
 DETERMINISM_SHAS_REL="tests/determinism/shas"
 EMITTER_PROJECT_REL="src/Daml.Codegen.CSharp.Cli"
@@ -204,6 +206,8 @@ rebuild_dar() {
 
   if [[ " ${LIVE_CONFORMANCE_PACKAGES[*]} " == *" $package "* ]]; then
     write_args=(write --only live-conformance)
+  elif [[ " ${LIVE_TARGET_PACKAGES[*]} " == *" $package "* ]]; then
+    write_args=(write --only live-conformance --snapshot "$package")
   else
     write_args=(write --only conformance --package "$package")
   fi

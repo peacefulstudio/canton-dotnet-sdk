@@ -449,8 +449,18 @@ public interface ICantonLedgerClient : ILedgerClient
     /// the condition is self-clearing: <c>STALE_STREAM_AUTHORIZATION</c> resolves on a fresh stream,
     /// or fails with an explicit authentication or permission denial, while a fault the participant
     /// will report again — a window the participant answered with <c>413</c>, say — reproduces
-    /// itself on the next call. The client retries none of them; reading the code is how a caller
-    /// tells the two apart.
+    /// itself on the next call. The client never reopens the stream for you; reading the code is how a
+    /// caller tells the two apart.
+    /// </para>
+    /// <para>
+    /// The transports differ in what happens before such an ending. The gRPC client never retries a
+    /// stream, so a transient fault such as a participant restart ends it at once. The JSON Ledger API
+    /// client reads the stream as a series of windows and, when its <c>Retry</c> option is enabled,
+    /// re-sends a window request whose connection was refused, reset or failed DNS before any response,
+    /// with the same begin offset, so nothing is skipped or repeated and a brief restart can pass
+    /// unnoticed. Every other window failure ends the stream, as on gRPC: a status-code answer, a
+    /// body that fails after its headers arrived, a failing token provider, and the named
+    /// <c>HttpClient</c>'s own timeout, the only bound on a window that never answers.
     /// </para>
     /// </remarks>
     /// <param name="submitter">The parties whose completions the stream carries.</param>

@@ -15,6 +15,7 @@ namespace CollectionOptionals;
 /// <summary>
 /// Generated from Daml variant OptionalCollectionVariant
 /// </summary>
+[global::Daml.Runtime.Data.DamlEntityAttribute(global::CollectionOptionals.DamlPackage.Id, "CollectionOptionals", "OptionalCollectionVariant")]
 [global::System.Text.Json.Serialization.JsonConverter(typeof(global::Daml.Runtime.Serialization.DamlVariantJsonConverterFactory))]
 public abstract record OptionalCollectionVariant : global::Daml.Runtime.Data.IDamlVariant<OptionalCollectionVariant>
 {

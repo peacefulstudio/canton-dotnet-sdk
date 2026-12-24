@@ -20,7 +20,6 @@ public static class TestPackages
             Version = new Version(1, 0, 0),
             LfVersion = "2.1",
             Modules = modules,
-            DependencyReferences = [],
         };
 
     /// <summary>The <c>daml-prim</c> stdlib package, so a ref into it resolves to the mapped runtime type.</summary>

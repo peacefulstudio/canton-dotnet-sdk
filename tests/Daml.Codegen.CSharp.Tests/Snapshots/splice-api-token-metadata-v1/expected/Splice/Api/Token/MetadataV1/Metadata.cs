@@ -15,6 +15,7 @@ namespace Splice.Api.Token.MetadataV1;
 /// <summary>
 /// Generated from Daml record Metadata
 /// </summary>
+[global::Daml.Runtime.Data.DamlEntityAttribute(global::Splice.Api.Token.MetadataV1.DamlPackage.Id, "Splice.Api.Token.MetadataV1", "Metadata")]
 public sealed record Metadata(
     global::System.Collections.Generic.IReadOnlyDictionary<string, string> Values
 ) : global::Daml.Runtime.Data.IDamlRecord<Metadata>

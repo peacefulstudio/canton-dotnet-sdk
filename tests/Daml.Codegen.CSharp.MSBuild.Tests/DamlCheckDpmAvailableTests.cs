@@ -148,42 +148,36 @@ public class DamlCheckDpmAvailableTests : IDisposable
     }
 
     [Fact]
-    public void DamlCheckDpmAvailable_jdk_missing_fails_the_build_with_actionable_guidance()
+    public void DamlCheckDpmAvailable_passes_without_java_on_path_because_the_bundle_does_its_own_java_lookup()
     {
         _fx.SeedFakeToolsDir(_toolsDir, includeDpm: true, includeJava: false);
         WriteConsumer();
 
-        var env = new Dictionary<string, string?> { ["PATH"] = MsBuildProcessRunner.BuildPath(_toolsDir, "java") };
+        var env = new Dictionary<string, string?> { ["PATH"] = MsBuildProcessRunner.BuildPath(_toolsDir, "java"), ["JAVA_HOME"] = null };
         var (exit, stdout, stderr) = MsBuildProcessRunner.RunDotnetBuild(
             _tempDir, "--target DamlCheckDpmAvailable --verbosity minimal", env);
 
-        exit.Should().NotBe(0, $"the build must fail when no JDK is on PATH.\nSTDOUT:\n{stdout}\nSTDERR:\n{stderr}");
-        (stdout + stderr).Should().Contain("No JDK was found on PATH",
-            $"the error must name the actual problem.\nSTDOUT:\n{stdout}\nSTDERR:\n{stderr}");
-        (stdout + stderr).Should().Contain("<DamlCodegenMode>Standalone</DamlCodegenMode>",
-            "the error must point at the JDK-free mode this same package ships");
-        (stdout + stderr).Should().NotContain("Daml.Codegen.CSharp.MSBuild.Standalone",
-            "no separate Standalone package exists to install");
+        exit.Should().Be(0, $"dpm codegen-cs looks up Java itself, JAVA_HOME first, so the adapter must not require java on PATH.\nSTDOUT:\n{stdout}\nSTDERR:\n{stderr}");
+        (stdout + stderr).Should().NotContain("No JDK was found");
     }
 
     [Fact]
-    public void DamlCheckDpmAvailable_jdk_missing_is_still_diagnosed_when_the_jdk_shared_a_directory_with_the_shell()
+    public void DamlCheckDpmAvailable_passes_with_java_only_under_java_home()
     {
         _fx.SeedFakeToolsDir(_toolsDir, includeDpm: true, includeJava: false);
+        var javaHome = Path.Combine(_tempDir, "jdk home");
+        _fx.SeedFakeToolsDir(Path.Combine(javaHome, "bin"), includeDpm: false, includeJava: true);
         WriteConsumer();
 
-        var env = new Dictionary<string, string?> { ["PATH"] = MsBuildProcessRunner.BuildPath(_toolsDir, "java", "sh") };
+        var env = new Dictionary<string, string?> { ["PATH"] = MsBuildProcessRunner.BuildPath(_toolsDir, "java"), ["JAVA_HOME"] = javaHome };
         var (exit, stdout, stderr) = MsBuildProcessRunner.RunDotnetBuild(
             _tempDir, "--target DamlCheckDpmAvailable --verbosity minimal", env);
 
-        exit.Should().NotBe(0, $"the build must fail when no JDK is on PATH.\nSTDOUT:\n{stdout}\nSTDERR:\n{stderr}");
-        (stdout + stderr).Should().Contain("No JDK was found on PATH",
-            "on a merged-/usr Linux the JDK and sh are both /usr/bin entries, so hiding java hides the interpreter " +
-            $"Exec starts; the adapter must still reach its own diagnostic rather than report MSB6003.\nSTDOUT:\n{stdout}\nSTDERR:\n{stderr}");
+        exit.Should().Be(0, $"a JDK reachable only through JAVA_HOME is one dpm codegen-cs uses, so the adapter must not refuse it.\nSTDOUT:\n{stdout}\nSTDERR:\n{stderr}");
     }
 
     [Fact]
-    public void DamlCheckDpmAvailable_dpm_and_jdk_available_passes_the_check()
+    public void DamlCheckDpmAvailable_dpm_available_passes_the_check()
     {
         _fx.SeedFakeToolsDir(_toolsDir);
         WriteConsumer();
@@ -192,7 +186,7 @@ public class DamlCheckDpmAvailableTests : IDisposable
         var (exit, stdout, stderr) = MsBuildProcessRunner.RunDotnetBuild(
             _tempDir, "--target DamlCheckDpmAvailable --verbosity minimal", env);
 
-        exit.Should().Be(0, $"dpm >= 1.0.20 and a JDK are both on PATH; the check must pass.\nSTDOUT:\n{stdout}\nSTDERR:\n{stderr}");
+        exit.Should().Be(0, $"dpm >= 1.0.20 is on PATH; the check must pass.\nSTDOUT:\n{stdout}\nSTDERR:\n{stderr}");
     }
 
     [Fact]

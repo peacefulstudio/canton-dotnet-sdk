@@ -14,7 +14,8 @@ import scala.util.Try
   *
   * Reads a Daml `.dar` archive using `daml-lf-archive`, translates it via
   * [[AstToIntermediate]], and writes an `IntermediateDar` protobuf message
-  * to the output path supplied on the command line. The default path is
+  * to the output path supplied on the command line, or to stdout under
+  * `--stdout`. The default path is
   * full-decode + static party-expression analysis ([[FullDecoder]] +
   * [[PartyExpressionAnalyzer]] + [[PartyAnalyses]]), with
   * [[SignatureErasure]] applied after analysis so the proto carries only
@@ -31,9 +32,11 @@ import scala.util.Try
 object Decode {
 
   private val Usage: String =
-    """Usage: daml-dar-to-proto --dar <path-to.dar> --out <path-to-output.binpb> [--schema-only]
+    """Usage: daml-dar-to-proto --dar <path-to.dar> (--out <path-to-output.binpb> | --stdout) [--schema-only]
       |
       |Options:
+      |  --stdout       Write the proto bytes to stdout instead of a file; every
+      |                 diagnostic stays on stderr.
       |  --schema-only  Opt into the patch-version-insensitive schema-mode decode path.
       |                 The default is full-decode + static party-expression analysis,
       |                 which is patch-version-sensitive but enables typed-actAs codegen.
@@ -80,7 +83,7 @@ object Decode {
     }
 
   /** Reads the DAR at `args.darPath`, translates it to an `IntermediateDar`,
-    * and writes the binary proto to `args.outPath`. Visible for testing.
+    * and writes the binary proto to `args.output`. Visible for testing.
     *
     * `args.schemaOnly == false` (the default) runs full-decode +
     * [[PartyExpressionAnalyzer]] before erasing expression bodies, so
@@ -92,7 +95,7 @@ object Decode {
   def run(args: ParsedArgs): Either[String, Unit] =
     for {
       proto <- guardedDecode(args)(if (args.schemaOnly) decodeSchemaOnly(args) else decodeFull(args))
-      _     <- writeProto(args.outPath, proto)
+      _     <- writeProto(args.output, proto)
     } yield ()
 
   private def guardedDecode(args: ParsedArgs)(decode: => Either[String, IntermediateDar])
@@ -118,7 +121,20 @@ object Decode {
         AstToIntermediate.translate(SignatureErasure.eraseDar(fullDar), analyses, constants)
       }
 
-  private def writeProto(out: Path, proto: IntermediateDar): Either[String, Unit] = {
+  private def writeProto(output: ProtoOutput, proto: IntermediateDar): Either[String, Unit] =
+    output match {
+      case ProtoOutput.File(path) => writeProtoFile(path, proto)
+      case ProtoOutput.Stdout     => writeProtoToStdout(proto)
+    }
+
+  private def writeProtoToStdout(proto: IntermediateDar): Either[String, Unit] = {
+    val stdout = System.out
+    proto.writeTo(stdout)
+    stdout.flush()
+    if (stdout.checkError()) Left("Failed to write proto to stdout") else Right(())
+  }
+
+  private def writeProtoFile(out: Path, proto: IntermediateDar): Either[String, Unit] = {
     try {
       val parent = out.getParent
       if (parent != null) Files.createDirectories(parent)
@@ -176,7 +192,14 @@ object Decode {
     }
 
   /** Parsed command-line arguments. */
-  final case class ParsedArgs(darPath: Path, outPath: Path, schemaOnly: Boolean = false)
+  final case class ParsedArgs(darPath: Path, output: ProtoOutput, schemaOnly: Boolean = false)
+
+  /** Where the proto goes: a file (`--out`) or stdout (`--stdout`). */
+  sealed trait ProtoOutput
+  object ProtoOutput {
+    final case class File(path: Path) extends ProtoOutput
+    case object Stdout extends ProtoOutput
+  }
 
   /** Outcome of parsing CLI args: run with parsed args, print help, or print the version. */
   sealed trait CliCommand
@@ -186,7 +209,7 @@ object Decode {
     case object Version extends CliCommand
   }
 
-  /** Parses `--dar <path> --out <path>` (or `--help` / `--version`) from a
+  /** Parses `--dar <path>` with `--out <path>` or `--stdout` (or `--help` / `--version`) from a
     * list of CLI arguments. `--help` and `--version` are distinct successful
     * outcomes, not errors, so that downstream tooling probing them sees exit
     * code 0; `--help` takes precedence when both are present.
@@ -200,21 +223,25 @@ object Decode {
           remaining: List[String],
           dar: Option[Path],
           out: Option[Path],
+          stdout: Boolean,
           schemaOnly: Boolean,
       ): Either[String, CliCommand] = remaining match {
         case Nil =>
-          (dar, out) match {
-            case (Some(d), Some(o)) => Right(CliCommand.Run(ParsedArgs(d, o, schemaOnly)))
-            case (None, _)          => Left("Missing required argument: --dar")
-            case (_, None)          => Left("Missing required argument: --out")
+          (dar, out, stdout) match {
+            case (_, Some(_), true)       => Left("--out and --stdout are mutually exclusive")
+            case (None, _, _)             => Left("Missing required argument: --dar")
+            case (Some(d), Some(o), _)    => Right(CliCommand.Run(ParsedArgs(d, ProtoOutput.File(o), schemaOnly)))
+            case (Some(d), None, true)    => Right(CliCommand.Run(ParsedArgs(d, ProtoOutput.Stdout, schemaOnly)))
+            case (Some(_), None, false)   => Left("Missing required argument: --out or --stdout")
           }
-        case "--dar" :: value :: rest => loop(rest, Some(Paths.get(value)), out, schemaOnly)
-        case "--out" :: value :: rest => loop(rest, dar, Some(Paths.get(value)), schemaOnly)
-        case "--schema-only" :: rest  => loop(rest, dar, out, schemaOnly = true)
+        case "--dar" :: value :: rest => loop(rest, Some(Paths.get(value)), out, stdout, schemaOnly)
+        case "--out" :: value :: rest => loop(rest, dar, Some(Paths.get(value)), stdout, schemaOnly)
+        case "--stdout" :: rest       => loop(rest, dar, out, stdout = true, schemaOnly)
+        case "--schema-only" :: rest  => loop(rest, dar, out, stdout, schemaOnly = true)
         case ("--dar" | "--out") :: Nil => Left(s"Missing value for ${remaining.head}")
         case other :: _               => Left(s"Unrecognised argument: $other")
       }
-      loop(args, None, None, schemaOnly = false)
+      loop(args, None, None, stdout = false, schemaOnly = false)
     }
   }
 }

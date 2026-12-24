@@ -73,7 +73,6 @@ public class EmittedRecordReferenceCompilesTests
             Version = new Version(1, 0, 0),
             LfVersion = "2.1",
             Modules = [module],
-            DependencyReferences = [],
         };
 
         var dar = new DarModel { MainPackage = package, Dependencies = [] };
@@ -134,7 +133,6 @@ public class EmittedRecordReferenceCompilesTests
             Version = new Version(1, 0, 0),
             LfVersion = "2.1",
             Modules = [module],
-            DependencyReferences = [],
         };
 
         var dar = new DarModel { MainPackage = package, Dependencies = [] };
@@ -190,7 +188,6 @@ public class EmittedRecordReferenceCompilesTests
             Version = new Version(1, 0, 0),
             LfVersion = "2.1",
             Modules = [module],
-            DependencyReferences = [],
         };
 
         var dar = new DarModel { MainPackage = package, Dependencies = [] };
@@ -223,7 +220,6 @@ public class EmittedRecordReferenceCompilesTests
             Version = new Version(1, 0, 0),
             LfVersion = "2.1",
             Modules = [],
-            DependencyReferences = [],
         };
         var resolver = new DarCrossPackageResolver(
             new DarModel { MainPackage = package, Dependencies = [] },
@@ -263,7 +259,6 @@ public class EmittedRecordReferenceCompilesTests
                     Interfaces = [],
                 },
             ],
-            DependencyReferences = [],
         };
 
         var contractIdTimesInt = new DamlTypeApp(
@@ -306,7 +301,6 @@ public class EmittedRecordReferenceCompilesTests
             Version = new Version(1, 0, 0),
             LfVersion = "2.1",
             Modules = [module],
-            DependencyReferences = [],
         };
 
         var dar = new DarModel { MainPackage = package, Dependencies = [stdlibPackage] };

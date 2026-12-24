@@ -1,6 +1,7 @@
 // Copyright 2026 Peaceful Studio OÜ
 // SPDX-License-Identifier: Apache-2.0
 
+using Daml.Runtime.Contracts;
 using Daml.Runtime.Data;
 
 namespace Daml.Runtime.Stdlib;
@@ -39,6 +40,30 @@ public sealed record Tuple2<T1, T2>(T1 _1, T2 _2)
     where T1 : notnull
     where T2 : notnull
 {
+    private readonly T1 _first = EventCollections.RejectNull(_1, nameof(_1), nameof(Tuple2<T1, T2>));
+
+    /// <summary>
+    /// The first component. Guarded at construction and on <c>init</c> against a
+    /// <see langword="null"/> of a reference type.
+    /// </summary>
+    public T1 _1
+    {
+        get => _first;
+        init => _first = EventCollections.RejectNull(value, nameof(_1), nameof(Tuple2<T1, T2>));
+    }
+
+    private readonly T2 _second = EventCollections.RejectNull(_2, nameof(_2), nameof(Tuple2<T1, T2>));
+
+    /// <summary>
+    /// The second component. Guarded at construction and on <c>init</c> against a
+    /// <see langword="null"/> of a reference type.
+    /// </summary>
+    public T2 _2
+    {
+        get => _second;
+        init => _second = EventCollections.RejectNull(value, nameof(_2), nameof(Tuple2<T1, T2>));
+    }
+
     /// <summary>
     /// Compares the components by content: a list or dictionary component is compared by its
     /// entries, not by reference.
@@ -119,6 +144,42 @@ public sealed record Tuple3<T1, T2, T3>(T1 _1, T2 _2, T3 _3)
     where T2 : notnull
     where T3 : notnull
 {
+    private readonly T1 _first = EventCollections.RejectNull(_1, nameof(_1), nameof(Tuple3<T1, T2, T3>));
+
+    /// <summary>
+    /// The first component. Guarded at construction and on <c>init</c> against a
+    /// <see langword="null"/> of a reference type.
+    /// </summary>
+    public T1 _1
+    {
+        get => _first;
+        init => _first = EventCollections.RejectNull(value, nameof(_1), nameof(Tuple3<T1, T2, T3>));
+    }
+
+    private readonly T2 _second = EventCollections.RejectNull(_2, nameof(_2), nameof(Tuple3<T1, T2, T3>));
+
+    /// <summary>
+    /// The second component. Guarded at construction and on <c>init</c> against a
+    /// <see langword="null"/> of a reference type.
+    /// </summary>
+    public T2 _2
+    {
+        get => _second;
+        init => _second = EventCollections.RejectNull(value, nameof(_2), nameof(Tuple3<T1, T2, T3>));
+    }
+
+    private readonly T3 _third = EventCollections.RejectNull(_3, nameof(_3), nameof(Tuple3<T1, T2, T3>));
+
+    /// <summary>
+    /// The third component. Guarded at construction and on <c>init</c> against a
+    /// <see langword="null"/> of a reference type.
+    /// </summary>
+    public T3 _3
+    {
+        get => _third;
+        init => _third = EventCollections.RejectNull(value, nameof(_3), nameof(Tuple3<T1, T2, T3>));
+    }
+
     /// <summary>
     /// Compares the components by content: a list or dictionary component is compared by its
     /// entries, not by reference.

@@ -2,7 +2,7 @@
 
   <PropertyGroup>
     <PackageId>Daml.Codegen.CSharp</PackageId>
-    <Description>C# code generator library for Daml smart contracts. Consumes an IntermediateDar protobuf (see Daml.Codegen.Intermediate) and emits strongly-typed C# bindings.</Description>
+    <Description>C# code generator library for Daml smart contracts. Consumes an IntermediateDar protobuf (see Daml.Codegen.Intermediate) and emits strongly-typed C# bindings. $(TrademarkNotice)</Description>
     <PackageTags>daml;canton;blockchain;smart-contracts;codegen</PackageTags>
     <PackageReadmeFile>README.md</PackageReadmeFile>
   </PropertyGroup>

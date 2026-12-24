@@ -23,6 +23,21 @@ internal enum DiscardIntent
     AcceptNoneWithoutOperation,
 }
 
+/// <summary>
+/// The one place the throwing faces turn a non-success <see cref="ExerciseOutcome{T}"/> into an exception.
+/// </summary>
+/// <remarks>
+/// A cancelled token decides one case. When <c>ExerciseAsync</c> (with or without a result),
+/// <c>CreateOneByExerciseAsync</c> or <c>CreateManyByExerciseAsync</c> unwraps an
+/// <see cref="ExerciseOutcome{T}.InfraError"/> and the caller's token is already cancelled, the call throws a bare
+/// <see cref="OperationCanceledException"/>: no <see cref="LedgerOperationException"/>, so neither the
+/// <c>CommandId</c>, the <see cref="TransportStatus"/> nor the <see cref="CommitState.Unknown"/> commit state
+/// reaches the caller. A caller who may need to recover the submission after cancelling keeps the
+/// <c>CommandId</c> it passed in, or calls the <c>Try*</c> method and reads the outcome. <c>OneOrThrow</c> takes no
+/// token and always throws the <see cref="LedgerOperationException"/>, as does any unwrap bound to an operation.
+/// A <see cref="ExerciseOutcome{T}.DamlError"/> and a <see cref="ExerciseOutcome{T}.CommittedUndecodable"/> are
+/// never replaced by the cancellation.
+/// </remarks>
 internal static class OutcomeUnwrapPolicy
 {
     internal const string OperationDataKey = "Canton.Ledger.Operation";

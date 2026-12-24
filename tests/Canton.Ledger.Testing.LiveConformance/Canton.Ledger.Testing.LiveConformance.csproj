@@ -16,6 +16,7 @@
 
   <ItemGroup>
     <PackageReference Include="xunit.v3.extensibility.core" />
+    <PackageReference Include="xunit.v3.assert" />
     <PackageReference Include="Peaceful.Canton.Localnet.Testing" />
   </ItemGroup>
 
@@ -34,6 +35,8 @@
 
   <ItemGroup>
     <EmbeddedResource Include="..\..\conformance\conformanceprobe\conformanceprobe.dar" LogicalName="conformanceprobe.dar" />
+    <EmbeddedResource Include="..\..\conformance\nonserializable\nonserializable.dar" LogicalName="nonserializable.dar" />
+    <EmbeddedResource Include="..\..\conformance\lf24\lf24.dar" LogicalName="lf24.dar" />
   </ItemGroup>
 
 </Project>

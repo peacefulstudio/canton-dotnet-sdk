@@ -81,15 +81,17 @@ public class TryInspectAsyncTests
     }
 
     [Fact]
-    public async Task TryInspectAsync_throws_when_the_transaction_carries_no_exercised_event()
+    public async Task TryInspectAsync_returns_CommittedUndecodable_when_the_transaction_carries_no_exercised_event()
     {
         using var client = ClientCommitting();
 
-        var act = () => Target.TryInspectAsync(client, Argument, Alice,
+        var outcome = await Target.TryInspectAsync(client, Argument, Alice,
             cancellationToken: TestContext.Current.CancellationToken);
 
-        (await act.Should().ThrowAsync<InvalidOperationException>())
-            .WithMessage("Submission succeeded but no 'Inspect' exercise on contract 'offer-cid' was recorded on transaction upd-inspect. " +
+        var undecodable = outcome.Should().BeOfType<ExerciseOutcome<long>.CommittedUndecodable>().Subject;
+        undecodable.UpdateId.Should().Be("upd-inspect");
+        undecodable.Message.Should().Be(
+            "Submission succeeded but no 'Inspect' exercise on contract 'offer-cid' was recorded on transaction upd-inspect. " +
                 "The transaction returned for this submission carries no exercised event for it. " +
                 "Either a custom ILedgerWriter did not project the transaction's exercised events into TransactionResult.ExercisedEvents, " +
                 "or the transaction was requested in a shape without exercised events (ACS_DELTA); " +

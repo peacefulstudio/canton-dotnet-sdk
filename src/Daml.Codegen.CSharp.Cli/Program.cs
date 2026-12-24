@@ -28,12 +28,30 @@ internal static partial class Program
     /// </summary>
     internal static RootCommand BuildRootCommand()
     {
-        var rootCommand = new RootCommand("Generate C# code from an IntermediateDar proto");
+        var rootCommand = new RootCommand("Generate C# code from a DAR or an IntermediateDar proto");
 
-        var intermediateOption = new Option<FileInfo>("--intermediate")
+        var darOption = new Option<FileInfo?>("--dar")
         {
-            Description = "Path to an IntermediateDar proto file produced by the JVM helper.",
-            Required = true
+            Description = "Path to a .dar to generate from, decoded by Daml.Codegen.DarParser.Cli from this emitter's folder in its own process; no intermediate file is written."
+        };
+        darOption.Validators.Add(result =>
+        {
+            var value = result.GetValueOrDefault<FileInfo?>();
+            if (value is not null && !value.Exists)
+            {
+                result.AddError($"DAR not found: {value.FullName}");
+            }
+        });
+
+        var jvmHelperOption = new Option<FileInfo?>("--jvm-helper")
+        {
+            Description = "Decode --dar with this JVM helper jar instead, on the Java of JAVA_HOME or PATH (the dpm codegen-cs route).",
+            Hidden = true
+        };
+
+        var intermediateOption = new Option<FileInfo?>("--intermediate")
+        {
+            Description = "Path to an IntermediateDar proto file produced by dar2intermediate or the JVM helper."
         };
         intermediateOption.Validators.Add(result =>
         {
@@ -107,7 +125,16 @@ internal static partial class Program
         {
             Description = "Version of Daml.Runtime package to reference"
         };
-        RequireNonEmptyWhenSpecified(runtimeVersionOption, "version string", "1.2.3");
+        RequireNonEmptyWhenSpecified(runtimeVersionOption, "version string", RuntimeCompatibility.MinimumRuntimeVersion);
+        runtimeVersionOption.Validators.Add(result =>
+        {
+            var value = result.GetValue(runtimeVersionOption);
+            if (!string.IsNullOrWhiteSpace(value) && RuntimeCompatibility.ExcludesRuntime(value))
+            {
+                var floor = Version.Parse(RuntimeCompatibility.MinimumRuntimeVersion);
+                result.AddError($"--runtime-version '{value}' cannot compile the generated code, which requires Daml.Runtime and Daml.Ledger.Abstractions {floor} or later in the {floor.Major}.{floor.Minor} line. Raise it, or omit the option to reference the generator's own version.");
+            }
+        });
 
         var emitterCounterOption = new Option<int>("--emitter-counter")
         {
@@ -170,6 +197,8 @@ internal static partial class Program
         };
         RequireNonEmptyWhenSpecified(repositoryUrlOption, "URL", "https://github.com/acme/widgets");
 
+        rootCommand.Options.Add(darOption);
+        rootCommand.Options.Add(jvmHelperOption);
         rootCommand.Options.Add(intermediateOption);
         rootCommand.Options.Add(outputOption);
         rootCommand.Options.Add(namespaceOption);
@@ -186,11 +215,28 @@ internal static partial class Program
         rootCommand.Options.Add(packageLicenseOption);
         rootCommand.Options.Add(versionSuffixOption);
         rootCommand.Options.Add(repositoryUrlOption);
+        rootCommand.Validators.Add(result =>
+        {
+            var hasDar = result.GetValue(darOption) is not null;
+            var hasIntermediate = result.GetValue(intermediateOption) is not null;
+            if (hasDar && hasIntermediate)
+            {
+                result.AddError("--dar and --intermediate are mutually exclusive: give a .dar with --dar, or an IntermediateDar proto with --intermediate.");
+            }
+            else if (!hasDar && !hasIntermediate)
+            {
+                result.AddError("Give --dar <file.dar> or --intermediate <file.binpb>.");
+            }
+            if (!hasDar && result.GetValue(jvmHelperOption) is not null)
+            {
+                result.AddError("--jvm-helper needs --dar.");
+            }
+        });
 
         Func<ParseResult, CancellationToken, Task<int>> action = (parseResult, cancellationToken) =>
             RunCodegen(
                 new CodegenArgs(
-                    IntermediateFile: parseResult.GetValue(intermediateOption)!,
+                    IntermediateFile: parseResult.GetValue(intermediateOption),
                     OutputDirectory: parseResult.GetValue(outputOption)!,
                     NamespacePrefix: parseResult.GetValue(namespaceOption),
                     Verbosity: parseResult.GetValue(verbosityOption),
@@ -205,7 +251,9 @@ internal static partial class Program
                     CodegenVersion: parseResult.GetValue(codegenVersionOption),
                     PackageLicenseExpression: parseResult.GetValue(packageLicenseOption)!,
                     VersionSuffix: parseResult.GetValue(versionSuffixOption),
-                    RepositoryUrl: parseResult.GetValue(repositoryUrlOption)),
+                    RepositoryUrl: parseResult.GetValue(repositoryUrlOption),
+                    DarFile: parseResult.GetValue(darOption),
+                    JvmHelperJar: parseResult.GetValue(jvmHelperOption)),
                 cancellationToken);
         rootCommand.SetAction(action);
 
@@ -241,13 +289,18 @@ internal static partial class Program
                 LogCreatedOutputDirectory(logger, args.OutputDirectory.FullName);
             }
 
-            await GenerateFromIntermediate(args.IntermediateFile, args, logger, cancellationToken).ConfigureAwait(false);
+            await GenerateFromIntermediate(args, logger, cancellationToken).ConfigureAwait(false);
             return 0;
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
             LogCanceled(logger, args.OutputDirectory.FullName);
             return 130;
+        }
+        catch (IntermediateDarProducerFailedException ex)
+        {
+            LogFailed(logger, ex.Message);
+            return ex.ExitCode;
         }
         catch (Exception ex)
         {
@@ -265,16 +318,38 @@ internal static partial class Program
         }
     }
 
-    private static async Task GenerateFromIntermediate(FileInfo file, CodegenArgs args, ILogger<CSharpCodeGenerator> logger, CancellationToken cancellationToken)
+    private static async Task<IntermediateDar> ReadIntermediate(CodegenArgs args, ILogger<CSharpCodeGenerator> logger, CancellationToken cancellationToken)
     {
+        if (args.DarFile is { } dar)
+        {
+            LogDecodingDar(logger, dar.Name);
+            return await DarDecoders.DecodeAsync(
+                dar,
+                args.JvmHelperJar,
+                args.EmitterDirectory ?? AppContext.BaseDirectory,
+                args.Verbosity,
+                logger,
+                cancellationToken).ConfigureAwait(false);
+        }
+
+        var file = args.IntermediateFile!;
         LogReadingIntermediate(logger, file.Name);
-        var proto = await IntermediateDarFile.ReadAsync(file, cancellationToken).ConfigureAwait(false);
+        return await IntermediateDarFile.ReadAsync(file, cancellationToken).ConfigureAwait(false);
+    }
+
+    private static async Task GenerateFromIntermediate(CodegenArgs args, ILogger<CSharpCodeGenerator> logger, CancellationToken cancellationToken)
+    {
+        var proto = await ReadIntermediate(args, logger, cancellationToken).ConfigureAwait(false);
         cancellationToken.ThrowIfCancellationRequested();
 
         var dar = IntermediateDarReader.Read(proto);
         LogPackage(logger, dar.MainPackage.Name, dar.MainPackage.Version);
         LogModuleCount(logger, dar.MainPackage.Modules.Count);
         LogDependencyCount(logger, dar.Dependencies.Count);
+        foreach (var package in UnsupportedInputPackages.In(dar))
+        {
+            LogUnsupportedInput(logger, package.Name, package.LfVersion);
+        }
 
         var effectiveCounter = args.ReleaseCountersFile is not null
             ? ResolveReleaseCounter(args.ReleaseCountersFile, ResolveCodegenVersion(args), dar.MainPackage.Name, dar.MainPackage.Version, logger)
@@ -351,6 +426,9 @@ internal static partial class Program
     [LoggerMessage(EventId = 2007, Level = LogLevel.Information, Message = "Reading IntermediateDar: {FileName}")]
     private static partial void LogReadingIntermediate(ILogger logger, string fileName);
 
+    [LoggerMessage(EventId = 2017, Level = LogLevel.Information, Message = "Decoding DAR: {FileName}")]
+    private static partial void LogDecodingDar(ILogger logger, string fileName);
+
     [LoggerMessage(EventId = 2008, Level = LogLevel.Information, Message = "  Package: {PackageName} v{PackageVersion}")]
     private static partial void LogPackage(ILogger logger, string packageName, Version packageVersion);
 
@@ -361,6 +439,14 @@ internal static partial class Program
     private static partial void LogDependencyCount(ILogger logger, int dependencyCount);
 
     [LoggerMessage(
+        EventId = 2015,
+        Level = LogLevel.Warning,
+        Message = "Package '{PackageName}' is Daml-LF {LfVersion}, which is not a supported input. "
+            + "The supported inputs are Daml-LF 2.1, 2.2, 2.3 and 2.4; Daml-LF 2.5-rc1 is accepted as preview input. "
+            + "The bindings are generated anyway.")]
+    private static partial void LogUnsupportedInput(ILogger logger, string packageName, string lfVersion);
+
+    [LoggerMessage(
         EventId = 2011,
         Level = LogLevel.Information,
         Message = "  Release counter: codegen_version={CodegenVersion}; {PackageName} {PackageVersion} version={ResolvedVersion}")]
@@ -368,7 +454,7 @@ internal static partial class Program
 }
 
 internal sealed record CodegenArgs(
-    FileInfo IntermediateFile,
+    FileInfo? IntermediateFile,
     DirectoryInfo OutputDirectory,
     string? NamespacePrefix,
     int Verbosity,
@@ -383,4 +469,7 @@ internal sealed record CodegenArgs(
     string? CodegenVersion,
     string PackageLicenseExpression,
     string? VersionSuffix,
-    string? RepositoryUrl);
+    string? RepositoryUrl,
+    FileInfo? DarFile = null,
+    FileInfo? JvmHelperJar = null,
+    string? EmitterDirectory = null);

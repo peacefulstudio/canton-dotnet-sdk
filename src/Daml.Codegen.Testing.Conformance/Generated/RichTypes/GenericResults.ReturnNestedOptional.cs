@@ -14,6 +14,7 @@ public sealed partial record GenericResults
     /// <summary>
     /// Choice argument type for ReturnNestedOptional.
     /// </summary>
+    [global::Daml.Runtime.Data.DamlEntityAttribute(global::Daml.Codegen.Testing.Conformance.RichTypes.DamlPackage.Id, "RichTypes", "ReturnNestedOptional")]
     public sealed record ReturnNestedOptional(
         [property: global::Daml.Runtime.Data.DamlFieldAttribute("outer")] bool Outer,
         [property: global::Daml.Runtime.Data.DamlFieldAttribute("inner")] bool Inner

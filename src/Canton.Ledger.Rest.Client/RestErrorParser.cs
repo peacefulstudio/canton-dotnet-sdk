@@ -33,11 +33,11 @@ namespace Canton.Ledger.Rest.Client;
 /// rejection the HTTP layer raises before Canton's error machinery runs — so such a body carries no
 /// structured error to recover and lands on <see cref="ParsedLedgerError.Unstructured"/>. Its
 /// category is determinate all the same, and a <c>400</c> is
-/// classified <see cref="DamlErrorCategory.InvalidIndependentOfSystemState"/>, the category the
-/// gRPC transport carries for the same malformed request. This is the HTTP counterpart of the gRPC
-/// parser classifying a redacted failure from its status code alone; it is deliberately narrower
-/// than "any status with no structured payload", because only the <c>400</c> class has a declared
-/// id-less shape.
+/// classified <see cref="DamlErrorCategory.InvalidIndependentOfSystemState"/>. The gRPC parser
+/// applies the same rule to an <c>InvalidArgument</c> status that carries no <c>ErrorInfo</c>, so a
+/// malformed request reaches a caller under one category on both transports. On this transport the
+/// rule is deliberately narrower than "any status with no structured payload", because only the
+/// <c>400</c> class has a declared id-less shape.
 /// </para>
 /// <para>
 /// A participant redacts a security-sensitive failure before serving it: the envelope arrives with
@@ -114,7 +114,11 @@ internal static class RestErrorParser
             return await ResponseBodyCap.ReadTextAsync(response.Content, maxBodyBytes, cancellationToken)
                 .ConfigureAwait(false);
         }
-        catch (ResponseBodyTooLargeException)
+        catch (ResponseTooLargeException)
+        {
+            return null;
+        }
+        catch (InvalidOperationException failure) when (ResponseBodyCap.IsCharsetRefusal(failure))
         {
             return null;
         }

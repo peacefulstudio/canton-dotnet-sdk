@@ -62,6 +62,59 @@ public class DamlJsonDeserializationLimitsTests
             .WithMessage("JSON array length 100001 exceeds the maximum supported JSON array length of 100000");
     }
 
+    private static string ObjectWithProperties(int count) =>
+        "{" + string.Join(",", Enumerable.Range(0, count).Select(i => $"\"k{i}\":1")) + "}";
+
+    [Fact]
+    public void Deserialize_with_default_limits_should_reject_an_object_one_past_100000_properties()
+    {
+        DamlJsonDeserializationLimits? unsetLimits = default;
+
+        var act = () => DamlJsonSerializer.Deserialize(ObjectWithProperties(100_001), unsetLimits);
+
+        act.Should().Throw<JsonException>()
+            .WithMessage("JSON object property count 100001 exceeds the maximum supported Daml TextMap entry count of 100000");
+    }
+
+    [Fact]
+    public void Deserialize_with_default_limits_should_accept_an_object_of_exactly_100000_properties()
+    {
+        DamlJsonDeserializationLimits? unsetLimits = default;
+
+        var value = DamlJsonSerializer.Deserialize(ObjectWithProperties(100_000), unsetLimits);
+
+        value.Should().BeOfType<DamlRecord>().Subject.Fields.Should().HaveCount(100_000);
+    }
+
+    [Fact]
+    public void Deserialize_with_options_should_reject_an_object_one_past_100000_properties()
+    {
+        var act = () => DamlJsonSerializer.Deserialize(ObjectWithProperties(100_001));
+
+        act.Should().Throw<JsonException>()
+            .WithMessage("*JSON object property count 100001 exceeds the maximum supported Daml TextMap entry count of 100000*");
+    }
+
+    [Fact]
+    public void Deserialize_with_custom_limits_should_reject_a_nested_object_past_the_custom_property_cap()
+    {
+        var limits = new DamlJsonDeserializationLimits(MaxArrayElements: 2);
+
+        var act = () => DamlJsonSerializer.Deserialize("""{"a":{"x":1,"y":2,"z":3}}""", limits);
+
+        act.Should().Throw<JsonException>()
+            .WithMessage("JSON object property count 3 exceeds the maximum supported Daml TextMap entry count of 2");
+    }
+
+    [Fact]
+    public void DeserializeRecord_with_default_limits_should_reject_an_object_one_past_100000_properties()
+    {
+        var act = () => DamlJsonSerializer.DeserializeRecord(ObjectWithProperties(100_001));
+
+        act.Should().Throw<JsonException>()
+            .WithMessage("JSON object property count 100001 exceeds the maximum supported Daml TextMap entry count of 100000");
+    }
+
     [Fact]
     public void DeserializeRecord_with_default_limits_should_accept_ordinary_input()
     {

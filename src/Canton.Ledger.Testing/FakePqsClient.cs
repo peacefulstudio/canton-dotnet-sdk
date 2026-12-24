@@ -35,6 +35,30 @@ namespace Canton.Ledger.Testing;
 /// depends on which contracts land on which page. The unpaged overloads return contracts in staging
 /// order.
 /// </para>
+/// <para>
+/// The fake holds decoded contracts, not text, so it does not enforce the query budget: it never
+/// throws <see cref="ResponseTooLargeException"/>, however many contracts are staged.
+/// </para>
+/// <para>
+/// The fake differs from the client over a live PQS in three places, each chosen to give a test a
+/// stable or louder signal:
+/// </para>
+/// <list type="bullet">
+/// <item><description>
+/// <see cref="QueryOneAsync{T}"/> with several matches returns the first staged match. The real
+/// client returns whichever one the database yields first, which is not deterministic.
+/// </description></item>
+/// <item><description>
+/// A value PQS would fail to cast throws <see cref="InvalidOperationException"/>. The real client
+/// rethrows the exception Npgsql raised for the failed cast.
+/// </description></item>
+/// <item><description>
+/// <see cref="ExistsAsync{T}"/> for a type that was never staged throws
+/// <see cref="NotSupportedException"/>. The real client returns <see langword="false"/> when PQS
+/// reports the identifier as unknown, which is what it does for a type no contract was ever
+/// created of.
+/// </description></item>
+/// </list>
 /// </remarks>
 public sealed class FakePqsClient : IPqsClient
 {
@@ -55,8 +79,11 @@ public sealed class FakePqsClient : IPqsClient
 
     /// <inheritdoc />
     public Task<IReadOnlyList<Contract<T>>> QueryAsync<T>(CancellationToken cancellationToken = default)
-        where T : ITemplate, IDamlRecord<T> =>
-        Task.FromResult(StagedContracts<T>());
+        where T : ITemplate, IDamlRecord<T>
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        return Task.FromResult(StagedContracts<T>());
+    }
 
     /// <summary>
     /// Returns the slice of the staged contracts selected by <paramref name="page"/>. Like the real
@@ -67,6 +94,8 @@ public sealed class FakePqsClient : IPqsClient
     public Task<IReadOnlyList<Contract<T>>> QueryAsync<T>(PqsPage page, CancellationToken cancellationToken = default)
         where T : ITemplate, IDamlRecord<T>
     {
+        cancellationToken.ThrowIfCancellationRequested();
+
         ArgumentNullException.ThrowIfNull(page);
         return Task.FromResult(Slice(StagedContracts<T>(), contract => contract.Id.Value, page));
     }
@@ -75,8 +104,11 @@ public sealed class FakePqsClient : IPqsClient
     public Task<IReadOnlyList<InterfaceContract<TInterface, TView>>> QueryAsync<TInterface, TView>(
         CancellationToken cancellationToken = default)
         where TInterface : IDamlInterface, IHasView<TView>
-        where TView : IDamlRecord<TView> =>
-        Task.FromResult(StagedInterfaceContracts<TInterface, TView>());
+        where TView : IDamlRecord<TView>
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        return Task.FromResult(StagedInterfaceContracts<TInterface, TView>());
+    }
 
     /// <summary>
     /// Returns the slice of the staged interface contracts selected by <paramref name="page"/>.
@@ -91,6 +123,8 @@ public sealed class FakePqsClient : IPqsClient
         where TInterface : IDamlInterface, IHasView<TView>
         where TView : IDamlRecord<TView>
     {
+        cancellationToken.ThrowIfCancellationRequested();
+
         ArgumentNullException.ThrowIfNull(page);
         return Task.FromResult(Slice(StagedInterfaceContracts<TInterface, TView>(), contract => contract.Id.Value, page));
     }
@@ -99,6 +133,8 @@ public sealed class FakePqsClient : IPqsClient
     public Task<IReadOnlyList<Contract<T>>> QueryAsync<T>(PqsFilter filter, CancellationToken cancellationToken = default)
         where T : ITemplate, IDamlRecord<T>
     {
+        cancellationToken.ThrowIfCancellationRequested();
+
         ArgumentNullException.ThrowIfNull(filter);
         return Task.FromResult(MatchingContracts<T>(filter));
     }
@@ -116,6 +152,8 @@ public sealed class FakePqsClient : IPqsClient
         CancellationToken cancellationToken = default)
         where T : ITemplate, IDamlRecord<T>
     {
+        cancellationToken.ThrowIfCancellationRequested();
+
         ArgumentNullException.ThrowIfNull(filter);
         ArgumentNullException.ThrowIfNull(page);
         return Task.FromResult(Slice(MatchingContracts<T>(filter), contract => contract.Id.Value, page));
@@ -125,6 +163,8 @@ public sealed class FakePqsClient : IPqsClient
     public Task<Contract<T>?> QueryOneAsync<T>(PqsFilter filter, CancellationToken cancellationToken = default)
         where T : ITemplate, IDamlRecord<T>
     {
+        cancellationToken.ThrowIfCancellationRequested();
+
         ArgumentNullException.ThrowIfNull(filter);
         var matches = MatchingContracts<T>(filter);
         return Task.FromResult(matches.Count > 0 ? matches[0] : null);
@@ -134,6 +174,8 @@ public sealed class FakePqsClient : IPqsClient
     public Task<Contract<T>?> FetchByIdAsync<T>(ContractId<T> contractId, CancellationToken cancellationToken = default)
         where T : ITemplate, IDamlRecord<T>
     {
+        cancellationToken.ThrowIfCancellationRequested();
+
         ArgumentNullException.ThrowIfNull(contractId);
         return Task.FromResult(StagedContracts<T>().FirstOrDefault(c => c.Id.Equals(contractId)));
     }
@@ -144,6 +186,8 @@ public sealed class FakePqsClient : IPqsClient
         where TInterface : IDamlInterface, IHasView<TView>
         where TView : IDamlRecord<TView>
     {
+        cancellationToken.ThrowIfCancellationRequested();
+
         ArgumentNullException.ThrowIfNull(contractId);
         return Task.FromResult(StagedInterfaceContracts<TInterface, TView>()
             .FirstOrDefault(c => c.Id.Equals(contractId)));
@@ -153,6 +197,8 @@ public sealed class FakePqsClient : IPqsClient
     public Task<bool> ExistsAsync<T>(ContractId<T> contractId, CancellationToken cancellationToken = default)
         where T : ITemplate
     {
+        cancellationToken.ThrowIfCancellationRequested();
+
         ArgumentNullException.ThrowIfNull(contractId);
         return Task.FromResult(StagedContracts<T>().Any(c => c.Id.Equals(contractId)));
     }

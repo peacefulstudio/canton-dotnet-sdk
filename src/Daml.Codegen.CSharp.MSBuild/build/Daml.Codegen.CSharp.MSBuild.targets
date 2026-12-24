@@ -75,17 +75,6 @@
 
     <Error Text="dpm $(_DamlDpmVersion) is too old. DamlCodegenMode=Dpm requires dpm &gt;= $(_DamlDpmMinimumVersion) — upgrade from https://github.com/digital-asset/dpm/releases."
            Condition="'$(_DamlDpmVersion)' != '' and !$([MSBuild]::VersionGreaterThanOrEquals('$(_DamlDpmVersion)', '$(_DamlDpmMinimumVersion)'))" />
-
-    <Exec Command="java -version"
-          ConsoleToMSBuild="true"
-          IgnoreExitCode="true"
-          StandardOutputImportance="low"
-          StandardErrorImportance="low">
-      <Output TaskParameter="ExitCode" PropertyName="_DamlJdkCheckExitCode" />
-    </Exec>
-
-    <Error Text="No JDK was found on PATH (`java -version` failed). DamlCodegenMode=Dpm's OCI bundle runs a JVM helper and needs a JDK — install one and ensure `java` is on PATH, or set &lt;DamlCodegenMode&gt;Standalone&lt;/DamlCodegenMode&gt; to generate with the decoder and emitter this package bundles, with no JDK."
-           Condition="'$(_DamlJdkCheckExitCode)' != '0'" />
   </Target>
 
   <Target Name="DamlWriteDpmPin"
@@ -137,19 +126,17 @@
            Condition="'@(DamlArchive->Count())' != '1'" />
 
     <PropertyGroup>
-      <_DamlNamespaceArg Condition="'$(DamlNamespace)' != ''">-n "$(DamlNamespace)"</_DamlNamespaceArg>
-      <_DamlDepsArg Condition="'$(DamlIncludeDependencies)' == 'true'">--include-dependencies true</_DamlDepsArg>
-      <_DamlNullableArg Condition="'$(DamlNullable)' == 'false'">--nullable false</_DamlNullableArg>
       <_DamlOutputDirArg>$([System.IO.Path]::GetFullPath($([System.IO.Path]::Combine('$(MSBuildProjectDirectory)', '$(DamlGeneratedDir)'))).TrimEnd('\/'))</_DamlOutputDirArg>
-      <_DamlCodegenArgs>--dar "@(DamlArchive->'%(FullPath)')" --out "$(_DamlOutputDirArg)" -- -v $(DamlVerbosity) $(_DamlNamespaceArg) $(_DamlDepsArg) $(_DamlNullableArg)</_DamlCodegenArgs>
     </PropertyGroup>
+    <ItemGroup>
+      <_DamlCodegenArgument Remove="@(_DamlCodegenArgument)" />
+      <_DamlCodegenArgument Include="--dar;@(DamlArchive->'%(FullPath)');--out;$(_DamlOutputDirArg);--;-v;$(DamlVerbosity)" />
+      <_DamlCodegenArgument Include="-n;$(DamlNamespace)" Condition="'$(DamlNamespace)' != ''" />
+      <_DamlCodegenArgument Include="--include-dependencies;true" Condition="'$(DamlIncludeDependencies)' == 'true'" />
+      <_DamlCodegenArgument Include="--nullable;false" Condition="'$(DamlNullable)' == 'false'" />
+    </ItemGroup>
   </Target>
 
-  <!--
-    Workaround for Windows command-line quoting: a trailing backslash inside a quoted Exec argument
-    escapes the closing quote and swallows the arguments that follow, so the output directory is
-    trimmed. String TrimEnd, because .NET Framework msbuild.exe lacks Path.TrimEndingDirectorySeparator.
-  -->
   <Target Name="DamlBuildStandaloneArgs"
           BeforeTargets="DamlGenerateBindings"
           DependsOnTargets="DamlResolveGeneratedDir"
@@ -159,13 +146,18 @@
            Condition="'@(DamlArchive->Count())' != '1'" />
 
     <PropertyGroup>
-      <_DamlNamespaceArg Condition="'$(DamlNamespace)' != ''">-n "$(DamlNamespace)"</_DamlNamespaceArg>
-      <_DamlDepsArg Condition="'$(DamlIncludeDependencies)' == 'true'">--include-dependencies true</_DamlDepsArg>
-      <_DamlNullableArg Condition="'$(DamlNullable)' == 'false'">--nullable false</_DamlNullableArg>
       <_DamlOutputDirArg>$(DamlGeneratedDir.TrimEnd('\/'))</_DamlOutputDirArg>
       <_DamlIntermediatePath>$(IntermediateOutputPath)DamlIntermediate/@(DamlArchive->'%(Filename)').binpb</_DamlIntermediatePath>
-      <_DamlCodegenArgs>dar2intermediate "@(DamlArchive->'%(FullPath)')" -o "$(_DamlIntermediatePath)" --verbosity $(DamlVerbosity) &amp;&amp; $(DamlCodegenEmitterTool) --intermediate "$(_DamlIntermediatePath)" -o "$(_DamlOutputDirArg)" --verbosity $(DamlVerbosity) $(_DamlNamespaceArg) $(_DamlDepsArg) $(_DamlNullableArg)</_DamlCodegenArgs>
     </PropertyGroup>
+    <ItemGroup>
+      <_DamlCodegenArgument Remove="@(_DamlCodegenArgument)" />
+      <_DamlCodegenArgument Include="dar2intermediate;@(DamlArchive->'%(FullPath)');-o;$(_DamlIntermediatePath);--verbosity;$(DamlVerbosity)" />
+      <_DamlEmitterArgument Remove="@(_DamlEmitterArgument)" />
+      <_DamlEmitterArgument Include="--intermediate;$(_DamlIntermediatePath);-o;$(_DamlOutputDirArg);--verbosity;$(DamlVerbosity)" />
+      <_DamlEmitterArgument Include="-n;$(DamlNamespace)" Condition="'$(DamlNamespace)' != ''" />
+      <_DamlEmitterArgument Include="--include-dependencies;true" Condition="'$(DamlIncludeDependencies)' == 'true'" />
+      <_DamlEmitterArgument Include="--nullable;false" Condition="'$(DamlNullable)' == 'false'" />
+    </ItemGroup>
   </Target>
 
   <Target Name="DamlCleanIntermediate" AfterTargets="DamlClean" Condition="'$(DamlCodegenMode)' == 'Standalone'">

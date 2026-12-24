@@ -1,0 +1,71 @@
+{
+  "version": 2,
+  "dependencies": {
+    "net10.0": {
+      "Refit": {
+        "type": "Direct",
+        "requested": "[18.2.1, )",
+        "resolved": "18.2.1",
+        "contentHash": "UrbnhdRVeeoZRWJujZC5LZyS8kgsqNzPfDYKNG3rBAW2qEOhnQYdwq20zTUtYZquj9Yb3FYWW7Ipu/MQqmyPJA==",
+        "dependencies": {
+          "ReactiveUI.Primitives": "11.1.0"
+        }
+      },
+      "ReactiveUI.Disposables": {
+        "type": "Transitive",
+        "resolved": "11.1.0",
+        "contentHash": "e7ck8e6Op7VAhqLIGF8JM3EficAxaekUEIBBtZq06eCpro2+2pKboEgUhgEITmQzHaQWu3wYufMmN+/j+QOAyg=="
+      },
+      "ReactiveUI.Primitives": {
+        "type": "Transitive",
+        "resolved": "11.1.0",
+        "contentHash": "SdnaWV2XemRm/y+YL/Bt1gWlyWdrPhJAU0bFNcsU2zRld7OoWdoIiNcCr6IluSyqewURU3lhSH0AdlYp5PNRnQ==",
+        "dependencies": {
+          "ReactiveUI.Disposables": "11.1.0",
+          "ReactiveUI.Primitives.Core": "11.1.0"
+        }
+      },
+      "ReactiveUI.Primitives.Core": {
+        "type": "Transitive",
+        "resolved": "11.1.0",
+        "contentHash": "p7MFanZnEiWE9U2rxTpl+on4XBD5Z5O5Ew12OAd49JKiVvqCpYhnFbuDdQLfvInI2rQ2DnSK0Fu+TxGoWBy2+Q==",
+        "dependencies": {
+          "ReactiveUI.Disposables": "11.1.0"
+        }
+      }
+    },
+    "net11.0": {
+      "Refit": {
+        "type": "Direct",
+        "requested": "[18.2.1, )",
+        "resolved": "18.2.1",
+        "contentHash": "UrbnhdRVeeoZRWJujZC5LZyS8kgsqNzPfDYKNG3rBAW2qEOhnQYdwq20zTUtYZquj9Yb3FYWW7Ipu/MQqmyPJA==",
+        "dependencies": {
+          "ReactiveUI.Primitives": "11.1.0"
+        }
+      },
+      "ReactiveUI.Disposables": {
+        "type": "Transitive",
+        "resolved": "11.1.0",
+        "contentHash": "e7ck8e6Op7VAhqLIGF8JM3EficAxaekUEIBBtZq06eCpro2+2pKboEgUhgEITmQzHaQWu3wYufMmN+/j+QOAyg=="
+      },
+      "ReactiveUI.Primitives": {
+        "type": "Transitive",
+        "resolved": "11.1.0",
+        "contentHash": "SdnaWV2XemRm/y+YL/Bt1gWlyWdrPhJAU0bFNcsU2zRld7OoWdoIiNcCr6IluSyqewURU3lhSH0AdlYp5PNRnQ==",
+        "dependencies": {
+          "ReactiveUI.Disposables": "11.1.0",
+          "ReactiveUI.Primitives.Core": "11.1.0"
+        }
+      },
+      "ReactiveUI.Primitives.Core": {
+        "type": "Transitive",
+        "resolved": "11.1.0",
+        "contentHash": "p7MFanZnEiWE9U2rxTpl+on4XBD5Z5O5Ew12OAd49JKiVvqCpYhnFbuDdQLfvInI2rQ2DnSK0Fu+TxGoWBy2+Q==",
+        "dependencies": {
+          "ReactiveUI.Disposables": "11.1.0"
+        }
+      }
+    }
+  }
+}

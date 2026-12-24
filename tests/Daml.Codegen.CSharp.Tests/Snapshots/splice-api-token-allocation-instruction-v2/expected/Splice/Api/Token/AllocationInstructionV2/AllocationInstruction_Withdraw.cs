@@ -15,6 +15,7 @@ namespace Splice.Api.Token.AllocationInstructionV2;
 /// <summary>
 /// Generated from Daml record AllocationInstruction_Withdraw
 /// </summary>
+[global::Daml.Runtime.Data.DamlEntityAttribute(global::Splice.Api.Token.AllocationInstructionV2.DamlPackage.Id, "Splice.Api.Token.AllocationInstructionV2", "AllocationInstruction_Withdraw")]
 public sealed record AllocationInstruction_Withdraw(
     global::System.Collections.Generic.IReadOnlyList<global::Daml.Runtime.Data.Party> Actors,
     global::Splice.Api.Token.MetadataV1.ExtraArgs ExtraArgs

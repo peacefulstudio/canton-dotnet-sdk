@@ -101,6 +101,22 @@ public sealed class GrpcContractStreamProjectorParityTests : ContractStreamProje
         return Task.FromResult(projected);
     }
 
+    [Fact]
+    public async Task ProjectTransactionEvents_surfaces_an_event_whose_template_package_id_is_empty_as_Unclassified_DecodeFailure_and_carries_on()
+    {
+        var projected = await ProjectTransactionEventsAsync(new TransactionEventScenario
+        {
+            Event = TransactionEventShape.Created,
+            TemplatePackageId = string.Empty,
+            FollowedByMatchingCreated = true,
+        });
+
+        projected.Should().HaveCount(2);
+        projected[0].Should().BeOfType<ContractStreamEvent<TemplateMarker>.Unclassified>()
+            .Which.Kind.Should().Be(UnclassifiedKind.DecodeFailure);
+        projected[1].Should().BeOfType<ContractStreamEvent<TemplateMarker>.Created>();
+    }
+
     private static Daml.Runtime.LedgerOffset? SnapshotOffsetOf(ActiveContractScenario scenario) =>
         scenario.SnapshotOffset is { } offset ? Daml.Runtime.LedgerOffset.At(offset) : null;
 
@@ -127,7 +143,9 @@ public sealed class GrpcContractStreamProjectorParityTests : ContractStreamProje
 
     private static Event BuildTransactionEvent(TransactionEventScenario scenario)
     {
-        var templateId = scenario.OmitTemplateId ? null : TemplateIdFor(scenario.EntityName);
+        var templateId = scenario.OmitTemplateId
+            ? null
+            : TemplateIdFor(scenario.EntityName, scenario.TemplatePackageId, scenario.BlankComponent);
         var eventOffset = scenario.OmitEventOffset ? UnsetOffset : TransactionEventScenario.EventOffset;
         return scenario.Event switch
         {
@@ -139,7 +157,9 @@ public sealed class GrpcContractStreamProjectorParityTests : ContractStreamProje
                     scenario.OmitTemplateId,
                     scenario.InterfaceView,
                     scenario.OmitCreateArguments,
-                    scenario.OmitContractId),
+                    scenario.OmitContractId,
+                    scenario.TemplatePackageId,
+                    scenario.BlankComponent),
             },
             TransactionEventShape.Archived => new Event
             {
@@ -151,7 +171,8 @@ public sealed class GrpcContractStreamProjectorParityTests : ContractStreamProje
                         PackageName = ActiveContractScenario.PackageName,
                         Offset = eventOffset,
                     },
-                    scenario.ImplementsSubscribedInterface),
+                    scenario.ImplementsSubscribedInterface,
+                    scenario.BlankComponent),
             },
             TransactionEventShape.Exercised => new Event
             {
@@ -166,33 +187,42 @@ public sealed class GrpcContractStreamProjectorParityTests : ContractStreamProje
                         ExerciseResult = new ProtoValue { Text = TransactionEventScenario.ExerciseResultValue },
                         Consuming = true,
                         Offset = eventOffset,
+                        InterfaceId = scenario.BlankComponent == BlankIdentifierComponent.ExercisedInterfacePackageId
+                            ? InterfaceIdOf(BlankIdentifierComponentRendering.Blank)
+                            : null,
                     },
-                    scenario.ImplementsSubscribedInterface),
+                    scenario.ImplementsSubscribedInterface,
+                    scenario.BlankComponent),
             },
             TransactionEventShape.Empty => new Event(),
             _ => throw new ArgumentOutOfRangeException(nameof(scenario)),
         };
     }
 
-    private static ProtoArchivedEvent WithImplementedInterfaces(ProtoArchivedEvent archived, bool implementsSubscribedInterface)
+    private static ProtoArchivedEvent WithImplementedInterfaces(
+        ProtoArchivedEvent archived, bool implementsSubscribedInterface, BlankIdentifierComponent blank)
     {
         archived.WitnessParties.AddRange(WitnessParties);
         if (implementsSubscribedInterface)
         {
-            archived.ImplementedInterfaces.Add(SubscribedInterfaceId);
+            archived.ImplementedInterfaces.Add(ImplementedInterfaceIdOf(blank));
         }
         return archived;
     }
 
-    private static ProtoExercisedEvent WithImplementedInterfaces(ProtoExercisedEvent exercised, bool implementsSubscribedInterface)
+    private static ProtoExercisedEvent WithImplementedInterfaces(
+        ProtoExercisedEvent exercised, bool implementsSubscribedInterface, BlankIdentifierComponent blank)
     {
         exercised.WitnessParties.AddRange(WitnessParties);
         if (implementsSubscribedInterface)
         {
-            exercised.ImplementedInterfaces.Add(SubscribedInterfaceId);
+            exercised.ImplementedInterfaces.Add(ImplementedInterfaceIdOf(blank));
         }
         return exercised;
     }
+
+    private static ProtoIdentifier ImplementedInterfaceIdOf(BlankIdentifierComponent blank) =>
+        InterfaceIdOf(blank.Render(BlankIdentifierComponent.ImplementedInterfacePackageId, ActiveContractScenario.InterfacePackageId));
 
     private static string[] WitnessParties =>
         [ActiveContractScenario.FirstWitnessParty, ActiveContractScenario.SecondWitnessParty];
@@ -237,7 +267,8 @@ public sealed class GrpcContractStreamProjectorParityTests : ContractStreamProje
                             scenario.OmitTemplateId,
                             scenario.InterfaceView,
                             scenario.OmitCreateArguments,
-                            scenario.OmitContractId),
+                            scenario.OmitContractId,
+                            blank: scenario.BlankComponent),
                 },
             },
             ReassignmentEventShape.Unassigned => new ReassignmentEvent
@@ -254,7 +285,9 @@ public sealed class GrpcContractStreamProjectorParityTests : ContractStreamProje
         var unassigned = new UnassignedEvent
         {
             ContractId = ContractIdOf(scenario.OmitContractId),
-            TemplateId = scenario.OmitTemplateId ? null : TemplateIdFor(scenario.EntityName),
+            TemplateId = scenario.OmitTemplateId
+                ? null
+                : TemplateIdFor(scenario.EntityName, ActiveContractScenario.DefaultTemplatePackageId, scenario.BlankComponent),
             PackageName = ActiveContractScenario.PackageName,
             Source = scenario.Source ?? string.Empty,
             Target = scenario.Target ?? string.Empty,
@@ -272,12 +305,14 @@ public sealed class GrpcContractStreamProjectorParityTests : ContractStreamProje
         bool omitTemplateId = false,
         InterfaceViewRendering interfaceView = InterfaceViewRendering.None,
         bool omitCreateArguments = false,
-        bool omitContractId = false)
+        bool omitContractId = false,
+        string templatePackageId = ActiveContractScenario.DefaultTemplatePackageId,
+        BlankIdentifierComponent blank = BlankIdentifierComponent.None)
     {
         var created = new ProtoCreatedEvent
         {
             ContractId = ContractIdOf(omitContractId),
-            TemplateId = omitTemplateId ? null : TemplateIdFor(entityName),
+            TemplateId = omitTemplateId ? null : TemplateIdFor(entityName, templatePackageId, blank),
             PackageName = ActiveContractScenario.PackageName,
             CreateArguments = omitCreateArguments ? null : PayloadRecord(ActiveContractScenario.CreateArgumentValue),
             ContractKey = new ProtoValue { Party = ActiveContractScenario.ContractKeyParty },
@@ -285,7 +320,7 @@ public sealed class GrpcContractStreamProjectorParityTests : ContractStreamProje
             Offset = offset,
         };
         created.WitnessParties.AddRange(WitnessParties);
-        if (BuildInterfaceView(interfaceView) is { } view)
+        if (BuildInterfaceView(interfaceView, blank) is { } view)
         {
             created.InterfaceViews.Add(view);
         }
@@ -294,11 +329,14 @@ public sealed class GrpcContractStreamProjectorParityTests : ContractStreamProje
 
     private static string ContractIdOf(bool omit) => omit ? string.Empty : ActiveContractScenario.ContractId;
 
-    private static ProtoIdentifier TemplateIdFor(string entityName) => new()
+    private static ProtoIdentifier TemplateIdFor(
+        string entityName,
+        string packageId = ActiveContractScenario.DefaultTemplatePackageId,
+        BlankIdentifierComponent blank = BlankIdentifierComponent.None) => new()
     {
-        PackageId = "tmpl-pkg",
-        ModuleName = ActiveContractScenario.ModuleName,
-        EntityName = entityName,
+        PackageId = blank.Render(BlankIdentifierComponent.TemplatePackageId, packageId),
+        ModuleName = blank.Render(BlankIdentifierComponent.TemplateModuleName, ActiveContractScenario.ModuleName),
+        EntityName = blank.Render(BlankIdentifierComponent.TemplateEntityName, entityName),
     };
 
     private static long CreatedWireOffset(ActiveContractScenario scenario) =>
@@ -337,6 +375,9 @@ public sealed class GrpcContractStreamProjectorParityTests : ContractStreamProje
                         Offset = UnassignedWireOffset(scenario),
                         ReassignmentId = ActiveContractScenario.ReassignmentId,
                         ReassignmentCounter = scenario.UnassignedReassignmentCounterOnWire,
+                        TemplateId = scenario.BlankComponent == BlankIdentifierComponent.UnassignedTemplatePackageId
+                            ? TemplateIdFor(scenario.EntityName, BlankIdentifierComponentRendering.Blank)
+                            : null,
                     },
                 },
             },
@@ -362,47 +403,51 @@ public sealed class GrpcContractStreamProjectorParityTests : ContractStreamProje
         {
             ContractId = ActiveContractScenario.ContractId,
             PackageName = ActiveContractScenario.PackageName,
-            TemplateId = new ProtoIdentifier
-            {
-                PackageId = "tmpl-pkg",
-                ModuleName = ActiveContractScenario.ModuleName,
-                EntityName = scenario.EntityName,
-            },
+            TemplateId = TemplateIdFor(scenario.EntityName, scenario.TemplatePackageId, scenario.BlankComponent),
             CreateArguments = PayloadRecord(ActiveContractScenario.CreateArgumentValue),
             Offset = CreatedWireOffset(scenario),
         };
-        if (BuildInterfaceView(scenario.InterfaceView) is { } interfaceView)
+        if (scenario.IncludeContractKey)
+        {
+            created.ContractKey = new ProtoValue { Party = ActiveContractScenario.ContractKeyParty };
+            created.ContractKeyHash = Google.Protobuf.ByteString.FromBase64(ActiveContractScenario.ContractKeyHashBase64);
+        }
+        if (BuildInterfaceView(scenario.InterfaceView, scenario.BlankComponent) is { } interfaceView)
         {
             created.InterfaceViews.Add(interfaceView);
         }
         return created;
     }
 
-    private static InterfaceView? BuildInterfaceView(InterfaceViewRendering rendering) => rendering switch
+    private static InterfaceView? BuildInterfaceView(
+        InterfaceViewRendering rendering, BlankIdentifierComponent blank = BlankIdentifierComponent.None) => rendering switch
     {
         InterfaceViewRendering.None => null,
         InterfaceViewRendering.Computed => new InterfaceView
         {
-            InterfaceId = SubscribedInterfaceId,
+            InterfaceId = ViewInterfaceIdOf(blank),
             ViewStatus = new Status { Code = ActiveContractScenario.ComputedViewStatusCode },
             ViewValue = PayloadRecord(ActiveContractScenario.InterfaceViewValue),
         },
         InterfaceViewRendering.ComputationFailed => new InterfaceView
         {
-            InterfaceId = SubscribedInterfaceId,
+            InterfaceId = ViewInterfaceIdOf(blank),
             ViewStatus = new Status { Code = ActiveContractScenario.FailedViewStatusCode },
         },
         InterfaceViewRendering.ValueOmitted => new InterfaceView
         {
-            InterfaceId = SubscribedInterfaceId,
+            InterfaceId = ViewInterfaceIdOf(blank),
             ViewStatus = new Status { Code = ActiveContractScenario.ComputedViewStatusCode },
         },
         _ => throw new ArgumentOutOfRangeException(nameof(rendering)),
     };
 
-    private static ProtoIdentifier SubscribedInterfaceId => new()
+    private static ProtoIdentifier ViewInterfaceIdOf(BlankIdentifierComponent blank) =>
+        InterfaceIdOf(blank.Render(BlankIdentifierComponent.InterfaceViewPackageId, ActiveContractScenario.InterfacePackageId));
+
+    private static ProtoIdentifier InterfaceIdOf(string packageId) => new()
     {
-        PackageId = ActiveContractScenario.InterfacePackageId,
+        PackageId = packageId,
         ModuleName = ActiveContractScenario.InterfaceModuleName,
         EntityName = ActiveContractScenario.InterfaceEntityName,
     };

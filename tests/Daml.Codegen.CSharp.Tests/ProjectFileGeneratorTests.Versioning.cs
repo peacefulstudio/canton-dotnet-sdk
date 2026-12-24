@@ -22,7 +22,6 @@ public partial class ProjectFileGeneratorTests
             Version = new Version(2, 3, 4),
             LfVersion = "2.1",
             Modules = [],
-            DependencyReferences = []
         };
 
         var file = generator.GenerateProjectFile(package);
@@ -42,7 +41,6 @@ public partial class ProjectFileGeneratorTests
             RawVersion = "3.3.0.20250502.13767.0",
             LfVersion = "2.1",
             Modules = [],
-            DependencyReferences = []
         };
 
         var file = generator.GenerateProjectFile(package);
@@ -67,7 +65,6 @@ public partial class ProjectFileGeneratorTests
             Version = new Version(1, 0, 0),
             LfVersion = "2.1",
             Modules = [],
-            DependencyReferences = []
         };
 
         var act = () => generator.GenerateProjectFile(package);
@@ -88,7 +85,6 @@ public partial class ProjectFileGeneratorTests
             Version = new Version(1, 0),
             LfVersion = "2.1",
             Modules = [],
-            DependencyReferences = []
         };
 
         var act = () => generator.GenerateProjectFile(package);
@@ -114,7 +110,6 @@ public partial class ProjectFileGeneratorTests
             Version = new Version(0, 1, 17),
             LfVersion = "2.1",
             Modules = [],
-            DependencyReferences = []
         };
 
         var file = generator.GenerateProjectFile(package);
@@ -141,7 +136,6 @@ public partial class ProjectFileGeneratorTests
             Version = new Version(0, 1, 6),
             LfVersion = "2.1",
             Modules = [],
-            DependencyReferences = []
         };
 
         var file = generator.GenerateProjectFile(package);

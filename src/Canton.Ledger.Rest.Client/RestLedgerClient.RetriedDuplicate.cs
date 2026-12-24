@@ -50,13 +50,10 @@ internal sealed partial class RestLedgerClient
 
     private void LogRetriedDuplicatePointReadFailed(string commandId, long completionOffset, Exception pointReadFailure)
     {
+        LogRetriedDuplicatePointReadFailed(_logger, commandId, completionOffset, StatusOf(pointReadFailure));
         if (_emitPartyAndContractSpanTags)
         {
-            LogRetriedDuplicatePointReadFailedWithDetail(_logger, commandId, completionOffset, pointReadFailure.Message, pointReadFailure);
-        }
-        else
-        {
-            LogRetriedDuplicatePointReadFailed(_logger, commandId, completionOffset, StatusOf(pointReadFailure));
+            LogRetriedDuplicatePointReadFailureDetail(_logger, commandId, completionOffset, pointReadFailure.Message, pointReadFailure);
         }
     }
 
@@ -83,6 +80,6 @@ internal sealed partial class RestLedgerClient
     [LoggerMessage(Level = LogLevel.Warning, Message = "Retried submission {CommandId} was rejected as DUPLICATE_COMMAND but the point read at completion offset {CompletionOffset} failed with {Status}; surfacing the DUPLICATE_COMMAND error")]
     private static partial void LogRetriedDuplicatePointReadFailed(ILogger logger, string commandId, long completionOffset, string status);
 
-    [LoggerMessage(Level = LogLevel.Warning, Message = "Retried submission {CommandId} was rejected as DUPLICATE_COMMAND but the point read at completion offset {CompletionOffset} failed ({Detail}); surfacing the DUPLICATE_COMMAND error")]
-    private static partial void LogRetriedDuplicatePointReadFailedWithDetail(ILogger logger, string commandId, long completionOffset, string detail, Exception exception);
+    [LoggerMessage(Level = LogLevel.Debug, Message = "Retried submission {CommandId} point read at completion offset {CompletionOffset} failed ({Detail})")]
+    private static partial void LogRetriedDuplicatePointReadFailureDetail(ILogger logger, string commandId, long completionOffset, string detail, Exception exception);
 }

@@ -94,6 +94,6 @@ public class GrpcValueDecoderTests
         thrown.Should().BeOfType<MalformedResponseException>()
             .Which.Message.Should().StartWith(
                 "Malformed response from ledger: Received a proto Value with no value set (SumCase.None).");
-        thrown.InnerException.Should().BeOfType<InvalidOperationException>();
+        thrown.InnerException.Should().BeNull();
     }
 }

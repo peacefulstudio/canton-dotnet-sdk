@@ -44,7 +44,7 @@ public sealed partial class FakeLedgerClientBuilder
     private ExecutedSubmission? _executedSubmission;
     private TransactionResult? _executedTransaction;
     private PreferredPackages? _preferredPackages;
-    private Exception? _throwingCallFailure;
+    private Func<FakeCall, Exception?>? _throwingCallFailure;
     private bool _throwingCallFailureAlsoFromTryMembers;
     private TimeProvider _timeProvider = TimeProvider.System;
 
@@ -126,11 +126,14 @@ public sealed partial class FakeLedgerClientBuilder
     /// </summary>
     /// <typeparam name="T">The Daml template or interface marker the stream is for.</typeparam>
     /// <returns>The same builder, for chaining.</returns>
+    /// <exception cref="ArgumentException">
+    /// <paramref name="events"/> stages an <see cref="ContractStreamEvent{T}.Exercised"/> event, which the ACS-delta shape never emits.
+    /// </exception>
     public FakeLedgerClientBuilder WithContractEvents<T>(params ContractStreamEvent<T>[] events)
         where T : ITemplate, IDamlRecord<T>
     {
         ArgumentNullException.ThrowIfNull(events);
-        _contractEvents[typeof(T)] = events.ToArray();
+        _contractEvents[typeof(T)] = StreamShapeContract.AcsDelta(events, nameof(events));
         return this;
     }
 
@@ -141,11 +144,14 @@ public sealed partial class FakeLedgerClientBuilder
     /// </summary>
     /// <typeparam name="T">The Daml template or interface marker the stream is for.</typeparam>
     /// <returns>The same builder, for chaining.</returns>
+    /// <exception cref="ArgumentException">
+    /// <paramref name="events"/> stages an <see cref="ContractStreamEvent{T}.Archived"/> event, which the ledger-effects shape never emits.
+    /// </exception>
     public FakeLedgerClientBuilder WithLedgerEffects<T>(params ContractStreamEvent<T>[] events)
         where T : ITemplate, IDamlRecord<T>
     {
         ArgumentNullException.ThrowIfNull(events);
-        _ledgerEffects[typeof(T)] = events.ToArray();
+        _ledgerEffects[typeof(T)] = StreamShapeContract.LedgerEffects(events, nameof(events));
         return this;
     }
 
@@ -211,13 +217,16 @@ public sealed partial class FakeLedgerClientBuilder
     /// <typeparam name="TInterface">The Daml interface marker the stream is for.</typeparam>
     /// <typeparam name="TView">The interface's view record.</typeparam>
     /// <returns>The same builder, for chaining.</returns>
+    /// <exception cref="ArgumentException">
+    /// <paramref name="events"/> stages an <see cref="InterfaceStreamEvent{TInterface, TView}.Exercised"/> event, which the ACS-delta shape never emits.
+    /// </exception>
     public FakeLedgerClientBuilder WithInterfaceEvents<TInterface, TView>(
         params InterfaceStreamEvent<TInterface, TView>[] events)
         where TInterface : IDamlInterface, IHasView<TView>
         where TView : IDamlRecord<TView>
     {
         ArgumentNullException.ThrowIfNull(events);
-        _interfaceEvents[typeof(TInterface)] = events.ToArray();
+        _interfaceEvents[typeof(TInterface)] = StreamShapeContract.AcsDelta<TInterface, TView>(events, nameof(events));
         return this;
     }
 
@@ -229,13 +238,16 @@ public sealed partial class FakeLedgerClientBuilder
     /// <typeparam name="TInterface">The Daml interface marker the stream is for.</typeparam>
     /// <typeparam name="TView">The interface's view record.</typeparam>
     /// <returns>The same builder, for chaining.</returns>
+    /// <exception cref="ArgumentException">
+    /// <paramref name="events"/> stages an <see cref="InterfaceStreamEvent{TInterface, TView}.Archived"/> event, which the ledger-effects shape never emits.
+    /// </exception>
     public FakeLedgerClientBuilder WithInterfaceLedgerEffects<TInterface, TView>(
         params InterfaceStreamEvent<TInterface, TView>[] events)
         where TInterface : IDamlInterface, IHasView<TView>
         where TView : IDamlRecord<TView>
     {
         ArgumentNullException.ThrowIfNull(events);
-        _interfaceLedgerEffects[typeof(TInterface)] = events.ToArray();
+        _interfaceLedgerEffects[typeof(TInterface)] = StreamShapeContract.LedgerEffects<TInterface, TView>(events, nameof(events));
         return this;
     }
 
@@ -534,7 +546,36 @@ public sealed partial class FakeLedgerClientBuilder
     public FakeLedgerClientBuilder WithThrowingCallFailure(Exception failure, bool alsoFromTryMembers = false)
     {
         ArgumentNullException.ThrowIfNull(failure);
-        _throwingCallFailure = failure;
+        return WithThrowingCallFailure(_ => failure, alsoFromTryMembers);
+    }
+
+    /// <summary>
+    /// Stages a delegate the built <see cref="FakeLedgerClient"/> asks, on every call of a throwing
+    /// member, whether that call fails, so a test can fail one call and let the others answer: the
+    /// second call of a member, say, or a read of one contract id.
+    /// </summary>
+    /// <remarks>
+    /// The members covered, the handling of <c>Try*</c> members and streams, and the way the failure is
+    /// raised are those of <see cref="WithThrowingCallFailure(Exception, bool)"/>. The delegate runs after
+    /// the member has validated its arguments and recorded its submission, once per call, and may run
+    /// concurrently when the client is called concurrently. A later call of either overload replaces
+    /// what an earlier one staged.
+    /// </remarks>
+    /// <param name="failureFor">
+    /// Receives the <see cref="FakeCall"/> describing the call. The exception it returns is raised from
+    /// the member's task; <see langword="null"/> lets the call answer from what the builder staged.
+    /// </param>
+    /// <param name="alsoFromTryMembers">
+    /// <see langword="true"/> to ask <paramref name="failureFor"/> about calls of the <c>Try*</c> members
+    /// too. The default, <see langword="false"/>, leaves them returning their staged outcome without
+    /// asking.
+    /// </param>
+    /// <returns>The same builder, for chaining.</returns>
+    public FakeLedgerClientBuilder WithThrowingCallFailure(
+        Func<FakeCall, Exception?> failureFor, bool alsoFromTryMembers = false)
+    {
+        ArgumentNullException.ThrowIfNull(failureFor);
+        _throwingCallFailure = failureFor;
         _throwingCallFailureAlsoFromTryMembers = alsoFromTryMembers;
         return this;
     }
@@ -574,7 +615,7 @@ public sealed partial class FakeLedgerClientBuilder
             new Dictionary<Type, object>(_interfaceLedgerEffects)))
     {
         TypedReads = SnapshotTypedReads(),
-        ThrowingCallFailure = _throwingCallFailure,
+        CallFailures = new FakeCallFailures(_throwingCallFailure),
         TimeProvider = _timeProvider,
         ThrowingCallFailureAlsoFromTryMembers = _throwingCallFailureAlsoFromTryMembers,
     };

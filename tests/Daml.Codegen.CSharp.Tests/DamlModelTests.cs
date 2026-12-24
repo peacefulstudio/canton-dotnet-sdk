@@ -358,7 +358,6 @@ public class DamlModelTests
             Version = new Version(1, 2, 3),
             LfVersion = "2.1",
             Modules = modules,
-            DependencyReferences = []
         };
 
         package.PackageId.Should().Be("abc123");
@@ -424,7 +423,6 @@ public class DamlModelTests
             Version = new Version(1, 0, 0),
             LfVersion = "2.1",
             Modules = [],
-            DependencyReferences = []
         };
 
         var dep1 = new DamlPackage
@@ -434,7 +432,6 @@ public class DamlModelTests
             Version = new Version(1, 0, 0),
             LfVersion = "2.1",
             Modules = [],
-            DependencyReferences = []
         };
 
         var dep2 = new DamlPackage
@@ -444,7 +441,6 @@ public class DamlModelTests
             Version = new Version(1, 0, 0),
             LfVersion = "2.1",
             Modules = [],
-            DependencyReferences = []
         };
 
         var dar = new DarModel
@@ -470,7 +466,6 @@ public class DamlModelTests
             Version = new Version(1, 0, 0),
             LfVersion = "2.1",
             Modules = [],
-            DependencyReferences = []
         };
 
         var dar = new DarModel

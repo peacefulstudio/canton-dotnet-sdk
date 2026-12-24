@@ -22,7 +22,6 @@ public partial class CodeGenEdgeCaseTests
             Version = new Version(1, 0, 0),
             LfVersion = "2.1",
             Modules = modules,
-            DependencyReferences = []
         };
 
     private static DarModel CreateMultiPackageDar(DamlPackage main, params DamlPackage[] dependencies) =>

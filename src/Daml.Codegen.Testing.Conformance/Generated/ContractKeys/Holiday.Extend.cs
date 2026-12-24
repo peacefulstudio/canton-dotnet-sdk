@@ -14,6 +14,7 @@ public sealed partial record Holiday
     /// <summary>
     /// Choice argument type for Extend.
     /// </summary>
+    [global::Daml.Runtime.Data.DamlEntityAttribute(global::Daml.Codegen.Testing.Conformance.ContractKeys.DamlPackage.Id, "ContractKeys", "Extend")]
     public sealed record Extend(
         [property: global::Daml.Runtime.Data.DamlFieldAttribute("added")] string Added
     ) : global::Daml.Runtime.Data.IDamlRecord<Extend>

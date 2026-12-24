@@ -23,7 +23,7 @@ internal static class GrpcTransactionResultProjector
     public static TransactionResult Project(SubmitAndWaitForTransactionResponse response)
     {
         var transaction = response.Transaction
-            ?? throw new InvalidOperationException(
+            ?? throw MalformedResponse.WithDetail(
                 "Server returned a successful response but no Transaction was present.");
         return Project(transaction);
     }
@@ -42,6 +42,7 @@ internal static class GrpcTransactionResultProjector
                     createdContracts.Add(ToCreatedContract(evt.Created));
                     break;
                 case Event.EventOneofCase.Archived:
+                    LedgerWireConversions.RequireNonBlankIdentifiers(evt.Archived);
                     archivedContractIds.Add(MalformedResponse.RequireContractId(evt.Archived.ContractId, "an archived event"));
                     break;
                 case Event.EventOneofCase.Exercised:
@@ -78,6 +79,7 @@ internal static class GrpcTransactionResultProjector
 
     private static CreatedContract ToCreatedContract(ProtoCreatedEvent created)
     {
+        LedgerWireConversions.RequireNonBlankIdentifiers(created);
         var templateId = created.TemplateId
             ?? throw MalformedResponse.MissingRequiredField(
                 $"CreatedEvent for contract '{created.ContractId}' has no template_id");
@@ -85,8 +87,9 @@ internal static class GrpcTransactionResultProjector
             ?? throw MalformedResponse.MissingRequiredField(
                 $"CreatedEvent for contract '{created.ContractId}' has no create_arguments");
         var runtimeTemplateId = LedgerWireConversions.ToRuntimeIdentifier(templateId);
+        var nodeId = MalformedResponse.RequireNonNegative(created.NodeId, "the node id of a created event");
         return new CreatedContract(
-            TreeShape.EventIdOf(created.NodeId),
+            TreeShape.EventIdOf(nodeId),
             MalformedResponse.RequireContractId(created.ContractId, "a created event"),
             runtimeTemplateId,
             GrpcValueDecoder.ToDamlRecord(createArguments),
@@ -98,7 +101,7 @@ internal static class GrpcTransactionResultProjector
         {
             InterfaceIds = ToInterfaceIds(created),
             PackageName = created.PackageName,
-            NodeId = created.NodeId,
+            NodeId = nodeId,
         };
     }
 
@@ -151,6 +154,7 @@ internal static class GrpcTransactionResultProjector
 
     private static RuntimeExercisedEvent ToRuntimeExercisedEvent(ProtoExercisedEvent exercised)
     {
+        LedgerWireConversions.RequireNonBlankIdentifiers(exercised);
         var templateId = exercised.TemplateId
             ?? throw MalformedResponse.MissingRequiredField(
                 $"ExercisedEvent for contract '{exercised.ContractId}' has no template_id");
@@ -172,8 +176,9 @@ internal static class GrpcTransactionResultProjector
             LedgerWireConversions.ToPartyList(exercised.WitnessParties))
         {
             PackageName = exercised.PackageName,
-            NodeId = exercised.NodeId,
-            LastDescendantNodeId = exercised.LastDescendantNodeId,
+            NodeId = MalformedResponse.RequireNonNegative(exercised.NodeId, "the node id of an exercised event"),
+            LastDescendantNodeId = MalformedResponse.RequireNonNegative(
+                exercised.LastDescendantNodeId, "the last descendant node id of an exercised event"),
         };
     }
 }

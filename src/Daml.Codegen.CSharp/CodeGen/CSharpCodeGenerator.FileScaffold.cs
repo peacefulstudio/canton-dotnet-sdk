@@ -8,10 +8,22 @@ namespace Daml.Codegen.CSharp.CodeGen;
 
 public sealed partial class CSharpCodeGenerator
 {
-    private string EmitFile(string moduleNamespace, Action<IndentWriter> writeBody)
+    private string EmitFile(string moduleNamespace, Action<IndentWriter> writeBody) =>
+        EmitFile(moduleNamespace, [], writeBody);
+
+    private string EmitFile(string moduleNamespace, IReadOnlyList<string> assemblyAttributes, Action<IndentWriter> writeBody)
     {
         var bodySb = new StringBuilder();
         var indent = new IndentWriter(bodySb);
+
+        foreach (var attribute in assemblyAttributes)
+        {
+            indent.AppendLine($"[assembly: {attribute}]");
+        }
+        if (assemblyAttributes.Count > 0)
+        {
+            indent.AppendLine();
+        }
 
         if (options.UseFileScopedNamespaces)
         {
@@ -33,6 +45,17 @@ public sealed partial class CSharpCodeGenerator
             indent.AppendLine("}");
         }
 
+        return BuildFileContent(indent, bodySb);
+    }
+
+    private string EmitAssemblyAttributesFile(IReadOnlyList<string> assemblyAttributes)
+    {
+        var bodySb = new StringBuilder();
+        var indent = new IndentWriter(bodySb);
+        foreach (var attribute in assemblyAttributes)
+        {
+            indent.AppendLine($"[assembly: {attribute}]");
+        }
         return BuildFileContent(indent, bodySb);
     }
 

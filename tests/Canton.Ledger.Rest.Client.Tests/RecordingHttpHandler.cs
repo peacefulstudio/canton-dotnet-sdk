@@ -135,13 +135,9 @@ internal sealed class RecordingHttpHandler : HttpMessageHandler
         if (_responseBytes is null)
             return JsonResponse(_statusCode, _responseBody);
 
-        return new HttpResponseMessage(_statusCode)
-        {
-            Content = new ByteArrayContent(_responseBytes)
-            {
-                Headers = { ContentType = new MediaTypeHeaderValue(_responseMediaType) }
-            }
-        };
+        var content = new ByteArrayContent(_responseBytes);
+        content.Headers.TryAddWithoutValidation("Content-Type", _responseMediaType);
+        return new HttpResponseMessage(_statusCode) { Content = content };
     }
 
     private (HttpStatusCode StatusCode, string Body)? RegisteredResponseFor(Uri? uri)

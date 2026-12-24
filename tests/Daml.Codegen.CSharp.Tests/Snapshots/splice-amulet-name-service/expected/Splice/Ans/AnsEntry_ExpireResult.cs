@@ -12,6 +12,7 @@ namespace Splice.Ans;
 /// <summary>
 /// Generated from Daml record AnsEntry_ExpireResult
 /// </summary>
+[global::Daml.Runtime.Data.DamlEntityAttribute(global::Splice.Ans.DamlPackage.Id, "Splice.Ans", "AnsEntry_ExpireResult")]
 public sealed record AnsEntry_ExpireResult : global::Daml.Runtime.Data.IDamlRecord<AnsEntry_ExpireResult>
 {
     /// <summary>Converts this value to a DamlRecord.</summary>

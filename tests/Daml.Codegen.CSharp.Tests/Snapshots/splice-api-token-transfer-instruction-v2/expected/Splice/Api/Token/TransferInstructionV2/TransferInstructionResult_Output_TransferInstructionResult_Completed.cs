@@ -16,6 +16,7 @@ namespace Splice.Api.Token.TransferInstructionV2;
 /// <summary>
 /// Generated from Daml record TransferInstructionResult_Output.TransferInstructionResult_Completed
 /// </summary>
+[global::Daml.Runtime.Data.DamlEntityAttribute(global::Splice.Api.Token.TransferInstructionV2.DamlPackage.Id, "Splice.Api.Token.TransferInstructionV2", "TransferInstructionResult_Output.TransferInstructionResult_Completed")]
 public sealed record TransferInstructionResult_Output_TransferInstructionResult_Completed(
     global::System.Collections.Generic.IReadOnlyList<global::Daml.Runtime.Contracts.ContractId<global::Splice.Api.Token.HoldingV2.IHolding>> ReceiverHoldingCids
 ) : global::Daml.Runtime.Data.IDamlRecord<TransferInstructionResult_Output_TransferInstructionResult_Completed>

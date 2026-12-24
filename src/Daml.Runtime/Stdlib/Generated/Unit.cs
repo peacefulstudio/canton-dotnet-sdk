@@ -16,6 +16,7 @@ namespace Daml.Runtime.Stdlib;
 /// Type parameters: a
 /// </summary>
 /// <typeparam name="TA">Type parameter a</typeparam>
+[global::Daml.Runtime.Data.DamlEntityAttribute("19f0df5fdaf5a96e137b6ea885fdb378f37bd3166bd9a47ee11518e33fa09a20", "GHC.Tuple", "Unit")]
 public sealed record Unit<TA>(
     [property: global::Daml.Runtime.Data.DamlFieldAttribute("_1")] TA _1
 ) where TA : notnull

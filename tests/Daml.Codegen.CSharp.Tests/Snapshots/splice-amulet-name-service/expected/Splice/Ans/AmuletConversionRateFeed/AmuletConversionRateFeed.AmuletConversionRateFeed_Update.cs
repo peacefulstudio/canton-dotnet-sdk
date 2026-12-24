@@ -16,6 +16,7 @@ public sealed partial record AmuletConversionRateFeed
     /// <summary>
     /// Choice argument type for AmuletConversionRateFeed_Update.
     /// </summary>
+    [global::Daml.Runtime.Data.DamlEntityAttribute(global::Splice.Ans.AmuletConversionRateFeed.DamlPackage.Id, "Splice.Ans.AmuletConversionRateFeed", "AmuletConversionRateFeed_Update")]
     public sealed record AmuletConversionRateFeed_Update(
         [property: global::Daml.Runtime.Data.DamlFieldAttribute("amuletConversionRate")] decimal AmuletConversionRate,
         [property: global::Daml.Runtime.Data.DamlFieldAttribute("amuletRulesCid")] global::Daml.Runtime.Contracts.ContractId<global::Splice.AmuletRules.AmuletRules> AmuletRulesCid,

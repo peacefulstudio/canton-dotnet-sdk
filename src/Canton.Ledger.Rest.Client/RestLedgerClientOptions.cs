@@ -15,7 +15,7 @@ namespace Canton.Ledger.Rest.Client;
 public sealed class RestLedgerClientOptions : IValidatableObject
 {
     /// <summary>
-    /// The JSON Ledger API base address (e.g., "http://localhost:7575"), an absolute <c>http</c> or
+    /// The JSON Ledger API base address (e.g., "https://localhost:7575"), an absolute <c>http</c> or
     /// <c>https</c> URI that validation requires at startup.
     /// </summary>
     [Required]
@@ -73,6 +73,23 @@ public sealed class RestLedgerClientOptions : IValidatableObject
     /// at the rejection's <c>completion_offset</c>. When the rejection carries no usable
     /// <c>completion_offset</c>, reports <c>accepted</c> as <c>false</c>, or the read fails, the
     /// <c>DUPLICATE_COMMAND</c> error is surfaced unchanged.
+    /// </para>
+    /// <para>
+    /// Only the wait for the response headers is retried. Once the headers have arrived the attempt is
+    /// final: a body that stalls past the attempt's deadline, is cut by a dropped connection, or exceeds
+    /// <see cref="MaxResponseBodyBytes"/> fails the call without another attempt, whereas the gRPC
+    /// client retries a <c>DeadlineExceeded</c> wherever in the call it occurs.
+    /// </para>
+    /// <para>
+    /// A followed read's stream windows are retried more narrowly, and this is where the transports
+    /// differ for a stream. A window request that fails before any response with an
+    /// <see cref="HttpRequestException"/> — a refused or reset connection, a DNS failure — is re-sent
+    /// unchanged, with the same begin offset, so the subscriber sees neither a gap nor a repeat and a
+    /// brief participant restart can pass unnoticed. Every other failure ends the stream with a terminal
+    /// <c>StreamError</c>: a status-code answer, a body that fails after its headers arrived, a failing
+    /// token provider, and the named <see cref="HttpClient"/>'s own <see cref="HttpClient.Timeout"/>, which
+    /// is the only bound on a window that never answers and is not retried. The gRPC client never retries a
+    /// stream: the same restart ends its stream with a terminal <c>StreamError</c>.
     /// </para>
     /// <para>
     /// A call made through the raw Refit interfaces from <c>AddRestLedgerRawApis</c> is never retried,
@@ -171,13 +188,20 @@ public sealed class RestLedgerClientOptions : IValidatableObject
     /// ends the stream instead of holding the window longer.
     /// </para>
     /// <para>
-    /// The participant's hold is the whole of a followed stream's pacing. The pagination loop
-    /// reopens a window as soon as the previous one answers, so a participant honouring this
-    /// timeout sets the request rate on its own and the client adds no backoff of its own: one
-    /// would tax every window that legitimately answers fast to defend against a participant
-    /// ignoring a parameter sent on every window of an open-ended read. A participant that does ignore it is reported
-    /// rather than absorbed — the loop logs a warning once a hundred consecutive windows come back
-    /// neither advancing the offset nor held, and again at each doubling of that run.
+    /// The participant's hold is a followed stream's pacing. The pagination loop reopens a window as
+    /// soon as the previous one answers, so a participant honouring this timeout sets the request rate
+    /// on its own and the client adds no delay to a window that legitimately answers fast. A participant
+    /// that ignores it is reported and then paced: the loop logs a warning once a hundred consecutive
+    /// windows come back neither advancing the offset nor held, and again at each doubling of that run,
+    /// and from the hundredth such window on waits this timeout before reopening each further window.
+    /// The waiting stops once a window advances the offset or is held, and a caller's cancellation ends a wait at once.
+    /// </para>
+    /// <para>
+    /// The named <see cref="HttpClient"/>'s own <see cref="HttpClient.Timeout"/> (100 seconds unless the
+    /// host changes it) bounds every window, so this timeout must be strictly below it: a value equal
+    /// to it or above it is refused when the named client is first created, and at startup in a host,
+    /// instead of ending every quiet window as a <c>NoResponse</c> stream error. A named client with an
+    /// infinite <see cref="HttpClient.Timeout"/> imposes no limit.
     /// </para>
     /// <para>
     /// A window counts as held when it stays open for at least half of this timeout: a participant
@@ -195,6 +219,7 @@ public sealed class RestLedgerClientOptions : IValidatableObject
     /// Must be positive.
     /// </summary>
     /// <remarks>
+    /// <para>
     /// A body over the cap is reported as <c>TransportStatus.UndecodableBody</c> and the
     /// commit state of the call's kind: <c>CommitState.NotCommitted</c> for a read,
     /// <c>CommitState.Committed</c> for a write whose success implies its effect, and
@@ -203,6 +228,14 @@ public sealed class RestLedgerClientOptions : IValidatableObject
     /// surfaces its HTTP status, with the body dropped. Raise it for a deployment that
     /// legitimately returns larger bodies, such as a very large DAR download or a window of very
     /// large contracts; lower <see cref="StreamWindowLimit"/> first, which shrinks each window.
+    /// </para>
+    /// <para>
+    /// It is also the budget of one paginated administrative listing
+    /// (<c>ListKnownPartiesAsync</c>, <c>ListUsersAsync</c>, <c>ListVettedPackagesAsync</c>): the
+    /// bodies of the pages of one call may hold, summed, at most this many bytes. A listing over the
+    /// budget fails like a body over the cap, with <c>TransportStatus.UndecodableBody</c> and
+    /// <c>CommitState.NotCommitted</c>, and requests no further page.
+    /// </para>
     /// </remarks>
     public long MaxResponseBodyBytes { get; set; } = DefaultMaxResponseBodyBytes;
 
@@ -212,12 +245,13 @@ public sealed class RestLedgerClientOptions : IValidatableObject
     /// Whether the client's admin spans and logs carry the identifiers of the call they trace: the
     /// <c>canton.user_id</c> span tag, the party and user ids in the <c>Party allocated</c>,
     /// <c>User created</c>, <c>Rights granted</c> and <c>Rights revoked</c> log lines, and the
-    /// server's error message in the status of a failed call's span and in the stream-window and
-    /// retried-duplicate warnings. Off by default, so anyone with
+    /// server's error message in the status of a failed call's span and in a separate <c>Debug</c>
+    /// record beside each stream-window and retried-duplicate warning, which carries the HTTP status
+    /// either way. Off by default, so anyone with
     /// read access to the tracing backend or the logs cannot read who the participant administers;
     /// every other span attribute is emitted either way. Off, the log lines omit the id and a
-    /// failed call's span status and those warnings carry the HTTP status, such as <c>404</c>,
-    /// instead of the server's message, which can name a party, user or contract, and every logged
+    /// failed call's span status carries the HTTP status, such as <c>404</c>, instead of the server's
+    /// message, which can name a party, user or contract, those <c>Debug</c> records are not written, and every logged
     /// exception is recorded as a redaction
     /// wrapper whose <c>exception.type</c> is the wrapper, whose message is the original type's full name
     /// and whose stack is the original's, because decode-failure messages embed contract ids. Alerting
@@ -241,7 +275,7 @@ public sealed class RestLedgerClientOptions : IValidatableObject
     {
         var results = new List<ValidationResult>();
         var addressFailure = AddressValidation.RequireAbsoluteHttpUri(
-            HttpAddress, nameof(HttpAddress), "http://localhost:7575");
+            HttpAddress, nameof(HttpAddress), "https://localhost:7575");
         if (addressFailure is not null)
         {
             results.Add(addressFailure);

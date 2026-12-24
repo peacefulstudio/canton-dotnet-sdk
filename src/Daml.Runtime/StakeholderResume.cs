@@ -23,6 +23,10 @@ namespace Daml.Runtime;
 /// mentions then reads as <see cref="LedgerOffset.Begin"/>. Naming the primary constructor puts
 /// the parameter back within reach of
 /// <see cref="Serialization.DamlJsonConverters.AddDamlConverters"/>, which requires it.
+/// On bare <see cref="System.Text.Json.JsonSerializerOptions"/> a payload with no <c>Offset</c> reads as the
+/// beginning of the ledger, so a stream resumed from it replays everything; with
+/// <see cref="Serialization.DamlJsonConverters.AddDamlConverters"/> the same payload is rejected with a
+/// <see cref="System.Text.Json.JsonException"/>.
 /// </remarks>
 [method: JsonConstructor]
 public readonly record struct StakeholderResume(LedgerOffset Offset);

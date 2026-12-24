@@ -98,7 +98,10 @@ public sealed class ClientCredentialsOptions : IValidatableObject
     /// <summary>
     /// The TLS material the token client presents as its own identity and accepts as trust anchors.
     /// Unconfigured by default, so the client validates the identity provider against the operating
-    /// system trust store and presents no client certificate unless a consumer opts in. Configured
+    /// system trust store and presents no client certificate unless a consumer opts in. When the
+    /// ledger connection configures TLS, startup validation refuses leaving this unconfigured; set
+    /// <see cref="TlsOptions.UseOperatingSystemTrust"/> to state that the operating system trust
+    /// store is intended. Configured
     /// TLS requires an effective <c>https</c> token endpoint; validation rejects plaintext
     /// <c>http</c> even when <see cref="AllowInsecureTokenEndpoint"/> is set because TLS identity and
     /// trust settings cannot apply over plaintext transport.

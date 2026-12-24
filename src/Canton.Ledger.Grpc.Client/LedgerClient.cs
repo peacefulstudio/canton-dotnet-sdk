@@ -173,9 +173,9 @@ internal sealed partial class LedgerClient : ICantonLedgerClient, IUnboundedStre
     /// <typeparamref name="TResult"/>, for example because <typeparamref name="TResult"/> has no Daml
     /// mapping. The exercised event is the one for <paramref name="command"/>'s contract id, choice
     /// and template or interface, so the same choice exercised on another contract in the
-    /// transaction is not a match. A transaction with no such exercised event throws
-    /// <see cref="InvalidOperationException"/>: a custom writer dropped the exercised events or the
-    /// transaction was requested without them, never a ledger answer.
+    /// transaction is not a match. A transaction with no such exercised event is returned as
+    /// <see cref="ExerciseOutcome{T}.CommittedUndecodable"/> too: a custom writer dropped the exercised
+    /// events or the transaction was requested without them, never a ledger answer.
     /// </remarks>
     public Task<ExerciseOutcome<TResult>> TryExerciseAsync<TResult>(
         RuntimeCommands.ExerciseCommand command,

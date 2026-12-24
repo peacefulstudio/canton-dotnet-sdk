@@ -15,6 +15,7 @@ public sealed partial record AnsEntry
     /// <summary>
     /// Choice argument type for AnsEntry_Renew.
     /// </summary>
+    [global::Daml.Runtime.Data.DamlEntityAttribute(global::Splice.Ans.DamlPackage.Id, "Splice.Ans", "AnsEntry_Renew")]
     public sealed record AnsEntry_Renew(
         [property: global::Daml.Runtime.Data.DamlFieldAttribute("extension")] global::Daml.Runtime.Stdlib.RelTime Extension
     ) : global::Daml.Runtime.Data.IDamlRecord<AnsEntry_Renew>

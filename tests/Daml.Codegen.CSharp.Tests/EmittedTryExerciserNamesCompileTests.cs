@@ -130,7 +130,6 @@ public class EmittedTryExerciserNamesCompileTests
         Version = new Version(1, 0, 0),
         LfVersion = "2.1",
         Modules = [],
-        DependencyReferences = [],
     };
 
     private static DamlType ContractIdIn(string templateName) => ContractIdOf("Acme.Vaults", templateName);
@@ -240,7 +239,6 @@ public class EmittedTryExerciserNamesCompileTests
                 Version = new Version(1, 0, 0),
                 LfVersion = "2.1",
                 Modules = [module],
-                DependencyReferences = [],
             },
             Dependencies = [StdlibStub],
         };

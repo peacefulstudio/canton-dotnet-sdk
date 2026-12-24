@@ -44,6 +44,7 @@ internal static class RestTransactionResultProjector
             }
             else if (evt?.ArchivedEvent is { } archived)
             {
+                RestWireConversions.RequireNonBlankIdentifiers(archived);
                 archivedContractIds.Add(MalformedResponse.RequireContractId(archived.ContractId, "an archived event"));
             }
             else if (evt?.ExercisedEvent is { } exercised)
@@ -102,6 +103,7 @@ internal static class RestTransactionResultProjector
 
     private static CreatedContract ToCreatedContract(WireCreatedEvent created)
     {
+        RestWireConversions.RequireNonBlankIdentifiers(created);
         var templateId = created.TemplateId
             ?? throw MalformedResponse.MissingRequiredField(
                 $"CreatedEvent for contract '{created.ContractId}' has no templateId");
@@ -109,6 +111,7 @@ internal static class RestTransactionResultProjector
             ?? throw MalformedResponse.MissingRequiredField(
                 $"CreatedEvent for contract '{created.ContractId}' has no nodeId");
         var runtimeTemplateId = ToRuntimeIdentifier(templateId);
+        MalformedResponse.RequireNonNegative(nodeId, "the node id of a created event");
         var payload = RestPayloadDecoder.CreatePayloadOf(created, runtimeTemplateId);
 
         return new CreatedContract(
@@ -149,6 +152,7 @@ internal static class RestTransactionResultProjector
 
     private static ExercisedEvent ToExercisedEvent(WireExercisedEvent exercised)
     {
+        RestWireConversions.RequireNonBlankIdentifiers(exercised);
         var templateId = exercised.TemplateId
             ?? throw MalformedResponse.MissingRequiredField(
                 $"ExercisedEvent for contract '{exercised.ContractId}' has no templateId");
@@ -168,8 +172,9 @@ internal static class RestTransactionResultProjector
             RestWireConversions.ToPartyList(exercised.WitnessParties))
         {
             PackageName = exercised.PackageName,
-            NodeId = exercised.NodeId,
-            LastDescendantNodeId = exercised.LastDescendantNodeId,
+            NodeId = MalformedResponse.RequireNonNegative(exercised.NodeId, "the node id of an exercised event"),
+            LastDescendantNodeId = MalformedResponse.RequireNonNegative(
+                exercised.LastDescendantNodeId, "the last descendant node id of an exercised event"),
         };
     }
 

@@ -29,16 +29,17 @@ namespace Splice.Api.Token.TransferInstructionV2;
 /// materialize as concrete <see cref="global::Splice.Api.Token.TransferInstructionV2.TransferFactoryView"/> values, whose record value equality
 /// applies once concretely typed.
 /// </remarks>
+[global::Daml.Runtime.Data.DamlEntityAttribute(global::Splice.Api.Token.TransferInstructionV2.DamlPackage.Id, "Splice.Api.Token.TransferInstructionV2", "TransferFactory")]
 public interface ITransferFactory : global::Daml.Runtime.Contracts.IDamlInterface, global::Daml.Runtime.Contracts.IHasView<global::Splice.Api.Token.TransferInstructionV2.TransferFactoryView>, global::Daml.Runtime.Contracts.IHasChoices<ITransferFactory>, global::Daml.Runtime.Contracts.IArchivable<ITransferFactory>
 {
     /// <summary>Gets the interface identifier.</summary>
     static global::Daml.Runtime.Data.Identifier global::Daml.Runtime.Contracts.IDamlInterface.InterfaceId => InterfaceId;
 
     /// <summary>Gets the interface identifier.</summary>
-    public static new global::Daml.Runtime.Data.Identifier InterfaceId { get; } = new("29317e3b7b165d2bbf16721bcca0ec4869e53eddb2738bddf790d61af28e0099", "Splice.Api.Token.TransferInstructionV2", "TransferFactory");
+    public static new global::Daml.Runtime.Data.Identifier InterfaceId { get; } = new(global::Splice.Api.Token.TransferInstructionV2.DamlPackage.Id, "Splice.Api.Token.TransferInstructionV2", "TransferFactory");
 
     /// <summary>Gets the package ID.</summary>
-    static string global::Daml.Runtime.Contracts.IDamlInterface.PackageId => "29317e3b7b165d2bbf16721bcca0ec4869e53eddb2738bddf790d61af28e0099";
+    static string global::Daml.Runtime.Contracts.IDamlInterface.PackageId => global::Splice.Api.Token.TransferInstructionV2.DamlPackage.Id;
 
     /// <summary>Gets the package name.</summary>
     static string global::Daml.Runtime.Contracts.IDamlInterface.PackageName => "splice-api-token-transfer-instruction-v2";
@@ -47,7 +48,7 @@ public interface ITransferFactory : global::Daml.Runtime.Contracts.IDamlInterfac
     static global::System.Version global::Daml.Runtime.Contracts.IDamlInterface.PackageVersion => new(1, 0, 0);
 
     /// <summary>Gets the compile-time Daml type descriptor.</summary>
-    static global::Daml.Runtime.Contracts.DamlTypeDescriptor global::Daml.Runtime.IDamlType.DamlTypeId => new(new global::Daml.Runtime.Data.Identifier("29317e3b7b165d2bbf16721bcca0ec4869e53eddb2738bddf790d61af28e0099", "Splice.Api.Token.TransferInstructionV2", "TransferFactory"), global::Daml.Runtime.Contracts.DamlTypeKind.Interface, "splice-api-token-transfer-instruction-v2");
+    static global::Daml.Runtime.Contracts.DamlTypeDescriptor global::Daml.Runtime.IDamlType.DamlTypeId => new(new global::Daml.Runtime.Data.Identifier(global::Splice.Api.Token.TransferInstructionV2.DamlPackage.Id, "Splice.Api.Token.TransferInstructionV2", "TransferFactory"), global::Daml.Runtime.Contracts.DamlTypeKind.Interface, "splice-api-token-transfer-instruction-v2");
 
     /// <summary>Gets the pure type witness pairing this marker with its view record <see cref="global::Splice.Api.Token.TransferInstructionV2.TransferFactoryView"/>; passing it to a generic method infers both type parameters from one argument.</summary>
     public static global::Daml.Runtime.Contracts.ViewDescriptor<ITransferFactory, global::Splice.Api.Token.TransferInstructionV2.TransferFactoryView> View { get; } = new();

@@ -29,16 +29,17 @@ namespace Conformance.Kit;
 /// materialize as concrete <see cref="global::Conformance.Kit.ConformanceProbeView"/> values, whose record value equality
 /// applies once concretely typed.
 /// </remarks>
+[global::Daml.Runtime.Data.DamlEntityAttribute(global::Conformance.Kit.DamlPackage.Id, "Conformance.Kit", "ConformanceProbe")]
 public interface IConformanceProbe : global::Daml.Runtime.Contracts.IDamlInterface, global::Daml.Runtime.Contracts.IHasView<global::Conformance.Kit.ConformanceProbeView>, global::Daml.Runtime.Contracts.IHasChoices<IConformanceProbe>, global::Daml.Runtime.Contracts.IArchivable<IConformanceProbe>
 {
     /// <summary>Gets the interface identifier.</summary>
     static global::Daml.Runtime.Data.Identifier global::Daml.Runtime.Contracts.IDamlInterface.InterfaceId => InterfaceId;
 
     /// <summary>Gets the interface identifier.</summary>
-    public static new global::Daml.Runtime.Data.Identifier InterfaceId { get; } = new("40acda968038dce8336b3272860ef8687a1e925349b5d89a662ceac0a77e72d4", "Conformance.Kit", "ConformanceProbe");
+    public static new global::Daml.Runtime.Data.Identifier InterfaceId { get; } = new(global::Conformance.Kit.DamlPackage.Id, "Conformance.Kit", "ConformanceProbe");
 
     /// <summary>Gets the package ID.</summary>
-    static string global::Daml.Runtime.Contracts.IDamlInterface.PackageId => "40acda968038dce8336b3272860ef8687a1e925349b5d89a662ceac0a77e72d4";
+    static string global::Daml.Runtime.Contracts.IDamlInterface.PackageId => global::Conformance.Kit.DamlPackage.Id;
 
     /// <summary>Gets the package name.</summary>
     static string global::Daml.Runtime.Contracts.IDamlInterface.PackageName => "conformancekit-hddd04e2d0e6f";
@@ -47,7 +48,7 @@ public interface IConformanceProbe : global::Daml.Runtime.Contracts.IDamlInterfa
     static global::System.Version global::Daml.Runtime.Contracts.IDamlInterface.PackageVersion => new(0, 1, 0);
 
     /// <summary>Gets the compile-time Daml type descriptor.</summary>
-    static global::Daml.Runtime.Contracts.DamlTypeDescriptor global::Daml.Runtime.IDamlType.DamlTypeId => new(new global::Daml.Runtime.Data.Identifier("40acda968038dce8336b3272860ef8687a1e925349b5d89a662ceac0a77e72d4", "Conformance.Kit", "ConformanceProbe"), global::Daml.Runtime.Contracts.DamlTypeKind.Interface, "conformancekit-hddd04e2d0e6f");
+    static global::Daml.Runtime.Contracts.DamlTypeDescriptor global::Daml.Runtime.IDamlType.DamlTypeId => new(new global::Daml.Runtime.Data.Identifier(global::Conformance.Kit.DamlPackage.Id, "Conformance.Kit", "ConformanceProbe"), global::Daml.Runtime.Contracts.DamlTypeKind.Interface, "conformancekit-hddd04e2d0e6f");
 
     /// <summary>Gets the pure type witness pairing this marker with its view record <see cref="global::Conformance.Kit.ConformanceProbeView"/>; passing it to a generic method infers both type parameters from one argument.</summary>
     public static global::Daml.Runtime.Contracts.ViewDescriptor<IConformanceProbe, global::Conformance.Kit.ConformanceProbeView> View { get; } = new();

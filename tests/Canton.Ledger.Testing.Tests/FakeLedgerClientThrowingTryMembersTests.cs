@@ -127,7 +127,7 @@ public class FakeLedgerClientThrowingTryMembersTests
     [Fact]
     public void WithThrowingCallFailure_rejects_a_null_failure()
     {
-        var act = () => FakeLedgerClient.Create().WithThrowingCallFailure(null!, alsoFromTryMembers: true);
+        var act = () => FakeLedgerClient.Create().WithThrowingCallFailure((Exception)null!, alsoFromTryMembers: true);
 
         act.Should().Throw<ArgumentNullException>().WithParameterName("failure");
     }

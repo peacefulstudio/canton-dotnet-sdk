@@ -12,6 +12,7 @@ namespace Daml.Codegen.Testing.Conformance.RichTypes;
 /// <summary>
 /// Generated from Daml record Describe
 /// </summary>
+[global::Daml.Runtime.Data.DamlEntityAttribute(global::Daml.Codegen.Testing.Conformance.RichTypes.DamlPackage.Id, "RichTypes", "Describe")]
 public sealed record Describe(
     [property: global::Daml.Runtime.Data.DamlFieldAttribute("prefix")] string Prefix
 ) : global::Daml.Runtime.Data.IDamlRecord<Describe>

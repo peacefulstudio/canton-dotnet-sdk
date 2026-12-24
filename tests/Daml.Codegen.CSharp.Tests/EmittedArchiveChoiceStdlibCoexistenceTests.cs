@@ -26,7 +26,6 @@ public class EmittedArchiveChoiceStdlibCoexistenceTests
         Version = new Version(1, 0, 0),
         LfVersion = "2.1",
         Modules = [],
-        DependencyReferences = [],
     };
 
     private static IReadOnlyList<GeneratedFile> GenerateTemplateWithArchiveChoiceBesideUserArchiveRecord()
@@ -77,7 +76,6 @@ public class EmittedArchiveChoiceStdlibCoexistenceTests
                 Version = new Version(1, 0, 0),
                 LfVersion = "2.1",
                 Modules = [module],
-                DependencyReferences = [],
             },
             Dependencies = [StdlibStub],
         };

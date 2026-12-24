@@ -53,6 +53,12 @@ public sealed record TransactionEventScenario
     /// <summary>The event's entity name — the lever that decides whether the marker matches.</summary>
     public string EntityName { get; init; } = ActiveContractScenario.MatchingEntityName;
 
+    /// <summary>The package id the event's template identifier carries.</summary>
+    public string TemplatePackageId { get; init; } = ActiveContractScenario.DefaultTemplatePackageId;
+
+    /// <summary>The identifier component the scenario's own event renders blank; a trailing event stays well formed.</summary>
+    public BlankIdentifierComponent BlankComponent { get; init; }
+
     /// <summary>The synchronizer the transaction carries, or <c>null</c> to omit it entirely.</summary>
     public string? Synchronizer { get; init; } = ActiveContractScenario.SynchronizerId;
 

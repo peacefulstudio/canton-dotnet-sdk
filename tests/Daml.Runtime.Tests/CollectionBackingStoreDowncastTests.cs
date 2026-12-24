@@ -28,7 +28,6 @@ public class CollectionBackingStoreDowncastTests
         { "Map<string, string>.Entries", () => new Map<string, string>([]).Entries },
         { "NonEmpty<string>.Tl", () => new NonEmpty<string>("a", []).Tl },
         { "DamlError.Metadata", () => SampleError(new Dictionary<string, string>()).Metadata },
-        { "CommandsSubmission.Commands", () => new CommandsSubmission([]).Commands },
         { "DamlRecord.Fields", () => DamlRecord.Create().Fields },
     };
 

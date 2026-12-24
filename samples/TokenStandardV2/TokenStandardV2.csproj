@@ -7,18 +7,21 @@
     <Description>Offline showcase for the Splice Token Standard V2 C# packages</Description>
     <IsPackable>false</IsPackable>
     <ManagePackageVersionsCentrally>false</ManagePackageVersionsCentrally>
+    <RestorePackagesWithLockFile>false</RestorePackagesWithLockFile>
+    <DamlPackagesVersion Condition="'$(DamlPackagesVersion)' == ''">$(Version)</DamlPackagesVersion>
+    <SplicePackagesVersion Condition="'$(SplicePackagesVersion)' == ''">1.0.0.24</SplicePackagesVersion>
   </PropertyGroup>
 
   <ItemGroup>
-    <PackageReference Include="Daml.Runtime" Version="0.*-*" />
-    <PackageReference Include="Daml.Ledger.Abstractions" Version="0.*-*" />
-    <PackageReference Include="Splice.Api.Token.Holding.V2" Version="1.*-*" />
-    <PackageReference Include="Splice.Api.Token.Transfer.Instruction.V2" Version="1.*-*" />
-    <PackageReference Include="Splice.Api.Token.Transfer.Events.V2" Version="1.*-*" />
-    <PackageReference Include="Splice.Api.Token.Allocation.V2" Version="1.*-*" />
-    <PackageReference Include="Splice.Api.Token.Allocation.Instruction.V2" Version="1.*-*" />
-    <PackageReference Include="Splice.Api.Token.Allocation.Request.V2" Version="1.*-*" />
-    <PackageReference Include="Splice.Api.Token.Metadata.V1" Version="1.*-*" />
+    <PackageReference Include="Daml.Runtime" Version="$(DamlPackagesVersion)" />
+    <PackageReference Include="Daml.Ledger.Abstractions" Version="$(DamlPackagesVersion)" />
+    <PackageReference Include="Splice.Api.Token.Holding.V2" Version="$(SplicePackagesVersion)" />
+    <PackageReference Include="Splice.Api.Token.Transfer.Instruction.V2" Version="$(SplicePackagesVersion)" />
+    <PackageReference Include="Splice.Api.Token.Transfer.Events.V2" Version="$(SplicePackagesVersion)" />
+    <PackageReference Include="Splice.Api.Token.Allocation.V2" Version="$(SplicePackagesVersion)" />
+    <PackageReference Include="Splice.Api.Token.Allocation.Instruction.V2" Version="$(SplicePackagesVersion)" />
+    <PackageReference Include="Splice.Api.Token.Allocation.Request.V2" Version="$(SplicePackagesVersion)" />
+    <PackageReference Include="Splice.Api.Token.Metadata.V1" Version="$(SplicePackagesVersion)" />
   </ItemGroup>
 
 </Project>

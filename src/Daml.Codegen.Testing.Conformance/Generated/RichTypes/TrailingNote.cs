@@ -12,6 +12,7 @@ namespace Daml.Codegen.Testing.Conformance.RichTypes;
 /// <summary>
 /// Generated from Daml record TrailingNote
 /// </summary>
+[global::Daml.Runtime.Data.DamlEntityAttribute(global::Daml.Codegen.Testing.Conformance.RichTypes.DamlPackage.Id, "RichTypes", "TrailingNote")]
 public sealed record TrailingNote(
     [property: global::Daml.Runtime.Data.DamlFieldAttribute("text")] string Text,
     [property: global::Daml.Runtime.Data.DamlFieldAttribute("remark")] string? Remark

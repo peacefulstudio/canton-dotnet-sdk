@@ -137,7 +137,7 @@ public sealed record Set<T>
         var hash = 0;
         foreach (var element in Elements)
         {
-            hash ^= DamlEqualityComparer<T>.Default.GetHashCode(element);
+            hash = UnorderedHash.Add(hash, DamlEqualityComparer<T>.Default.GetHashCode(element));
         }
         return hash;
     }

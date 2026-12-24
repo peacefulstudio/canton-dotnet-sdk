@@ -15,7 +15,7 @@ transport, no `Canton.Ledger.Kernel`, no PostgreSQL driver.
 ## Installation
 
 ```bash
-dotnet add package Canton.Ledger.Testing --version 0.8.3
+dotnet add package Canton.Ledger.Testing --version 0.8.4
 ```
 
 Every fake replays canned data staged ahead of time — none of them is a semantic ledger/PQS
@@ -47,7 +47,7 @@ in `FakeLedgerClient.TrafficCostEstimates`: one `RecordedTrafficCostEstimate` pe
 | Type | Purpose |
 |------|---------|
 | `FakeLedgerClient` | Configurable in-memory `ICantonLedgerClient` (and thus `ILedgerClient`). Build it with the fluent builder from `FakeLedgerClient.Create()`. Any member, Daml type, or Canton read you did not stage throws a descriptive `NotSupportedException`. |
-| `FakeLedgerClientBuilder` | `WithLedgerEnd` (the ledger end *before* any write — stage an event for a bounded window opened around the `n`th write at that offset plus `n`), `WithActiveContracts<T>` (the staged snapshot must end on a single terminal `Checkpoint` or `StreamError`, as a participant's does — `WithMalformedActiveContracts<T>` stages one that deliberately does not), `WithContractEvents<T>`, `WithLedgerEffects<T>`, `WithExerciseResult<TResult>`, `WithCreateResult<TTemplate>`, `WithSubmissionOutcome` (stage several outcomes to answer the first submission with the first, the second with the second, and every later one with the last), `WithSubmitAndWaitResult` (the result plain `SubmitAndWaitAsync` returns, carrying the submission's command id), `WithTransactionTree`, `WithReassignmentResult<T>`, `WithCompletionEvents`, `WithConnectedSynchronizers`, `WithLedgerApiVersion`, `WithTrafficCostEstimate` (staging `null` replays a participant that served no estimation), `WithPreparedSubmission`, `WithExecutedSubmission`, `WithExecutedTransaction`, `WithPreferredPackages`, `WithUpdateByOffset`, `WithUpdateById`, `WithUpdateTreeByOffset`, `WithContract<T>`, `WithContractLifecycle<T>`, `WithInterfaceContractLifecycle<TInterface, TView>`, `WithDisclosure<T>` (the answer `GetDisclosureAsync<T>` returns for a contract id typed as a template or an interface; an id with no staged disclosure reads as `null`), `WithActiveContractsPages<T>`, `WithUpdatesPages`, `WithPrunedOffsets`, `WithRecordTimeOffset` (the offset `ConvertRecordTimeToOffsetAsync` returns for a record time on a synchronizer; one with nothing staged throws `NotSupportedException`), `WithUpdateByHash` and `WithCompletionByHash` (what `GetUpdateByHashAsync` and `GetCompletionByHashAsync` return for a transaction hash, matched by the hash's bytes; a hash with nothing staged throws `NotSupportedException`), `WithJwks` (the keys `GetJwksAsync` returns for a party on a synchronizer; a pair with nothing staged throws `NotSupportedException`), the interface counterparts `WithActiveInterfaceContracts<TInterface, TView>`, `WithInterfaceEvents<TInterface, TView>` and `WithInterfaceLedgerEffects<TInterface, TView>`, `WithThrowingCallFailure` (stage a `LedgerOperationException` that every *throwing* member raises from its task, as that same instance; `Try*` members and streams keep returning what you staged for them unless you pass `alsoFromTryMembers: true`, which makes the `Try*` members raise it too; it accepts any `Exception`, such as an `OperationCanceledException`. The fake raises the instance as staged and does not derive its `CommitState` from the member called, so build it with the `LedgerOperationException(message, status, commitState, category, errorId, metadata, innerException)` constructor to carry a `Status` and the `CommitState` suited to the members under test: a failed read is `NotCommitted`), then `Build()`. |
+| `FakeLedgerClientBuilder` | `WithLedgerEnd` (the ledger end *before* any write — stage an event for a bounded window opened around the `n`th write at that offset plus `n`), `WithActiveContracts<T>` (the staged snapshot must end on a single terminal `Checkpoint` or `StreamError`, as a participant's does — `WithMalformedActiveContracts<T>` stages one that deliberately does not), `WithContractEvents<T>`, `WithLedgerEffects<T>`, `WithExerciseResult<TResult>`, `WithCreateResult<TTemplate>`, `WithSubmissionOutcome` (stage several outcomes to answer the first submission with the first, the second with the second, and every later one with the last), `WithSubmitAndWaitResult` (the result plain `SubmitAndWaitAsync` returns, carrying the submission's command id), `WithTransactionTree`, `WithReassignmentResult<T>`, `WithCompletionEvents`, `WithConnectedSynchronizers`, `WithLedgerApiVersion`, `WithTrafficCostEstimate` (staging `null` replays a participant that served no estimation), `WithPreparedSubmission`, `WithExecutedSubmission`, `WithExecutedTransaction`, `WithPreferredPackages`, `WithUpdateByOffset`, `WithUpdateById`, `WithUpdateTreeByOffset`, `WithContract<T>`, `WithContractLifecycle<T>`, `WithInterfaceContractLifecycle<TInterface, TView>`, `WithDisclosure<T>` (the answer `GetDisclosureAsync<T>` returns for a contract id typed as a template or an interface; an id with no staged disclosure reads as `null`), `WithActiveContractsPages<T>`, `WithUpdatesPages`, `WithPrunedOffsets`, `WithRecordTimeOffset` (the offset `ConvertRecordTimeToOffsetAsync` returns for a record time on a synchronizer; one with nothing staged throws `NotSupportedException`), `WithUpdateByHash` and `WithCompletionByHash` (what `GetUpdateByHashAsync` and `GetCompletionByHashAsync` return for a transaction hash, matched by the hash's bytes; a hash with nothing staged throws `NotSupportedException`), `WithJwks` (the keys `GetJwksAsync` returns for a party on a synchronizer; a pair with nothing staged throws `NotSupportedException`), the interface counterparts `WithActiveInterfaceContracts<TInterface, TView>`, `WithInterfaceEvents<TInterface, TView>` and `WithInterfaceLedgerEffects<TInterface, TView>`, `WithThrowingCallFailure` (stage a `LedgerOperationException` that every *throwing* member raises from its task, as that same instance; `Try*` members and streams keep returning what you staged for them unless you pass `alsoFromTryMembers: true`, which makes the `Try*` members raise it too; it accepts any `Exception`, such as an `OperationCanceledException`. The fake raises the instance as staged and does not derive its `CommitState` from the member called, so build it with the `LedgerOperationException(message, status, commitState, category, errorId, metadata, innerException)` constructor to carry a `Status` and the `CommitState` suited to the members under test: a failed read is `NotCommitted`. Pass a `Func<FakeCall, Exception?>` instead of an exception to decide per call: it receives the member name, that member's own 1-based call number and the arguments without the cancellation token, and returning `null` lets the call answer from what you staged), then `Build()`. |
 | `LedgerEvents` | Factories for `AcsSnapshotEntry<T>` variants, all constrained `where T : ITemplate, IDamlRecord<T>`: `Created` (typed `T` payload plus a `ContractKey? key`), `Checkpoint`, `StreamError` (an optional `DamlErrorCategory?`, `string? errorId` and source `Exception?` after the `TransportStatus` and message), `Unclassified` (a nullable `LedgerOffset?` and an `UnclassifiedKind`). |
 | `ContractEvents` | Factories for `ContractStreamEvent<T>` variants, all constrained `where T : ITemplate, IDamlRecord<T>`: `Created` and `Assigned` (typed `T` payload plus a `ContractKey? key`), `Archived`, `Unassigned`, `Exercised`, `Checkpoint`, `StreamError` (an optional `DamlErrorCategory?`, `string? errorId` and source `Exception?` after the `TransportStatus` and message), `Unclassified` (an `UnclassifiedKind`). |
 | `CompletionEvents` | Factories for `CompletionStreamEvent` variants: `CommandAccepted` (a `Completion` and the update id), `CommandRejected` (a `Completion` and a `CompletionStatus`), `Checkpoint`, `StreamError` (an optional `DamlErrorCategory?`, `string? errorId` and source `Exception?` after the `TransportStatus` and message). |
@@ -56,7 +56,7 @@ in `FakeLedgerClient.TrafficCostEstimates`: one `RecordedTrafficCostEstimate` pe
 | `LedgerOutcomes` | Factories for `ExerciseOutcome<T>` variants: `One`, `None`, `Many`, `DamlError`, `InfraError` (an optional `DamlErrorCategory?` before the source `Exception?`), `CommittedUndecodable` (the command committed but its response could not be decoded; carries the update id when one was read). |
 | `LedgerResults` | Factories for `TransactionResult`, `SubmitAndWaitResult`, `Contract<T>`. |
 | `FakeAdminClient` | Configurable in-memory `IAdminClient`. Build it with `FakeAdminClient.Create()`. Query-style members you did not stage throw `NotSupportedException`; the void command members (`GrantUserRightsAsync`, `RevokeUserRightsAsync`, `UploadDarAsync`, `ValidateDarAsync`) always succeed. |
-| `FakeAdminClientBuilder` | `WithParticipantId`, `WithAllocatedParty`, `WithParties`, `WithUser`, `WithUsers`, `WithUserRights`, `WithKnownPackages`, `WithPackage`, `WithVettedPackages`, `WithExternalPartyTopology`, `WithAllocatedExternalParty`, then `Build()`. |
+| `FakeAdminClientBuilder` | `WithParticipantId`, `WithAllocatedParty`, `WithParties`, `WithUser`, `WithUsers`, `WithUserRights`, `WithKnownPackages`, `WithPackage`, `WithVettedPackages`, `WithExternalPartyTopology`, `WithAllocatedExternalParty`, `WithThrowingCallFailure` (stage an exception every member raises from its task, or a `Func<FakeCall, Exception?>` that decides per call, as on `FakeLedgerClientBuilder`), then `Build()`. |
 | `FakePqsClient` | Configurable in-memory `IPqsClient`. Build it with `FakePqsClient.Create()`. Query results are staged per Daml type; an unstaged type throws `NotSupportedException`. Filtered queries return only the staged contracts the filter matches, and `QueryOneAsync` returns `null` when none do. Paged queries order the staged contracts by contract id (ordinal comparison) before slicing, as `PqsClient` does, whatever order you staged them in; stage hex-like ids when a test depends on which contracts land on which page. Unpaged queries return contracts in staging order. |
 | `FakePqsClientBuilder` | `WithQueryResults<T>`, `WithInterfaceQueryResults<TInterface, TView>`, then `Build()`. |
 | `FakeTokenProvider` | In-memory `ITokenProvider`. `FakeTokenProvider.WithToken(token)` for the happy path, `FakeTokenProvider.WithFailure(exception)` to exercise auth-failure paths. No builder — both factories fully configure the fake. |
@@ -239,6 +239,42 @@ ILedgerClient failing = FakeLedgerClient.Create()
 var act = () => failing.GetLedgerEndAsync(); // throws noAnswer from its task
 ```
 
+To fail one call and let the others answer, stage a delegate instead. It receives a `FakeCall`
+(`Member`, the member's own 1-based `CallNumber`, and `Arguments` in declaration order without
+the cancellation token) and returns the exception to raise, or `null` to answer from what you
+staged. `FakeAdminClientBuilder` has the same two forms. This admin client refuses to delete
+one user and deletes every other:
+
+```csharp
+using Canton.Ledger.Abstractions;
+using Canton.Ledger.Testing;
+using Daml.Ledger.Abstractions;
+using Daml.Runtime.Outcomes;
+
+var userNotFound = new LedgerOperationException(
+    "user not found",
+    new TransportStatus.Grpc(GrpcStatusCode.NotFound),
+    CommitState.NotCommitted,
+    DamlErrorCategory.InvalidGivenCurrentSystemStateResourceMissing,
+    errorId: "USER_NOT_FOUND",
+    metadata: null,
+    innerException: null);
+
+IAdminClient admin = FakeAdminClient.Create()
+    .WithThrowingCallFailure(call =>
+        call.Member == nameof(IAdminClient.DeleteUserAsync) && call.Arguments[0] is "bob"
+            ? userNotFound
+            : null)
+    .Build();
+
+await admin.DeleteUserAsync("alice");            // succeeds
+var act = () => admin.DeleteUserAsync("bob");    // throws userNotFound from its task
+```
+
+On `FakeLedgerClient` the same form stages a not-found read of one contract id: match
+`call.Member == nameof(ICantonLedgerClient.GetContractAsync)` and the `ContractId<T>` in
+`call.Arguments[0]`.
+
 ## Zero mocking-framework dependency
 
 None of the fakes in this package pull in Moq / NSubstitute, so it composes with any (or no)
@@ -269,3 +305,7 @@ coverage settings file:
 Save it as `coverage.settings.xml` and pass it with `--coverage-settings coverage.settings.xml`. If you
 already have a settings file, add the `ModulePath` line to its existing `ModulePaths` `Exclude` list.
 With coverlet, use its own filter instead: `Exclude` set to `[Canton.Ledger.Testing]*`.
+
+## Trademarks
+
+Canton and Daml are registered trademarks of Digital Asset (Switzerland) GmbH. Digital Asset is not affiliated with, and has not sponsored or endorsed, this SDK.

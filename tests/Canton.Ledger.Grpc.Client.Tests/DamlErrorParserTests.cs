@@ -176,6 +176,38 @@ public class DamlErrorParserTests
         unstructured.Status.Should().Be(new TransportStatus.Grpc((GrpcStatusCode)statusCode));
     }
 
+    [Fact]
+    public void Parse_classifies_an_InvalidArgument_failure_as_InvalidIndependentOfSystemState_when_trailers_are_missing()
+    {
+        var ex = new RpcException(new GrpcCallStatus(StatusCode.InvalidArgument, "malformed request"));
+
+        var unstructured = ParseUnstructured(ex);
+
+        unstructured.Category.Should().Be(DamlErrorCategory.InvalidIndependentOfSystemState);
+        unstructured.Message.Should().Be("malformed request");
+        unstructured.Status.Should().Be(new TransportStatus.Grpc(GrpcStatusCode.InvalidArgument));
+    }
+
+    [Fact]
+    public void Parse_classifies_an_InvalidArgument_failure_as_InvalidIndependentOfSystemState_when_the_status_carries_no_ErrorInfo()
+    {
+        var ex = MakeRedactedRpcException(StatusCode.InvalidArgument);
+
+        ParseUnstructured(ex).Category.Should().Be(DamlErrorCategory.InvalidIndependentOfSystemState);
+    }
+
+    [Fact]
+    public void Parse_takes_the_category_of_an_InvalidArgument_failure_from_its_ErrorInfo()
+    {
+        var ex = MakeRpcException(
+            StatusCode.InvalidArgument,
+            errorId: "MALFORMED_REQUEST",
+            statusMessage: "refused",
+            metadata: new Dictionary<string, string> { ["category"] = "5" });
+
+        ParseStructured(ex).Category.Should().Be(DamlErrorCategory.SecurityAlert);
+    }
+
     [Theory]
     [InlineData(StatusCode.Unknown)]
     [InlineData(StatusCode.NotFound)]
@@ -281,7 +313,6 @@ public class DamlErrorParserTests
     [Theory]
     [InlineData(StatusCode.Unknown)]
     [InlineData(StatusCode.NotFound)]
-    [InlineData(StatusCode.InvalidArgument)]
     [InlineData(StatusCode.Unavailable)]
     [InlineData(StatusCode.Internal)]
     public void Parse_leaves_every_other_status_code_unclassified_when_the_status_carries_no_ErrorInfo(

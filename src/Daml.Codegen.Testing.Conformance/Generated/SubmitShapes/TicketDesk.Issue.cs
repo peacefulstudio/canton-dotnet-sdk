@@ -14,6 +14,7 @@ public sealed partial record TicketDesk
     /// <summary>
     /// Choice argument type for Issue.
     /// </summary>
+    [global::Daml.Runtime.Data.DamlEntityAttribute(global::Daml.Codegen.Testing.Conformance.SubmitShapes.DamlPackage.Id, "SubmitShapes", "Issue")]
     public sealed record Issue : global::Daml.Runtime.Data.IDamlRecord<Issue>
     {
         /// <summary>Converts this value to a DamlRecord.</summary>

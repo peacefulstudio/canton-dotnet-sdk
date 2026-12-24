@@ -6,8 +6,11 @@ using Daml.Runtime;
 using Daml.Runtime.Contracts;
 using Daml.Runtime.Data;
 using Google.Protobuf;
+using ProtoArchivedEvent = Com.Daml.Ledger.Api.V2.ArchivedEvent;
 using ProtoCreatedEvent = Com.Daml.Ledger.Api.V2.CreatedEvent;
+using ProtoExercisedEvent = Com.Daml.Ledger.Api.V2.ExercisedEvent;
 using ProtoIdentifier = Com.Daml.Ledger.Api.V2.Identifier;
+using ProtoUnassignedEvent = Com.Daml.Ledger.Api.V2.UnassignedEvent;
 using RuntimeCommands = Daml.Runtime.Commands;
 using RuntimeIdentifier = Daml.Runtime.Data.Identifier;
 
@@ -16,7 +19,48 @@ namespace Canton.Ledger.Grpc.Client;
 internal static class LedgerWireConversions
 {
     public static RuntimeIdentifier ToRuntimeIdentifier(ProtoIdentifier proto) =>
+        MalformedResponse.RequireIdentifier(proto.PackageId, proto.ModuleName, proto.EntityName);
+
+    public static RuntimeIdentifier ToUnvalidatedIdentifier(ProtoIdentifier proto) =>
         new(proto.PackageId, proto.ModuleName, proto.EntityName);
+
+    public static void RequireNonBlankIdentifiers(ProtoCreatedEvent created)
+    {
+        RequireNonBlank(created.TemplateId);
+        RequireNonBlank(created.InterfaceViews.Select(view => view.InterfaceId));
+    }
+
+    public static void RequireNonBlankIdentifiers(ProtoArchivedEvent archived)
+    {
+        RequireNonBlank(archived.TemplateId);
+        RequireNonBlank(archived.ImplementedInterfaces);
+    }
+
+    public static void RequireNonBlankIdentifiers(ProtoExercisedEvent exercised)
+    {
+        RequireNonBlank(exercised.TemplateId);
+        RequireNonBlank(exercised.InterfaceId);
+        RequireNonBlank(exercised.ImplementedInterfaces);
+    }
+
+    public static void RequireNonBlankIdentifiers(ProtoUnassignedEvent unassigned) =>
+        RequireNonBlank(unassigned.TemplateId);
+
+    private static void RequireNonBlank(IEnumerable<ProtoIdentifier?> identifiers)
+    {
+        foreach (var identifier in identifiers)
+        {
+            RequireNonBlank(identifier);
+        }
+    }
+
+    private static void RequireNonBlank(ProtoIdentifier? identifier)
+    {
+        if (identifier is not null)
+        {
+            _ = ToRuntimeIdentifier(identifier);
+        }
+    }
 
     internal static string? ToKeyHash(ByteString contractKeyHash) =>
         contractKeyHash.IsEmpty ? null : Convert.ToBase64String(contractKeyHash.Span);

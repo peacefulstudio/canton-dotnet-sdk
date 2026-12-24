@@ -598,7 +598,8 @@ public abstract class LedgerClientConformanceTests<TProbe>
         using var cts = new CancellationTokenSource();
 
         var act = () => AwaitWithinBudget(
-            CancelOnceIdle(family.AcsDelta(client, Reader, null, null, cts.Token), cts, family.LiveSubscriptionName),
+            abandonment => CancelOnceIdle(
+                family.AcsDelta(client, Reader, null, null, cts.Token), cts, family.LiveSubscriptionName, abandonment),
             $"a {family.LiveSubscriptionName} cancelled while its next read is pending must throw "
             + "OperationCanceledException, not ignore the token");
 
@@ -614,9 +615,12 @@ public abstract class LedgerClientConformanceTests<TProbe>
     }
 
     private async Task CancelOnceIdle<TItem>(
-        IAsyncEnumerable<TItem> stream, CancellationTokenSource cancellation, string subscriptionName)
+        IAsyncEnumerable<TItem> stream,
+        CancellationTokenSource cancellation,
+        string subscriptionName,
+        CancellationToken abandonment)
     {
-        await using var enumerator = stream.GetAsyncEnumerator(CancellationToken.None);
+        await using var enumerator = stream.GetAsyncEnumerator(abandonment);
 
         while (true)
         {
@@ -817,14 +821,17 @@ public abstract class LedgerClientConformanceTests<TProbe>
 
     private Task DrainWithinBudget<TItem>(
         IAsyncEnumerable<TItem> stream, string cancellationContract) =>
-        AwaitWithinBudget(DrainToCompletion(stream), cancellationContract);
+        AwaitWithinBudget(abandonment => DrainToCompletion(stream, abandonment), cancellationContract);
 
-    private async Task AwaitWithinBudget(Task drain, string cancellationContract)
+    private async Task AwaitWithinBudget(Func<CancellationToken, Task> startDrain, string cancellationContract)
     {
         using var timer = new CancellationTokenSource();
+        using var abandonment = new CancellationTokenSource();
+        var drain = startDrain(abandonment.Token);
 
         if (await Task.WhenAny(drain, Task.Delay(StreamTimeout, timer.Token)) != drain)
         {
+            await abandonment.CancelAsync();
             ObserveFault(drain);
 
             throw new TimeoutException($"{cancellationContract}; nothing observed within {StreamTimeout}.");
@@ -834,9 +841,9 @@ public abstract class LedgerClientConformanceTests<TProbe>
         await drain;
     }
 
-    private static async Task DrainToCompletion<TItem>(IAsyncEnumerable<TItem> stream)
+    private static async Task DrainToCompletion<TItem>(IAsyncEnumerable<TItem> stream, CancellationToken abandonment)
     {
-        await foreach (var _ in stream)
+        await foreach (var _ in stream.WithCancellation(abandonment))
         {
         }
     }

@@ -312,6 +312,34 @@ public class LedgerCallInvokerTests
         (await act.Should().ThrowAsync<InvalidOperationException>()).Which.Should().BeSameAs(ours);
     }
 
+    public static TheoryData<Exception> ReadDecoderBugs() =>
+    [
+        new InvalidCastException("a cast of ours went wrong"),
+        new ArgumentException("an argument of ours went wrong"),
+        new NotSupportedException("a case of ours went unhandled"),
+        new System.Text.Json.JsonException("a reader of ours went wrong"),
+    ];
+
+    [Theory]
+    [MemberData(nameof(ReadDecoderBugs))]
+    public async Task InvokeTracedAsync_surfaces_a_bug_of_the_read_decoder_as_itself_not_as_an_undecodable_response(
+        Exception bug)
+    {
+        var invoker = new LedgerCallInvoker(Options(), _tokenProvider);
+        using var source = new ActivitySource("LedgerCallInvokerTests.ReadDecoderBug");
+
+        var act = () => invoker.InvokeTracedAsync<LedgerClient, GetLedgerEndResponse, long>(
+            LedgerCallKind.Read,
+            source,
+            StateService.Descriptor,
+            "GetLedgerEnd",
+            (_, _, _) => Ok(new GetLedgerEndResponse()),
+            _ => throw bug,
+            TestContext.Current.CancellationToken);
+
+        (await act.Should().ThrowAsync<Exception>()).Which.Should().BeSameAs(bug);
+    }
+
     [Fact]
     public async Task InvokeTracedAsync_records_an_undecodable_response_on_the_span_and_does_not_retry_it()
     {

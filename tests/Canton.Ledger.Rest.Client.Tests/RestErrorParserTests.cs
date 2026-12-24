@@ -86,6 +86,20 @@ public class RestErrorParserTests
     }
 
     [Fact]
+    public async Task ParseAsync_treats_a_body_declaring_an_unknown_charset_as_an_absent_body()
+    {
+        var content = new ByteArrayContent("""{"code": "X"}"""u8.ToArray());
+        content.Headers.TryAddWithoutValidation("Content-Type", "application/json; charset=bogus");
+        using var response = new HttpResponseMessage(HttpStatusCode.BadRequest) { Content = content, ReasonPhrase = "Bad Request" };
+
+        var unstructured = await ParseUnstructuredAsync(response);
+
+        unstructured.Category.Should().BeNull();
+        unstructured.Message.Should().Be("Bad Request");
+        unstructured.Status.Should().Be(new TransportStatus.Http(HttpStatusCode.BadRequest));
+    }
+
+    [Fact]
     public async Task ParseAsync_falls_back_to_the_http_status_code_when_the_body_is_empty()
     {
         using var response = Response(HttpStatusCode.NotFound, string.Empty);

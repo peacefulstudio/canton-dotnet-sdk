@@ -62,7 +62,6 @@ public class SubmissionExtensionsEmitterTests
                     Interfaces = [],
                 },
             ],
-            DependencyReferences = [],
         };
         return PackageEmitContext.ForPackage(package, new CodeGenOptions(), isMainPackage: true).Single();
     }

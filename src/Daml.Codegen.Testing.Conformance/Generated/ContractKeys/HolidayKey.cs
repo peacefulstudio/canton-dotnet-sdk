@@ -12,6 +12,7 @@ namespace Daml.Codegen.Testing.Conformance.ContractKeys;
 /// <summary>
 /// Generated from Daml record HolidayKey
 /// </summary>
+[global::Daml.Runtime.Data.DamlEntityAttribute(global::Daml.Codegen.Testing.Conformance.ContractKeys.DamlPackage.Id, "ContractKeys", "HolidayKey")]
 public sealed record HolidayKey(
     [property: global::Daml.Runtime.Data.DamlFieldAttribute("provider")] global::Daml.Runtime.Data.Party Provider,
     [property: global::Daml.Runtime.Data.DamlFieldAttribute("id")] string Id

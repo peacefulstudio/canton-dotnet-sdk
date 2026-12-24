@@ -134,7 +134,7 @@ public sealed class SubmissionLogPrivacyTests : IDisposable
     }
 
     [Fact]
-    public async Task A_failed_submit_logs_the_status_detail_when_party_and_contract_tags_are_opted_in()
+    public async Task A_failed_submit_logs_the_status_detail_only_at_Debug_when_party_and_contract_tags_are_opted_in()
     {
         _options.EmitPartyAndContractSpanTags = true;
         var detail = $"party alice::1220{Guid.NewGuid():N} is unknown";
@@ -147,6 +147,9 @@ public sealed class SubmissionLogPrivacyTests : IDisposable
             cancellationToken: TestContext.Current.CancellationToken);
 
         _loggerFactory.Records.Should().Contain(r =>
-            r.Level == LogLevel.Warning && r.Message == $"Submit failed: Unavailable — {detail}");
+            r.Level == LogLevel.Warning && r.Message == "Submit failed: Unavailable");
+        _loggerFactory.Records.Should().Contain(r =>
+            r.Level == LogLevel.Debug && r.Message == $"Submit failure detail: Unavailable — {detail}");
+        MessagesAtOrAbove(LogLevel.Information).Should().NotContain(m => m.Contains(detail, StringComparison.Ordinal));
     }
 }

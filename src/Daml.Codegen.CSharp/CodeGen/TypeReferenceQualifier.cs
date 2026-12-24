@@ -22,6 +22,8 @@ internal static class TypeReferenceQualifier
             [RuntimeTypeNames.DamlRecord] = RuntimeNamespaces.Data,
             [RuntimeTypeNames.DamlField] = RuntimeNamespaces.Data,
             [RuntimeTypeNames.DamlFieldAttribute] = RuntimeNamespaces.Data,
+            [RuntimeTypeNames.DamlEntityAttribute] = RuntimeNamespaces.Data,
+            [RuntimeTypeNames.DamlPackageAttribute] = RuntimeNamespaces.Data,
             [RuntimeTypeNames.DamlFieldCollections] = RuntimeNamespaces.Data,
             [RuntimeTypeNames.DamlEqualityComparer] = RuntimeNamespaces.Data,
             [RuntimeTypeNames.DamlValue] = RuntimeNamespaces.Data,

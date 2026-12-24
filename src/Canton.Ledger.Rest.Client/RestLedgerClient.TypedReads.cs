@@ -288,7 +288,7 @@ internal sealed partial class RestLedgerClient
     {
         PerCallTimeout.ThrowIfInvalid(timeout);
 
-        var path = $"{JwksPath}/synchronizer/{Uri.EscapeDataString(synchronizerId.Value)}/party/{Uri.EscapeDataString(party.Value)}";
+        var path = $"{JwksPath}/synchronizer/{RestPathSegment.Of(synchronizerId.Value, nameof(synchronizerId))}/party/{RestPathSegment.Of(party.Value, nameof(party))}";
 
         return _calls.SendAsync<Raw.GetJwksResponse, IReadOnlyList<string>>(
             new RestCall(
@@ -376,7 +376,7 @@ internal sealed partial class RestLedgerClient
         LedgerOffset.At(wireOffset is null ? EmptyLedgerEndOffset : RestWireConversions.ParseOffset(wireOffset));
 
     private static LedgerPageToken? ToPageToken(string? wireToken) =>
-        string.IsNullOrEmpty(wireToken) ? null : new LedgerPageToken(wireToken);
+        string.IsNullOrEmpty(wireToken) ? null : MalformedResponse.Decoding(wireToken, token => new LedgerPageToken(token));
 
     private static RestCall Post(string path, object body, string subject) =>
         new(

@@ -144,5 +144,87 @@ public class MalformedResponseTests
         new FormatException("Cannot parse wire Int64 value 'x' as a 64-bit integer."),
         new OperationCanceledException(),
         new KeyNotFoundException("a lookup of ours found nothing"),
+        new ResponseTooLargeException("The response body is larger than the configured MaxResponseBodyBytes of 8 bytes."),
     ];
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("")]
+    [InlineData(" ")]
+    [InlineData("\t\n")]
+    public void RequireNonBlank_refuses_a_null_empty_or_whitespace_value_naming_what_is_blank(string? blank)
+    {
+        var thrown = Record.Exception(() => MalformedResponse.RequireNonBlank(blank, "the id of a user"));
+
+        thrown.Should().BeOfType<MalformedResponseException>().Which.Message.Should().Be(
+            "Malformed response from ledger: the id of a user is blank, "
+            + "though the Ledger API marks the field as required.");
+    }
+
+    [Fact]
+    public void RequireNonBlank_returns_a_present_value_as_it_came()
+    {
+        MalformedResponse.RequireNonBlank(" alice ", "the id of a user").Should().Be(" alice ");
+    }
+
+    [Theory]
+    [InlineData(-1)]
+    [InlineData(int.MinValue)]
+    public void RequireNonNegative_refuses_a_negative_value_naming_it(int negative)
+    {
+        var thrown = Record.Exception(() => MalformedResponse.RequireNonNegative(negative, "the node id of a created event"));
+
+        thrown.Should().BeOfType<MalformedResponseException>().Which.Message.Should().Be(
+            $"Malformed response from ledger: the node id of a created event is {negative}, "
+            + "though the Ledger API requires a non-negative integer.");
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(7)]
+    [InlineData(int.MaxValue)]
+    public void RequireNonNegative_returns_zero_and_every_positive_value_unchanged(int value)
+    {
+        MalformedResponse.RequireNonNegative(value, "the node id of a created event").Should().Be(value);
+    }
+
+    [Fact]
+    public void RequireNonNegative_passes_an_absent_optional_value_through()
+    {
+        MalformedResponse.RequireNonNegative((int?)null, "the last descendant node id").Should().BeNull();
+    }
+
+    [Fact]
+    public void RequireNonNegative_refuses_a_negative_optional_value()
+    {
+        var thrown = Record.Exception(() => MalformedResponse.RequireNonNegative((int?)-3, "the last descendant node id"));
+
+        thrown.Should().BeOfType<MalformedResponseException>().Which.Message.Should().Be(
+            "Malformed response from ledger: the last descendant node id is -3, "
+            + "though the Ledger API requires a non-negative integer.");
+    }
+
+    [Theory]
+    [InlineData(" ", "Module", "Entity", "package id")]
+    [InlineData("", "Module", "Entity", "package id")]
+    [InlineData("pkg", "  ", "Entity", "module name")]
+    [InlineData("pkg", "", "Entity", "module name")]
+    [InlineData("pkg", "Module", " ", "entity name")]
+    [InlineData("pkg", "Module", "", "entity name")]
+    public void RequireIdentifier_refuses_an_empty_or_whitespace_component_naming_it(
+        string packageId, string moduleName, string entityName, string blankComponent)
+    {
+        var thrown = Record.Exception(() => MalformedResponse.RequireIdentifier(packageId, moduleName, entityName));
+
+        thrown.Should().BeOfType<MalformedResponseException>().Which.Message.Should().Be(
+            $"Malformed response from ledger: an identifier has a blank {blankComponent}, "
+            + "though the Ledger API marks the field as required.");
+    }
+
+    [Fact]
+    public void RequireIdentifier_builds_the_identifier_of_three_present_components()
+    {
+        MalformedResponse.RequireIdentifier("pkg", "Module", "Entity")
+            .Should().Be(new Daml.Runtime.Data.Identifier("pkg", "Module", "Entity"));
+    }
 }

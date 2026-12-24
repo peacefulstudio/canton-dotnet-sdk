@@ -58,7 +58,6 @@ public sealed class IntermediateDarWriterNestedOptionalRoundTripTests
                         Interfaces = [],
                     },
                 ],
-                DependencyReferences = [],
             },
             Dependencies = [],
         };

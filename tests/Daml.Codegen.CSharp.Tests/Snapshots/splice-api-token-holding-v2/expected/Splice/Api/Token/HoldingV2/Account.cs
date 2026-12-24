@@ -12,6 +12,7 @@ namespace Splice.Api.Token.HoldingV2;
 /// <summary>
 /// Generated from Daml record Account
 /// </summary>
+[global::Daml.Runtime.Data.DamlEntityAttribute(global::Splice.Api.Token.HoldingV2.DamlPackage.Id, "Splice.Api.Token.HoldingV2", "Account")]
 public sealed record Account(
     [property: global::Daml.Runtime.Data.DamlFieldAttribute("owner")] global::Daml.Runtime.Data.Party? Owner,
     [property: global::Daml.Runtime.Data.DamlFieldAttribute("provider")] global::Daml.Runtime.Data.Party? Provider,

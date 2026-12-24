@@ -239,6 +239,30 @@ public class SingleCommandExtensionsTests
             .Which.ContractIds.Should().Equal("cid-created", "cid-created-2");
     }
 
+    [Fact]
+    public async Task CreateManyByExerciseAsync_words_a_writer_level_None_without_claiming_what_the_choice_created()
+    {
+        var writer = new CapturingWriter(new ExerciseOutcome<TransactionResult>.None());
+
+        var act = () => writer.CreateManyByExerciseAsync<SampleTemplate>(
+            SampleCommand, Alice, cancellationToken: TestContext.Current.CancellationToken);
+
+        (await act.Should().ThrowExactlyAsync<LedgerOperationException>())
+            .WithMessage("Exercising the choice yielded no result (None) for SampleTemplate; a conforming writer returns One carrying every created contract.");
+    }
+
+    [Fact]
+    public async Task CreateManyByExerciseAsync_words_a_writer_level_Many_without_claiming_what_the_choice_created()
+    {
+        var writer = new CapturingWriter(new ExerciseOutcome<TransactionResult>.Many(["cid-1", "cid-2", "cid-3"]));
+
+        var act = () => writer.CreateManyByExerciseAsync<SampleTemplate>(
+            SampleCommand, Alice, cancellationToken: TestContext.Current.CancellationToken);
+
+        (await act.Should().ThrowExactlyAsync<LedgerOperationException>())
+            .WithMessage("Exercising the choice yielded Many (3) for SampleTemplate; a conforming writer returns One carrying every created contract.");
+    }
+
     [Theory]
     [InlineData("TryCreateManyByExerciseAsync", "Party")]
     [InlineData("TryCreateManyByExerciseAsync", "SubmitterInfo")]

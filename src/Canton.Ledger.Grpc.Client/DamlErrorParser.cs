@@ -14,11 +14,12 @@ internal static class DamlErrorParser
     private const string GrpcStatusDetailsBinKey = "grpc-status-details-bin";
     private const string CategoryMetadataKey = "category";
 
-    private static readonly IReadOnlyDictionary<StatusCode, DamlErrorCategory> RedactedSecurityCategories =
+    private static readonly IReadOnlyDictionary<StatusCode, DamlErrorCategory> CategoriesDeterminedByStatusCode =
         new Dictionary<StatusCode, DamlErrorCategory>
         {
             [StatusCode.Unauthenticated] = DamlErrorCategory.AuthInterceptorInvalidAuthenticationCredentials,
             [StatusCode.PermissionDenied] = DamlErrorCategory.InsufficientPermission,
+            [StatusCode.InvalidArgument] = DamlErrorCategory.InvalidIndependentOfSystemState,
         };
 
     internal static ParsedLedgerError Parse(RpcException exception)
@@ -30,13 +31,13 @@ internal static class DamlErrorParser
         var status = TryReadStatus(exception.Trailers);
         if (status is null)
         {
-            return UnstructuredWithRecoveredAuthCategory(exception.StatusCode, exception.Status.Detail, transportStatus);
+            return UnstructuredWithCategoryFromStatusCode(exception.StatusCode, exception.Status.Detail, transportStatus);
         }
 
         var errorInfo = GrpcErrorDetails.FindErrorInfo(status);
         if (errorInfo is null)
         {
-            return UnstructuredWithRecoveredAuthCategory(exception.StatusCode, status.Message, transportStatus);
+            return UnstructuredWithCategoryFromStatusCode(exception.StatusCode, status.Message, transportStatus);
         }
 
         var metadata = GrpcErrorDetails.ToMetadata(errorInfo);
@@ -49,12 +50,12 @@ internal static class DamlErrorParser
             Status: transportStatus);
     }
 
-    private static ParsedLedgerError UnstructuredWithRecoveredAuthCategory(
+    private static ParsedLedgerError UnstructuredWithCategoryFromStatusCode(
         StatusCode statusCode, string? message, TransportStatus transportStatus) =>
         new ParsedLedgerError.Unstructured(
             message,
             transportStatus,
-            RedactedSecurityCategories.TryGetValue(statusCode, out var category) ? category : null);
+            CategoriesDeterminedByStatusCode.TryGetValue(statusCode, out var category) ? category : null);
 
     private static GrpcStatus? TryReadStatus(Metadata? trailers)
     {

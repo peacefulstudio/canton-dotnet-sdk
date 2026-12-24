@@ -15,6 +15,7 @@ namespace Splice.Api.Token.TransferInstructionV2;
 /// <summary>
 /// Generated from Daml record TransferFactory_Transfer
 /// </summary>
+[global::Daml.Runtime.Data.DamlEntityAttribute(global::Splice.Api.Token.TransferInstructionV2.DamlPackage.Id, "Splice.Api.Token.TransferInstructionV2", "TransferFactory_Transfer")]
 public sealed record TransferFactory_Transfer(
     global::Splice.Api.Token.TransferInstructionV2.Transfer Transfer,
     global::System.Collections.Generic.IReadOnlyList<global::Daml.Runtime.Data.Party> Actors,

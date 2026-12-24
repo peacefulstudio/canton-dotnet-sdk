@@ -223,6 +223,11 @@ internal sealed partial class SubmissionClient
         {
             return new LedgerCallEnding.NeverSent(tokenFailure).ToOutcome<ContractStreamEvent<T>>();
         }
+        catch (RpcException ex) when (RpcCallEnding.OversizedMessage(ex, _options) is { } tooLarge)
+        {
+            LogSubmitFailed(ex);
+            return tooLarge.ToOutcome<ContractStreamEvent<T>>();
+        }
         catch (RpcException ex)
         {
             LogSubmitFailed(ex);
@@ -376,7 +381,7 @@ internal sealed partial class SubmissionClient
             try
             {
                 transaction = response.Transaction
-                    ?? throw new InvalidOperationException(
+                    ?? throw MalformedResponse.WithDetail(
                         "Server returned a successful response but no Transaction was present.");
                 projected = project(transaction);
             }
@@ -404,6 +409,11 @@ internal sealed partial class SubmissionClient
         catch (TokenAcquisitionException tokenFailure)
         {
             return new LedgerCallEnding.NeverSent(tokenFailure).ToOutcome<TProjection>();
+        }
+        catch (RpcException ex) when (RpcCallEnding.OversizedMessage(ex, _options) is { } tooLarge)
+        {
+            LogSubmitFailed(ex);
+            return tooLarge.ToOutcome<TProjection>();
         }
         catch (RpcException ex)
         {
@@ -468,13 +478,10 @@ internal sealed partial class SubmissionClient
 
     private void LogSubmitFailed(RpcException failure)
     {
+        LogSubmitFailed(_logger, failure.StatusCode);
         if (_options.EmitPartyAndContractSpanTags)
         {
-            LogSubmitFailedWithDetail(_logger, failure.StatusCode, failure.Status.Detail);
-        }
-        else
-        {
-            LogSubmitFailed(_logger, failure.StatusCode);
+            LogSubmitFailureDetail(_logger, failure.StatusCode, failure.Status.Detail);
         }
     }
 
@@ -536,13 +543,10 @@ internal sealed partial class SubmissionClient
         }
         catch (Exception unprojectableUpdate) when (StreamEventClassifier.IsNotCancellation(unprojectableUpdate))
         {
+            LogRetriedDuplicateNotProjectable(_logger, commandId, completionOffset);
             if (_options.EmitPartyAndContractSpanTags)
             {
-                LogRetriedDuplicateNotProjectable(_logger, commandId, completionOffset, unprojectableUpdate.Message, unprojectableUpdate);
-            }
-            else
-            {
-                LogRetriedDuplicateNotProjectable(_logger, commandId, completionOffset);
+                LogRetriedDuplicateNotProjectableDetail(_logger, commandId, completionOffset, unprojectableUpdate.Message, unprojectableUpdate);
             }
 
             return duplicateError;
@@ -641,8 +645,8 @@ internal sealed partial class SubmissionClient
     [LoggerMessage(Level = LogLevel.Warning, Message = "Submit failed: {StatusCode}")]
     private static partial void LogSubmitFailed(ILogger logger, StatusCode statusCode);
 
-    [LoggerMessage(Level = LogLevel.Warning, Message = "Submit failed: {StatusCode} — {Detail}")]
-    private static partial void LogSubmitFailedWithDetail(ILogger logger, StatusCode statusCode, string? detail);
+    [LoggerMessage(Level = LogLevel.Debug, Message = "Submit failure detail: {StatusCode} — {Detail}")]
+    private static partial void LogSubmitFailureDetail(ILogger logger, StatusCode statusCode, string? detail);
 
     [LoggerMessage(Level = LogLevel.Error, Message = "SubmitAndWaitForTransaction succeeded but the transaction in the response could not be decoded — surfaced as an InfraError outcome")]
     private static partial void LogTransactionResponseUndecodable(ILogger logger, Exception exception);
@@ -662,6 +666,6 @@ internal sealed partial class SubmissionClient
     [LoggerMessage(Level = LogLevel.Warning, Message = "Retried submission {CommandId} was rejected as DUPLICATE_COMMAND — the original submission succeeded — but the update at completion offset {CompletionOffset} could not be projected as a transaction; surfacing the DUPLICATE_COMMAND error")]
     private static partial void LogRetriedDuplicateNotProjectable(ILogger logger, string commandId, long completionOffset);
 
-    [LoggerMessage(Level = LogLevel.Warning, Message = "Retried submission {CommandId} was rejected as DUPLICATE_COMMAND — the original submission succeeded — but the update at completion offset {CompletionOffset} could not be projected as a transaction ({Detail}); surfacing the DUPLICATE_COMMAND error")]
-    private static partial void LogRetriedDuplicateNotProjectable(ILogger logger, string commandId, long completionOffset, string detail, Exception exception);
+    [LoggerMessage(Level = LogLevel.Debug, Message = "Retried submission {CommandId} could not be projected at completion offset {CompletionOffset} ({Detail})")]
+    private static partial void LogRetriedDuplicateNotProjectableDetail(ILogger logger, string commandId, long completionOffset, string detail, Exception exception);
 }

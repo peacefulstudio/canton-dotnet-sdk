@@ -24,7 +24,6 @@ public class EmittedArchiveArgumentJsonDecoderInvocationTests
         Version = new Version(1, 0, 0),
         LfVersion = "2.1",
         Modules = [],
-        DependencyReferences = [],
     };
 
     private static readonly Assembly Emitted = EmitToAssembly(Generate());
@@ -79,7 +78,6 @@ public class EmittedArchiveArgumentJsonDecoderInvocationTests
                 Version = new Version(1, 0, 0),
                 LfVersion = "2.1",
                 Modules = [module],
-                DependencyReferences = [],
             },
             Dependencies = [StdlibStub],
         };

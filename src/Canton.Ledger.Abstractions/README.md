@@ -5,7 +5,7 @@ Part of the [Canton .NET SDK](https://github.com/peacefulstudio/canton-dotnet-sd
 ## Installation
 
 ```bash
-dotnet add package Canton.Ledger.Abstractions --version 0.8.3
+dotnet add package Canton.Ledger.Abstractions --version 0.8.4
 ```
 
 ## Key Types
@@ -52,3 +52,7 @@ dotnet add package Canton.Ledger.Abstractions --version 0.8.3
 - `Canton.Ledger.Rest.Client` — HTTP (JSON Ledger API) client
 - `Canton.Ledger.Pqs.Client` — PostgreSQL-backed `IPqsClient` implementation for the Participant Query Store
 - `Canton.Ledger.Testing` — in-memory fakes for unit-testing against these contracts
+
+## Trademarks
+
+Canton and Daml are registered trademarks of Digital Asset (Switzerland) GmbH. Digital Asset is not affiliated with, and has not sponsored or endorsed, this SDK.

@@ -12,6 +12,7 @@ namespace Splice.Api.Token.HoldingV2;
 /// <summary>
 /// Generated from Daml record HoldingView
 /// </summary>
+[global::Daml.Runtime.Data.DamlEntityAttribute(global::Splice.Api.Token.HoldingV2.DamlPackage.Id, "Splice.Api.Token.HoldingV2", "HoldingView")]
 public sealed record HoldingView(
     [property: global::Daml.Runtime.Data.DamlFieldAttribute("account")] global::Splice.Api.Token.HoldingV2.Account Account,
     [property: global::Daml.Runtime.Data.DamlFieldAttribute("instrumentId")] global::Splice.Api.Token.HoldingV2.InstrumentId InstrumentId,

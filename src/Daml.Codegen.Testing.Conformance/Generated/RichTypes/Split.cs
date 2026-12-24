@@ -12,6 +12,7 @@ namespace Daml.Codegen.Testing.Conformance.RichTypes;
 /// <summary>
 /// Generated from Daml record Split
 /// </summary>
+[global::Daml.Runtime.Data.DamlEntityAttribute(global::Daml.Codegen.Testing.Conformance.RichTypes.DamlPackage.Id, "RichTypes", "Split")]
 public sealed record Split(
     [property: global::Daml.Runtime.Data.DamlFieldAttribute("pieces")] long Pieces
 ) : global::Daml.Runtime.Data.IDamlRecord<Split>

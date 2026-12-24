@@ -22,6 +22,7 @@ namespace Daml.Runtime.Stdlib;
 /// <typeparam name="TT5">Type parameter t5</typeparam>
 /// <typeparam name="TT6">Type parameter t6</typeparam>
 /// <typeparam name="TT7">Type parameter t7</typeparam>
+[global::Daml.Runtime.Data.DamlEntityAttribute("5aee9b21b8e9a4c4975b5f4c4198e6e6e8469df49e2010820e792f393db870f4", "DA.Types", "Tuple7")]
 public sealed record Tuple7<TT1, TT2, TT3, TT4, TT5, TT6, TT7>(
     [property: global::Daml.Runtime.Data.DamlFieldAttribute("_1")] TT1 _1,
     [property: global::Daml.Runtime.Data.DamlFieldAttribute("_2")] TT2 _2,

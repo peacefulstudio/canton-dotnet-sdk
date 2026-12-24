@@ -85,28 +85,6 @@ public sealed class DalfReaderSelfPackageIdTests
     }
 
     [Fact]
-    public void Parse_gives_a_self_package_type_synonym_the_enclosing_package_id()
-    {
-        var builder = new DalfPackageBuilder();
-        var syn = new Type.Types.Syn
-        {
-            Tysyn = new TypeSynId
-            {
-                Module = new ModuleId
-                {
-                    PackageId = new SelfOrImportedPackageId { SelfPackageId = new Unit() },
-                    ModuleNameInternedDname = builder.DottedName("M"),
-                },
-                NameInternedDname = builder.DottedName("Alias"),
-            },
-        };
-
-        var package = ParseWithSingleField(builder, new Type { Syn = syn }, out var selfPackageId);
-
-        SoleFieldType(package).Should().Be(new DamlTypeRef(selfPackageId, "M", "Alias"));
-    }
-
-    [Fact]
     public void Parse_gives_an_interned_self_package_con_the_enclosing_package_id()
     {
         var builder = new DalfPackageBuilder();

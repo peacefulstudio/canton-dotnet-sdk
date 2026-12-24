@@ -22,6 +22,9 @@ public class OptionalJsonTests
 {
     private static readonly JsonSerializerOptions Registered = new JsonSerializerOptions().AddDamlConverters();
 
+    private static readonly JsonSerializerOptions IgnoringDefaultsOnWrite =
+        new() { DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingDefault };
+
     private sealed record Wrapper(string Name, Optional<string> Nickname);
 
     [Fact]
@@ -32,6 +35,26 @@ public class OptionalJsonTests
         var written = JsonSerializer.Serialize(value);
 
         JsonSerializer.Deserialize<Optional<string>>(written).Should().Be(value);
+    }
+
+    [Fact]
+    public void Optional_writes_a_default_valued_Some_Value_under_WhenWritingDefault()
+    {
+        Optional<long> value = new Optional<long>.Some(0);
+
+        var json = JsonSerializer.Serialize(value, IgnoringDefaultsOnWrite);
+
+        using var document = JsonDocument.Parse(json);
+        document.RootElement.GetProperty("Value").GetInt64().Should().Be(0);
+        JsonSerializer.Deserialize<Optional<long>>(json, IgnoringDefaultsOnWrite).Should().Be(value);
+    }
+
+    [Fact]
+    public void Optional_refuses_a_Some_payload_that_omits_its_Value()
+    {
+        var act = () => JsonSerializer.Deserialize<Optional<long>>("""{"$case":"Some"}""");
+
+        act.Should().Throw<JsonException>().WithMessage("*Value*");
     }
 
     [Fact]

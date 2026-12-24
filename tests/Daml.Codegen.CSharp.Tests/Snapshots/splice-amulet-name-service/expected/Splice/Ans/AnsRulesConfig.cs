@@ -13,6 +13,7 @@ namespace Splice.Ans;
 /// <summary>
 /// Generated from Daml record AnsRulesConfig
 /// </summary>
+[global::Daml.Runtime.Data.DamlEntityAttribute(global::Splice.Ans.DamlPackage.Id, "Splice.Ans", "AnsRulesConfig")]
 public sealed record AnsRulesConfig(
     [property: global::Daml.Runtime.Data.DamlFieldAttribute("renewalDuration")] global::Daml.Runtime.Stdlib.RelTime RenewalDuration,
     [property: global::Daml.Runtime.Data.DamlFieldAttribute("entryLifetime")] global::Daml.Runtime.Stdlib.RelTime EntryLifetime,

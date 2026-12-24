@@ -12,6 +12,7 @@ namespace Splice.Api.Token.HoldingV2;
 /// <summary>
 /// Generated from Daml record InstrumentId
 /// </summary>
+[global::Daml.Runtime.Data.DamlEntityAttribute(global::Splice.Api.Token.HoldingV2.DamlPackage.Id, "Splice.Api.Token.HoldingV2", "InstrumentId")]
 public sealed record InstrumentId(
     [property: global::Daml.Runtime.Data.DamlFieldAttribute("admin")] global::Daml.Runtime.Data.Party Admin,
     [property: global::Daml.Runtime.Data.DamlFieldAttribute("id")] string Id

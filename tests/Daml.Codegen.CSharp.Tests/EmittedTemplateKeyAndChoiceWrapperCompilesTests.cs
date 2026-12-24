@@ -103,7 +103,6 @@ public class EmittedTemplateKeyAndChoiceWrapperCompilesTests
             Version = new Version(1, 0, 0),
             LfVersion = "2.1",
             Modules = [module],
-            DependencyReferences = [],
         };
 
         var dar = new DarModel { MainPackage = package, Dependencies = [] };
@@ -159,7 +158,6 @@ public class EmittedTemplateKeyAndChoiceWrapperCompilesTests
             Version = new Version(1, 0, 0),
             LfVersion = "2.1",
             Modules = [module],
-            DependencyReferences = [],
         };
 
         var dar = new DarModel { MainPackage = package, Dependencies = [] };
@@ -240,7 +238,6 @@ public class EmittedTemplateKeyAndChoiceWrapperCompilesTests
             Version = new Version(1, 0, 0),
             LfVersion = "2.1",
             Modules = [module],
-            DependencyReferences = [],
         };
 
         var dar = new DarModel { MainPackage = package, Dependencies = [] };
@@ -460,7 +457,6 @@ public class EmittedTemplateKeyAndChoiceWrapperCompilesTests
             Version = new Version(1, 0, 0),
             LfVersion = "2.1",
             Modules = [module],
-            DependencyReferences = [],
         };
 
         var options = new CodeGenOptions { EnableNullableReferenceTypes = true, UseFileScopedNamespaces = true };

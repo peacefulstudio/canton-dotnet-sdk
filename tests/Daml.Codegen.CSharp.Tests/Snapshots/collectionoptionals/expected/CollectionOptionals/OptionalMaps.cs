@@ -15,6 +15,7 @@ namespace CollectionOptionals;
 /// <summary>
 /// Generated from Daml record OptionalMaps
 /// </summary>
+[global::Daml.Runtime.Data.DamlEntityAttribute(global::CollectionOptionals.DamlPackage.Id, "CollectionOptionals", "OptionalMaps")]
 public sealed record OptionalMaps(
     global::System.Collections.Generic.IReadOnlyDictionary<string, long?> CountByName,
     global::System.Collections.Generic.IReadOnlyDictionary<string, string?> NoteByName,

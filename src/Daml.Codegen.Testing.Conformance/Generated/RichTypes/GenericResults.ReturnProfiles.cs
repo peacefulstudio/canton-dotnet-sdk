@@ -14,6 +14,7 @@ public sealed partial record GenericResults
     /// <summary>
     /// Choice argument type for ReturnProfiles.
     /// </summary>
+    [global::Daml.Runtime.Data.DamlEntityAttribute(global::Daml.Codegen.Testing.Conformance.RichTypes.DamlPackage.Id, "RichTypes", "ReturnProfiles")]
     public sealed record ReturnProfiles : global::Daml.Runtime.Data.IDamlRecord<ReturnProfiles>
     {
         /// <summary>Converts this value to a DamlRecord.</summary>

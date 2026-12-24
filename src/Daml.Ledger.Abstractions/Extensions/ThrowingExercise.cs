@@ -19,7 +19,12 @@ public static class ThrowingExercise
 {
     /// <summary>
     /// Exercises a choice using a multi-party <see cref="SubmitterInfo"/> and returns
-    /// the typed result. Throws <see cref="LedgerOperationException"/> on error.
+    /// the typed result. Throws <see cref="LedgerOperationException"/> on a Daml error or an
+    /// error outcome.
+    /// When the cancellation token is already cancelled and the outcome is an infrastructure
+    /// error, a bare <see cref="OperationCanceledException"/> is thrown instead of the
+    /// <see cref="LedgerOperationException"/>; the command id, status and commit state are
+    /// not available from it.
     /// For structured error handling, use
     /// <see cref="ILedgerWriter.TryExerciseAsync{TResult}(ExerciseCommand,SubmitterInfo,string?,CommandId?,TimeSpan?,CancellationToken)"/> instead.
     /// </summary>
@@ -61,8 +66,12 @@ public static class ThrowingExercise
     /// <c>CommittedUndecodable</c> outcome succeeds for the same reason — the transaction
     /// committed, only its response could not be decoded, which this void caller discards
     /// regardless.
-    /// Structured Daml errors and infrastructure errors also throw
-    /// <see cref="LedgerOperationException"/>.
+    /// Structured Daml errors also throw <see cref="LedgerOperationException"/>, and so do
+    /// infrastructure errors unless the token is already cancelled.
+    /// When the cancellation token is already cancelled and the outcome is an infrastructure
+    /// error, a bare <see cref="OperationCanceledException"/> is thrown instead of the
+    /// <see cref="LedgerOperationException"/>; the command id, status and commit state are
+    /// not available from it.
     /// For structured error handling, use
     /// <see cref="SingleCommandExtensions.TrySubmitSingleAsync(ILedgerWriter,ICommand,SubmitterInfo,string?,CommandId?,TimeSpan?,Func{CommandsSubmission,CommandsSubmission}?,CancellationToken)"/> instead.
     /// </summary>

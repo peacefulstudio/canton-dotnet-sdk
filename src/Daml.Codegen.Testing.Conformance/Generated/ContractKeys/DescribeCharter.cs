@@ -12,6 +12,7 @@ namespace Daml.Codegen.Testing.Conformance.ContractKeys;
 /// <summary>
 /// Generated from Daml record DescribeCharter
 /// </summary>
+[global::Daml.Runtime.Data.DamlEntityAttribute(global::Daml.Codegen.Testing.Conformance.ContractKeys.DamlPackage.Id, "ContractKeys", "DescribeCharter")]
 public sealed record DescribeCharter : global::Daml.Runtime.Data.IDamlRecord<DescribeCharter>
 {
     /// <summary>Converts this value to a DamlRecord.</summary>

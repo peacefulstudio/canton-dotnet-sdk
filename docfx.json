@@ -85,7 +85,7 @@
     "output": "docs/public/site/_site",
     "globalMetadata": {
       "_appTitle": "Canton .NET SDK",
-      "_appFooter": "Copyright 2026 Peaceful Studio OÜ. Apache-2.0.",
+      "_appFooter": "Copyright 2026 Peaceful Studio OÜ. Apache-2.0. Canton and Daml are registered trademarks of Digital Asset (Switzerland) GmbH. Digital Asset is not affiliated with, and has not sponsored or endorsed, this SDK.",
       "_appLogoPath": "icon.png",
       "_appFaviconPath": "icon.png",
       "_enableSearch": true

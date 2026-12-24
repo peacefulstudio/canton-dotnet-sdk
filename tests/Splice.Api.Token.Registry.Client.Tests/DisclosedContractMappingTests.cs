@@ -3,8 +3,12 @@
 
 using AwesomeAssertions;
 using Xunit;
+using AllocationInstructionV1Wire = Splice.Api.Token.Registry.Client.AllocationInstructionV1.DisclosedContract;
 using AllocationInstructionV2Wire = Splice.Api.Token.Registry.Client.AllocationInstructionV2.DisclosedContract;
+using AllocationV1Wire = Splice.Api.Token.Registry.Client.AllocationV1.DisclosedContract;
 using AllocationV2Wire = Splice.Api.Token.Registry.Client.AllocationV2.DisclosedContract;
+using TransferInstructionV1Wire = Splice.Api.Token.Registry.Client.TransferInstructionV1.DisclosedContract;
+using TransferInstructionV2Wire = Splice.Api.Token.Registry.Client.TransferInstructionV2.DisclosedContract;
 
 namespace Splice.Api.Token.Registry.Client.Tests;
 
@@ -66,5 +70,81 @@ public class DisclosedContractMappingTests
         var act = () => wire.ToDisclosedContract();
 
         act.Should().Throw<FormatException>();
+    }
+
+    [Fact]
+    public void ToDisclosedContract_maps_every_field_of_a_transfer_instruction_V1_contract()
+    {
+        var wire = new TransferInstructionV1Wire
+        {
+            ContractId = "00a1",
+            TemplateId = "aa11:Splice.Api.Token.TransferInstructionV1:TransferFactory",
+            CreatedEventBlob = "AQ==",
+            SynchronizerId = "sync-a::1220",
+        };
+
+        var disclosed = wire.ToDisclosedContract();
+
+        disclosed.ContractId.Should().Be("00a1");
+        disclosed.TemplateId.ToString().Should().Be("aa11:Splice.Api.Token.TransferInstructionV1:TransferFactory");
+        disclosed.CreatedEventBlob.ToArray().Should().Equal(1);
+        disclosed.SynchronizerId!.Value.ToString().Should().Be("sync-a::1220");
+    }
+
+    [Fact]
+    public void ToDisclosedContract_maps_every_field_of_a_transfer_instruction_V2_contract()
+    {
+        var wire = new TransferInstructionV2Wire
+        {
+            ContractId = "00a2",
+            TemplateId = "aa22:Splice.Api.Token.TransferInstructionV2:TransferFactory",
+            CreatedEventBlob = "AgM=",
+            SynchronizerId = "sync-b::1220",
+        };
+
+        var disclosed = wire.ToDisclosedContract();
+
+        disclosed.ContractId.Should().Be("00a2");
+        disclosed.TemplateId.ToString().Should().Be("aa22:Splice.Api.Token.TransferInstructionV2:TransferFactory");
+        disclosed.CreatedEventBlob.ToArray().Should().Equal(2, 3);
+        disclosed.SynchronizerId!.Value.ToString().Should().Be("sync-b::1220");
+    }
+
+    [Fact]
+    public void ToDisclosedContract_maps_every_field_of_a_allocation_instruction_V1_contract()
+    {
+        var wire = new AllocationInstructionV1Wire
+        {
+            ContractId = "00a3",
+            TemplateId = "aa33:Splice.Api.Token.AllocationInstructionV1:AllocationFactory",
+            CreatedEventBlob = "BAUG",
+            SynchronizerId = "sync-c::1220",
+        };
+
+        var disclosed = wire.ToDisclosedContract();
+
+        disclosed.ContractId.Should().Be("00a3");
+        disclosed.TemplateId.ToString().Should().Be("aa33:Splice.Api.Token.AllocationInstructionV1:AllocationFactory");
+        disclosed.CreatedEventBlob.ToArray().Should().Equal(4, 5, 6);
+        disclosed.SynchronizerId!.Value.ToString().Should().Be("sync-c::1220");
+    }
+
+    [Fact]
+    public void ToDisclosedContract_maps_every_field_of_a_allocation_V1_contract()
+    {
+        var wire = new AllocationV1Wire
+        {
+            ContractId = "00a4",
+            TemplateId = "aa44:Splice.Api.Token.AllocationV1:Allocation",
+            CreatedEventBlob = "BwgJCg==",
+            SynchronizerId = "sync-d::1220",
+        };
+
+        var disclosed = wire.ToDisclosedContract();
+
+        disclosed.ContractId.Should().Be("00a4");
+        disclosed.TemplateId.ToString().Should().Be("aa44:Splice.Api.Token.AllocationV1:Allocation");
+        disclosed.CreatedEventBlob.ToArray().Should().Equal(7, 8, 9, 10);
+        disclosed.SynchronizerId!.Value.ToString().Should().Be("sync-d::1220");
     }
 }

@@ -12,6 +12,7 @@ namespace Daml.Runtime.Stdlib;
 /// <summary>
 /// Generated from Daml record ArithmeticError
 /// </summary>
+[global::Daml.Runtime.Data.DamlEntityAttribute("ee33fb70918e7aaa3d3fc44d64a399fb2bf5bcefc54201b1690ecd448551ba88", "DA.Exception.ArithmeticError", "ArithmeticError")]
 public sealed record ArithmeticError(
     [property: global::Daml.Runtime.Data.DamlFieldAttribute("message")] string Message
 ) : global::Daml.Runtime.Data.IDamlRecord<ArithmeticError>

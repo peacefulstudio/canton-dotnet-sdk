@@ -162,7 +162,7 @@ public sealed class RestLedgerClientTests : IDisposable
 
         var thrown = await act.Should().ThrowAsync<Daml.Ledger.Abstractions.LedgerOperationException>();
         thrown.Which.Message.Should().Be(
-            "Server returned a malformed ledger end response body: the ledger end offset was not a non-negative integer.");
+            "Server returned a malformed ledger end response body: Malformed response from ledger: the ledger end offset was not a non-negative integer.");
         thrown.Which.Status.Should().Be(new TransportStatus.UndecodableBody());
         thrown.Which.CommitState.Should().Be(CommitState.NotCommitted);
     }

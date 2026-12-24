@@ -224,6 +224,14 @@ public class LedgerErrorClassificationParityTests
                 () => new RpcException(new GrpcCallStatus(StatusCode.PermissionDenied, "forbidden")),
                 () => JsonResponse(HttpStatusCode.Forbidden, string.Empty),
                 DamlErrorCategory.InsufficientPermission),
+
+            ["a malformed request refused with no error detail"] = new(
+                () => new RpcException(new GrpcCallStatus(StatusCode.InvalidArgument, "malformed request")),
+                () => new HttpResponseMessage(HttpStatusCode.BadRequest)
+                {
+                    Content = new StringContent("malformed request", Encoding.UTF8, "text/plain"),
+                },
+                DamlErrorCategory.InvalidIndependentOfSystemState),
         };
 
     private static string RedactedBody(int grpcCodeValue) =>

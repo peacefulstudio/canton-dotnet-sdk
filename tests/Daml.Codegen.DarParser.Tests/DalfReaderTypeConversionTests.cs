@@ -221,14 +221,41 @@ public sealed class DalfReaderTypeConversionTests
     }
 
     [Fact]
-    public void Parse_unwraps_forall_to_its_body_type()
+    public void Parse_rejects_a_forall_type_in_a_field()
     {
         var builder = new DalfPackageBuilder();
         var forall = new Type.Types.Forall { Body = Builtin(BuiltinType.Bool) };
         forall.Vars.Add(new TypeVarWithKind { VarInternedStr = builder.Intern("a") });
-        var fieldType = ParseSingleFieldType(builder, new Type { Forall = forall });
 
-        fieldType.Should().Be(new DamlPrimitiveType(DamlPrimitive.Bool));
+        var act = () => ParseSingleFieldType(builder, new Type { Forall = forall });
+
+        act.Should().Throw<InvalidDataException>().WithMessage("*forall type is not supported*");
+    }
+
+    [Fact]
+    public void Parse_rejects_a_field_naming_an_interned_forall_type()
+    {
+        var builder = new DalfPackageBuilder();
+        var forall = new Type.Types.Forall { Body = Builtin(BuiltinType.Bool) };
+        forall.Vars.Add(new TypeVarWithKind { VarInternedStr = builder.Intern("a") });
+        builder.Package.InternedTypes.Add(new Type { Forall = forall });
+
+        var act = () => ParseSingleFieldType(builder, new Type { InternedType = 0 });
+
+        act.Should().Throw<InvalidDataException>().WithMessage("*forall type is not supported*");
+    }
+
+    [Fact]
+    public void Parse_decodes_a_package_whose_pool_holds_a_forall_that_nothing_reads()
+    {
+        var builder = new DalfPackageBuilder();
+        var forall = new Type.Types.Forall { Body = Builtin(BuiltinType.Bool) };
+        forall.Vars.Add(new TypeVarWithKind { VarInternedStr = builder.Intern("a") });
+        builder.Package.InternedTypes.Add(new Type { Forall = forall });
+
+        var fieldType = ParseSingleFieldType(builder, Builtin(BuiltinType.Text));
+
+        fieldType.Should().Be(new DamlPrimitiveType(DamlPrimitive.Text));
     }
 
     [Fact]
@@ -253,27 +280,75 @@ public sealed class DalfReaderTypeConversionTests
             .Which.Should().Be(new DamlTypeVar(scale.ToString(CultureInfo.InvariantCulture)));
     }
 
+    private static Type SynonymNamed(DalfPackageBuilder builder, string name, params Type[] args)
+    {
+        var syn = new Type.Types.Syn
+        {
+            Tysyn = new TypeSynId
+            {
+                Module = new ModuleId
+                {
+                    PackageId = new SelfOrImportedPackageId { SelfPackageId = new Unit() },
+                    ModuleNameInternedDname = builder.DottedName("Synonyms"),
+                },
+                NameInternedDname = builder.DottedName(name),
+            },
+        };
+        syn.Args.AddRange(args);
+        return new Type { Syn = syn };
+    }
+
     [Fact]
-    public void Parse_follows_type_synonym_reference_with_args()
+    public void Parse_rejects_a_type_synonym_with_args_in_a_field()
     {
         var builder = new DalfPackageBuilder();
-        var moduleDn = builder.DottedName("Synonyms");
-        var tysyn = new TypeSynId
-        {
-            Module = new ModuleId
-            {
-                PackageId = new SelfOrImportedPackageId { SelfPackageId = new Unit() },
-                ModuleNameInternedDname = moduleDn,
-            },
-            NameInternedDname = builder.DottedName("MyMap"),
-        };
-        var syn = new Type.Types.Syn { Tysyn = tysyn };
-        syn.Args.Add(Builtin(BuiltinType.Text));
-        var fieldType = ParseSingleFieldType(builder, new Type { Syn = syn });
 
-        var app = fieldType.Should().BeOfType<DamlTypeApp>().Subject;
-        app.Base.Should().BeOfType<DamlTypeRef>().Which.Name.Should().Be("MyMap");
-        app.Arguments.Should().ContainSingle().Which.Should().Be(new DamlPrimitiveType(DamlPrimitive.Text));
+        var act = () => ParseSingleFieldType(builder, SynonymNamed(builder, "MyMap", Builtin(BuiltinType.Text)));
+
+        act.Should().Throw<InvalidDataException>().WithMessage("*type synonym is not supported*");
+    }
+
+    [Fact]
+    public void Parse_rejects_a_nullary_type_synonym_in_a_field()
+    {
+        var builder = new DalfPackageBuilder();
+
+        var act = () => ParseSingleFieldType(builder, SynonymNamed(builder, "Alias"));
+
+        act.Should().Throw<InvalidDataException>().WithMessage("*type synonym is not supported*");
+    }
+
+    [Fact]
+    public void Parse_rejects_a_field_naming_an_interned_type_synonym()
+    {
+        var builder = new DalfPackageBuilder();
+        builder.Package.InternedTypes.Add(SynonymNamed(builder, "Alias"));
+
+        var act = () => ParseSingleFieldType(builder, new Type { InternedType = 0 });
+
+        act.Should().Throw<InvalidDataException>().WithMessage("*type synonym is not supported*");
+    }
+
+    [Fact]
+    public void Parse_rejects_a_field_whose_type_argument_is_a_type_synonym()
+    {
+        var builder = new DalfPackageBuilder();
+
+        var act = () => ParseSingleFieldType(
+            builder, Builtin(BuiltinType.List, SynonymNamed(builder, "Alias")));
+
+        act.Should().Throw<InvalidDataException>().WithMessage("*type synonym is not supported*");
+    }
+
+    [Fact]
+    public void Parse_decodes_a_package_whose_pool_holds_a_type_synonym_that_nothing_reads()
+    {
+        var builder = new DalfPackageBuilder();
+        builder.Package.InternedTypes.Add(SynonymNamed(builder, "Alias"));
+
+        var fieldType = ParseSingleFieldType(builder, Builtin(BuiltinType.Text));
+
+        fieldType.Should().Be(new DamlPrimitiveType(DamlPrimitive.Text));
     }
 
     [Fact]
@@ -331,25 +406,6 @@ public sealed class DalfReaderTypeConversionTests
             .WithMessage("*'List'*catalog arity is 1*",
                 "the chain spells one two-argument List application — flatten composes the arity " +
                 "the fold checks, so currying cannot smuggle an over-applied builtin through");
-    }
-
-    [Fact]
-    public void Parse_follows_nullary_type_synonym_to_bare_type_ref()
-    {
-        var builder = new DalfPackageBuilder();
-        var moduleDn = builder.DottedName("Synonyms");
-        var tysyn = new TypeSynId
-        {
-            Module = new ModuleId
-            {
-                PackageId = new SelfOrImportedPackageId { SelfPackageId = new Unit() },
-                ModuleNameInternedDname = moduleDn,
-            },
-            NameInternedDname = builder.DottedName("Alias"),
-        };
-        var fieldType = ParseSingleFieldType(builder, new Type { Syn = new Type.Types.Syn { Tysyn = tysyn } });
-
-        fieldType.Should().BeOfType<DamlTypeRef>().Which.Name.Should().Be("Alias");
     }
 
     [Fact]

@@ -32,7 +32,6 @@ public class VariantEmitterTests
                     Interfaces = [],
                 },
             ],
-            DependencyReferences = [],
         };
 
     private static CodeGenOptions Options(bool generateXmlDocs) =>

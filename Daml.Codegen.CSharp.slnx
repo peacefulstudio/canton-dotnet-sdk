@@ -50,6 +50,8 @@
     <Project Path="tests/Canton.Ledger.Testing.Localnet/Canton.Ledger.Testing.Localnet.csproj" />
     <Project Path="tests/Canton.Ledger.Testing.Tests/Canton.Ledger.Testing.Tests.csproj" />
     <Project Path="tests/Canton.ProjectTemplates.Tests/Canton.ProjectTemplates.Tests.csproj" />
+    <Project Path="tests/Daml.Codegen.CSharp.BundleEntrypoint.Tests.Fakes/Daml.Codegen.CSharp.BundleEntrypoint.Tests.Fakes.csproj" />
+    <Project Path="tests/Daml.Codegen.CSharp.BundleEntrypoint.Tests/Daml.Codegen.CSharp.BundleEntrypoint.Tests.csproj" />
     <Project Path="tests/Daml.Codegen.CSharp.Cli.Tests/Daml.Codegen.CSharp.Cli.Tests.csproj" />
     <Project Path="tests/Daml.Codegen.CSharp.MSBuild.Tests/Daml.Codegen.CSharp.MSBuild.Tests.csproj" />
     <Project Path="tests/Daml.Codegen.CSharp.Tests/Daml.Codegen.CSharp.Tests.csproj" />

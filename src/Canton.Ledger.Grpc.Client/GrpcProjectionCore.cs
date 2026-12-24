@@ -190,7 +190,7 @@ internal static partial class GrpcProjectionCore
         TEvent? created = null;
         if (response.Created is { CreatedEvent: { } createdEvent } createdEnvelope)
         {
-            RequireTemplateId(createdEvent.TemplateId, nameof(ProtoCreatedEvent), createdEvent.ContractId);
+            RequireIdentifiers(createdEvent);
             var synchronizerId = RequireSynchronizer(createdEnvelope.SynchronizerId, createdEvent.ContractId);
             var (projected, admittedAsCreated) = CreatedFromProto<TArms, TEvent, TMarker, TPayload>(
                 createdEvent, synchronizerId, createdEvent.Offset);
@@ -203,7 +203,7 @@ internal static partial class GrpcProjectionCore
         TEvent? archived = null;
         if (response.Archived is { ArchivedEvent: { } archivedEvent } archivedEnvelope)
         {
-            RequireTemplateId(archivedEvent.TemplateId, nameof(Com.Daml.Ledger.Api.V2.ArchivedEvent), archivedEvent.ContractId);
+            RequireIdentifiers(archivedEvent);
             archived = TArms.Archived(
                 WireValues.ContractId<TMarker>(archivedEvent.ContractId),
                 LedgerWireConversions.ToLedgerOffset(archivedEvent.Offset),
@@ -269,7 +269,31 @@ internal static partial class GrpcProjectionCore
         return true;
     }
 
-    public static void RequireTemplateId(ProtoIdentifier? templateId, string wireEventKind, string contractId)
+    public static void RequireIdentifiers(ProtoCreatedEvent created)
+    {
+        RequireTemplateId(created.TemplateId, nameof(Com.Daml.Ledger.Api.V2.CreatedEvent), created.ContractId);
+        LedgerWireConversions.RequireNonBlankIdentifiers(created);
+    }
+
+    private static void RequireIdentifiers(Com.Daml.Ledger.Api.V2.ArchivedEvent archived)
+    {
+        RequireTemplateId(archived.TemplateId, nameof(Com.Daml.Ledger.Api.V2.ArchivedEvent), archived.ContractId);
+        LedgerWireConversions.RequireNonBlankIdentifiers(archived);
+    }
+
+    private static void RequireIdentifiers(Com.Daml.Ledger.Api.V2.ExercisedEvent exercised)
+    {
+        RequireTemplateId(exercised.TemplateId, nameof(Com.Daml.Ledger.Api.V2.ExercisedEvent), exercised.ContractId);
+        LedgerWireConversions.RequireNonBlankIdentifiers(exercised);
+    }
+
+    private static void RequireIdentifiers(UnassignedEvent unassigned)
+    {
+        RequireTemplateId(unassigned.TemplateId, nameof(UnassignedEvent), unassigned.ContractId);
+        LedgerWireConversions.RequireNonBlankIdentifiers(unassigned);
+    }
+
+    private static void RequireTemplateId(ProtoIdentifier? templateId, string wireEventKind, string contractId)
     {
         if (templateId is null)
         {
@@ -306,7 +330,7 @@ internal static partial class GrpcProjectionCore
             case Event.EventOneofCase.Created:
                 {
                     var created = evt.Created;
-                    RequireTemplateId(created.TemplateId, nameof(Com.Daml.Ledger.Api.V2.CreatedEvent), created.ContractId);
+                    RequireIdentifiers(created);
                     var eventOffset = StreamOffsets.EventOrUpdate(created.Offset, transactionOffset);
                     var decoded = new DecodedStreamEvent<SynchronizerId>(
                         eventOffset,
@@ -322,7 +346,7 @@ internal static partial class GrpcProjectionCore
             case Event.EventOneofCase.Archived:
                 {
                     var archived = evt.Archived;
-                    RequireTemplateId(archived.TemplateId, nameof(Com.Daml.Ledger.Api.V2.ArchivedEvent), archived.ContractId);
+                    RequireIdentifiers(archived);
                     var eventOffset = StreamOffsets.EventOrUpdate(archived.Offset, transactionOffset);
                     var decoded = new DecodedStreamEvent<SynchronizerId>(
                         eventOffset,
@@ -342,7 +366,7 @@ internal static partial class GrpcProjectionCore
             case Event.EventOneofCase.Exercised:
                 {
                     var exercised = evt.Exercised;
-                    RequireTemplateId(exercised.TemplateId, nameof(Com.Daml.Ledger.Api.V2.ExercisedEvent), exercised.ContractId);
+                    RequireIdentifiers(exercised);
                     var eventOffset = StreamOffsets.EventOrUpdate(exercised.Offset, transactionOffset);
                     var decoded = new DecodedStreamEvent<SynchronizerId>(
                         eventOffset,
@@ -394,7 +418,7 @@ internal static partial class GrpcProjectionCore
                             rawKind: null,
                             UnreadableContract.None);
                     }
-                    RequireTemplateId(created.TemplateId, nameof(Com.Daml.Ledger.Api.V2.CreatedEvent), created.ContractId);
+                    RequireIdentifiers(created);
                     var eventOffset = StreamOffsets.EventOrUpdate(created.Offset, reassignmentOffset);
                     var decoded = new DecodedStreamEvent<ReassignmentScope>(
                         eventOffset,
@@ -427,7 +451,7 @@ internal static partial class GrpcProjectionCore
             case ReassignmentEvent.EventOneofCase.Unassigned:
                 {
                     var unassigned = evt.Unassigned;
-                    RequireTemplateId(unassigned.TemplateId, nameof(Com.Daml.Ledger.Api.V2.UnassignedEvent), unassigned.ContractId);
+                    RequireIdentifiers(unassigned);
                     var eventOffset = StreamOffsets.EventOrUpdate(unassigned.Offset, reassignmentOffset);
                     var decoded = new DecodedStreamEvent<ReassignmentScope>(
                         eventOffset,
@@ -475,17 +499,18 @@ internal static partial class GrpcProjectionCore
                     refusalOffset, logger, createdWireOffset.ToMalformedResponse("created event offset"), ContractOf(created)),
                 false);
         }
-        var decoded = new DecodedStreamEvent<SynchronizerId>(
-            createdOffset,
-            GrpcMarkerMatcher<TMarker>.MatchesProtoCreated(created),
-            StreamEventClassifier.Synchronizer(wireSynchronizerId),
-            UnclassifiedKind.CreatedEvent);
-        if (!StreamEventClassifier.TryAdmit(decoded, out var scope, out var refusal))
-        {
-            return (Refused<TArms, TEvent, TMarker, TPayload>(refusal, ContractOf(created)), false);
-        }
         try
         {
+            RequireIdentifiers(created);
+            var decoded = new DecodedStreamEvent<SynchronizerId>(
+                createdOffset,
+                GrpcMarkerMatcher<TMarker>.MatchesProtoCreated(created),
+                StreamEventClassifier.Synchronizer(wireSynchronizerId),
+                UnclassifiedKind.CreatedEvent);
+            if (!StreamEventClassifier.TryAdmit(decoded, out var scope, out var refusal))
+            {
+                return (Refused<TArms, TEvent, TMarker, TPayload>(refusal, ContractOf(created)), false);
+            }
             return CreatedFromProto<TArms, TEvent, TMarker, TPayload>(created, scope, createdOffset);
         }
         catch (Exception decodeFailure) when (StreamEventClassifier.IsNotCancellation(decodeFailure))
@@ -504,17 +529,18 @@ internal static partial class GrpcProjectionCore
         where TMarker : IDamlType
         where TPayload : IDamlRecord<TPayload>
     {
-        var decoded = new DecodedStreamEvent<ReassignmentScope>(
-            offset,
-            MatchesMarker: true,
-            StreamEventClassifier.ReassignmentSynchronizers(unassigned.Source, unassigned.Target),
-            UnclassifiedKind.UnassignedEvent);
-        if (!StreamEventClassifier.TryAdmit(decoded, out var scope, out var refusal))
-        {
-            return Refused<TArms, TEvent, TMarker, TPayload>(refusal, ContractOf(unassigned));
-        }
         try
         {
+            LedgerWireConversions.RequireNonBlankIdentifiers(unassigned);
+            var decoded = new DecodedStreamEvent<ReassignmentScope>(
+                offset,
+                MatchesMarker: true,
+                StreamEventClassifier.ReassignmentSynchronizers(unassigned.Source, unassigned.Target),
+                UnclassifiedKind.UnassignedEvent);
+            if (!StreamEventClassifier.TryAdmit(decoded, out var scope, out var refusal))
+            {
+                return Refused<TArms, TEvent, TMarker, TPayload>(refusal, ContractOf(unassigned));
+            }
             return UnassignedFromProto<TArms, TEvent, TMarker, TPayload>(unassigned, offset, scope);
         }
         catch (Exception decodeFailure) when (StreamEventClassifier.IsNotCancellation(decodeFailure))
@@ -599,7 +625,7 @@ internal static partial class GrpcProjectionCore
     private static UnreadableContract ContractOf(string wireContractId, ProtoIdentifier? wireTemplateId) =>
         UnreadableContract.Named(
             wireContractId,
-            wireTemplateId is null ? null : LedgerWireConversions.ToRuntimeIdentifier(wireTemplateId));
+            wireTemplateId is null ? null : LedgerWireConversions.ToUnvalidatedIdentifier(wireTemplateId));
 
     private static Record RequireCreateArguments(ProtoCreatedEvent created) =>
         created.CreateArguments

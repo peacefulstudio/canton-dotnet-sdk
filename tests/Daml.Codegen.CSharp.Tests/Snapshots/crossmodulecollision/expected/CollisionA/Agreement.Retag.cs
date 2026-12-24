@@ -14,6 +14,7 @@ public sealed partial record Agreement
     /// <summary>
     /// Choice argument type for Retag.
     /// </summary>
+    [global::Daml.Runtime.Data.DamlEntityAttribute(global::CollisionA.DamlPackage.Id, "CollisionA", "Retag")]
     public sealed record Retag(
         [property: global::Daml.Runtime.Data.DamlFieldAttribute("newOperator")] global::Daml.Runtime.Data.Party NewOperator
     ) : global::Daml.Runtime.Data.IDamlRecord<Retag>

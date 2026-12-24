@@ -3,6 +3,7 @@
 
 using System;
 using System.Collections.Generic;
+using System.Text.Json;
 using System.Threading.Tasks;
 using AwesomeAssertions;
 using Daml.Ledger.Abstractions;
@@ -194,6 +195,36 @@ public class ExerciseOutcomeExtensionsTests
         var act = () => outcome.ThrowIfError();
 
         act.Should().Throw<ArgumentNullException>();
+    }
+
+    private const string InfraErrorJsonWithoutStatus = """{"$case":"InfraError","Message":"participant unreachable"}""";
+
+    [Fact]
+    public void OneOrThrow_on_an_infra_error_read_without_a_status_throws_a_LedgerOperationException_with_the_ledgers_message()
+    {
+        var outcome = JsonSerializer.Deserialize<ExerciseOutcome<int>>(InfraErrorJsonWithoutStatus)!;
+
+        var act = () => outcome.OneOrThrow();
+
+        var thrown = act.Should().Throw<LedgerOperationException>().Which;
+        thrown.GetType().Should().Be<LedgerOperationException>();
+        thrown.Message.Should().Be("Infrastructure error []: participant unreachable");
+        thrown.Status.Should().BeNull();
+        thrown.CommitState.Should().Be(CommitState.Unknown);
+    }
+
+    [Fact]
+    public void ThrowIfError_on_an_infra_error_read_without_a_status_throws_a_LedgerOperationException_with_the_ledgers_message()
+    {
+        var outcome = JsonSerializer.Deserialize<ExerciseOutcome<int>>(InfraErrorJsonWithoutStatus)!;
+
+        var act = () => outcome.ThrowIfError();
+
+        var thrown = act.Should().Throw<LedgerOperationException>().Which;
+        thrown.GetType().Should().Be<LedgerOperationException>();
+        thrown.Message.Should().Be("Infrastructure error []: participant unreachable");
+        thrown.Status.Should().BeNull();
+        thrown.CommitState.Should().Be(CommitState.Unknown);
     }
 
     [Fact]

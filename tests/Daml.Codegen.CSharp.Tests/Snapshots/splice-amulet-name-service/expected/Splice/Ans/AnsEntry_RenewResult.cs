@@ -13,6 +13,7 @@ namespace Splice.Ans;
 /// <summary>
 /// Generated from Daml record AnsEntry_RenewResult
 /// </summary>
+[global::Daml.Runtime.Data.DamlEntityAttribute(global::Splice.Ans.DamlPackage.Id, "Splice.Ans", "AnsEntry_RenewResult")]
 public sealed record AnsEntry_RenewResult(
     [property: global::Daml.Runtime.Data.DamlFieldAttribute("entryCid")] global::Daml.Runtime.Contracts.ContractId<global::Splice.Ans.AnsEntry> EntryCid
 ) : global::Daml.Runtime.Data.IDamlRecord<AnsEntry_RenewResult>

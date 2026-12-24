@@ -121,8 +121,9 @@ public sealed class LedgerOperationException : InvalidOperationException
     /// Creates an exception for a non-committed or unexpected outcome with no structured
     /// error payload.
     /// </summary>
+    /// <exception cref="ArgumentNullException"><paramref name="message"/> is <c>null</c>.</exception>
     public LedgerOperationException(string message)
-        : base(message)
+        : base(RequiredMessage(message))
     {
         CommitState = CommitState.NotCommitted;
     }
@@ -131,8 +132,9 @@ public sealed class LedgerOperationException : InvalidOperationException
     /// Creates an exception with no structured error payload that wraps the
     /// exception that caused the failure.
     /// </summary>
+    /// <exception cref="ArgumentNullException"><paramref name="message"/> is <c>null</c>.</exception>
     public LedgerOperationException(string message, Exception innerException)
-        : base(message, innerException)
+        : base(RequiredMessage(message), innerException)
     {
         CommitState = CommitState.NotCommitted;
     }
@@ -143,8 +145,9 @@ public sealed class LedgerOperationException : InvalidOperationException
     /// response was decoded far enough to read one — is how a catch site reads the transaction
     /// instead of resubmitting.
     /// </summary>
+    /// <exception cref="ArgumentNullException"><paramref name="message"/> is <c>null</c>.</exception>
     public LedgerOperationException(string message, string? updateId, Exception? innerException)
-        : base(message, innerException)
+        : base(RequiredMessage(message), innerException)
     {
         UpdateId = updateId;
         CommitState = CommitState.Committed;
@@ -153,12 +156,13 @@ public sealed class LedgerOperationException : InvalidOperationException
     /// <summary>
     /// Creates an exception carrying a <see cref="ExerciseOutcome{T}.DamlError"/> outcome.
     /// </summary>
+    /// <exception cref="ArgumentNullException"><paramref name="message"/> or <paramref name="metadata"/> is <c>null</c>.</exception>
     public LedgerOperationException(
         string message,
         DamlErrorCategory category,
         string errorId,
         IReadOnlyDictionary<string, string> metadata)
-        : base(message)
+        : base(RequiredMessage(message))
     {
         ArgumentNullException.ThrowIfNull(metadata);
         Category = category;
@@ -177,13 +181,14 @@ public sealed class LedgerOperationException : InvalidOperationException
     /// <see cref="FromStreamFault"/> through the shared <c>SnapshotDrain</c> instead, since it
     /// submits no command for the ledger to have committed.
     /// </summary>
+    /// <exception cref="ArgumentNullException"><paramref name="message"/> is <c>null</c>.</exception>
     public LedgerOperationException(
         string message,
         TransportStatus status,
         DamlErrorCategory? category = null,
         Exception? innerException = null,
         string? errorId = null)
-        : this(message, status, CommitState.Unknown, category, errorId, metadata: null, innerException)
+        : this(RequiredMessage(message), status, CommitState.Unknown, category, errorId, metadata: null, innerException)
     {
     }
 
@@ -222,9 +227,15 @@ public sealed class LedgerOperationException : InvalidOperationException
     }
 
     private LedgerOperationException(string message, CommitState commitState)
-        : base(message)
+        : base(RequiredMessage(message))
     {
         CommitState = commitState;
+    }
+
+    private static string RequiredMessage(string message)
+    {
+        ArgumentNullException.ThrowIfNull(message);
+        return message;
     }
 
     internal static LedgerOperationException FromFailedCall(

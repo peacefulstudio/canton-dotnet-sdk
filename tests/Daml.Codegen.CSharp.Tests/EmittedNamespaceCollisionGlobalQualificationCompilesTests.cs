@@ -53,7 +53,6 @@ public class EmittedNamespaceCollisionGlobalQualificationCompilesTests
             Version = new Version(1, 0, 0),
             LfVersion = "2.1",
             Modules = [module],
-            DependencyReferences = [],
         };
 
         var dar = new DarModel { MainPackage = package, Dependencies = [] };
@@ -108,7 +107,6 @@ public class EmittedNamespaceCollisionGlobalQualificationCompilesTests
             Version = new Version(1, 0, 0),
             LfVersion = "2.1",
             Modules = [module],
-            DependencyReferences = [],
         };
 
         var dar = new DarModel { MainPackage = package, Dependencies = [] };
@@ -175,7 +173,6 @@ public class EmittedNamespaceCollisionGlobalQualificationCompilesTests
             Version = new Version(1, 0, 0),
             LfVersion = "2.1",
             Modules = [module],
-            DependencyReferences = [],
         };
 
         var dar = new DarModel { MainPackage = package, Dependencies = [] };
@@ -242,7 +239,6 @@ public class EmittedNamespaceCollisionGlobalQualificationCompilesTests
             Version = new Version(1, 0, 0),
             LfVersion = "2.1",
             Modules = [module],
-            DependencyReferences = [],
         };
 
         var dar = new DarModel { MainPackage = package, Dependencies = [] };
@@ -315,7 +311,6 @@ public class EmittedNamespaceCollisionGlobalQualificationCompilesTests
             Version = new Version(1, 0, 0),
             LfVersion = "2.1",
             Modules = [module],
-            DependencyReferences = [],
         };
 
         var dar = new DarModel { MainPackage = package, Dependencies = [] };
@@ -382,7 +377,6 @@ public class EmittedNamespaceCollisionGlobalQualificationCompilesTests
             Version = new Version(1, 0, 0),
             LfVersion = "2.1",
             Modules = [module],
-            DependencyReferences = [],
         };
 
         var dar = new DarModel { MainPackage = package, Dependencies = [] };
@@ -447,7 +441,6 @@ public class EmittedNamespaceCollisionGlobalQualificationCompilesTests
             Version = new Version(1, 0, 0),
             LfVersion = "2.1",
             Modules = [module],
-            DependencyReferences = [],
         };
 
         var dar = new DarModel { MainPackage = package, Dependencies = [] };
@@ -482,7 +475,6 @@ public class EmittedNamespaceCollisionGlobalQualificationCompilesTests
             Version = new Version(1, 0, 0),
             LfVersion = "2.1",
             Modules = [depModule],
-            DependencyReferences = [],
         };
 
         var mainModule = new DamlModule
@@ -524,7 +516,6 @@ public class EmittedNamespaceCollisionGlobalQualificationCompilesTests
             Version = new Version(1, 0, 0),
             LfVersion = "2.1",
             Modules = [mainModule],
-            DependencyReferences = [],
         };
 
         var dar = new DarModel { MainPackage = mainPackage, Dependencies = [depPackage] };
@@ -594,7 +585,6 @@ public class EmittedNamespaceCollisionGlobalQualificationCompilesTests
             Version = new Version(1, 0, 0),
             LfVersion = "2.1",
             Modules = [module],
-            DependencyReferences = [],
         };
 
         var dar = new DarModel { MainPackage = package, Dependencies = [] };
@@ -629,7 +619,6 @@ public class EmittedNamespaceCollisionGlobalQualificationCompilesTests
             Version = new Version(1, 0, 0),
             LfVersion = "2.1",
             Modules = [mainModule],
-            DependencyReferences = [],
         };
 
         var depModule = new DamlModule
@@ -671,7 +660,6 @@ public class EmittedNamespaceCollisionGlobalQualificationCompilesTests
             Version = new Version(1, 0, 0),
             LfVersion = "2.1",
             Modules = [depModule],
-            DependencyReferences = [],
         };
 
         var dar = new DarModel { MainPackage = mainPackage, Dependencies = [depPackage] };
@@ -721,7 +709,6 @@ public class EmittedNamespaceCollisionGlobalQualificationCompilesTests
             Version = new Version(1, 0, 0),
             LfVersion = "2.1",
             Modules = [depModule],
-            DependencyReferences = [],
         };
 
         var mainModule = new DamlModule
@@ -765,7 +752,6 @@ public class EmittedNamespaceCollisionGlobalQualificationCompilesTests
             Version = new Version(1, 0, 0),
             LfVersion = "2.1",
             Modules = [mainModule],
-            DependencyReferences = [],
         };
 
         var dar = new DarModel { MainPackage = mainPackage, Dependencies = [depPackage] };
@@ -830,7 +816,6 @@ public class EmittedNamespaceCollisionGlobalQualificationCompilesTests
             Version = new Version(1, 0, 0),
             LfVersion = "2.1",
             Modules = [module],
-            DependencyReferences = [],
         };
 
         var dar = new DarModel { MainPackage = package, Dependencies = [] };
@@ -887,7 +872,6 @@ public class EmittedNamespaceCollisionGlobalQualificationCompilesTests
             Version = new Version(1, 0, 0),
             LfVersion = "2.1",
             Modules = [module],
-            DependencyReferences = [],
         };
 
         var dar = new DarModel { MainPackage = package, Dependencies = [] };

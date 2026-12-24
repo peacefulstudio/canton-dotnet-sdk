@@ -34,7 +34,8 @@ internal sealed class AuthTlsOptionsValidator<TOptions>(
                 ? ValidateOptionsResult.Fail(
                     $"{optionsName}.Tls is configured while client-credentials authentication "
                     + "uses an unconfigured ClientCredentialsOptions.Tls. Configure TLS separately "
-                    + "for the token endpoint.")
+                    + "for the token endpoint, or set ClientCredentialsOptions.Tls.UseOperatingSystemTrust "
+                    + "when the token endpoint presents a certificate the operating system trusts.")
                 : ValidateOptionsResult.Success;
     }
 }

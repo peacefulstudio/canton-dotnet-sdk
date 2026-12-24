@@ -119,7 +119,6 @@ public class EmittedNullableDisabledCompilesTests
                 LfVersion = "2.1",
                 UpgradedPackageId = "test-package-previous-id",
                 Modules = [module],
-                DependencyReferences = [],
             },
             Dependencies = [],
         };

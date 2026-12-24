@@ -946,7 +946,7 @@ public class CommandTypesTests
             DamlRecord.Create());
 
         var absent = new CommandsSubmission([command]);
-        var empty = new CommandsSubmission([command], ActAs: []);
+        var empty = new CommandsSubmission([command], ReadAs: []);
 
         absent.Should().NotBe(empty);
     }

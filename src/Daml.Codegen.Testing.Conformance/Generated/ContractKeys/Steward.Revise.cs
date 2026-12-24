@@ -14,6 +14,7 @@ public sealed partial record Steward
     /// <summary>
     /// Choice argument type for Revise.
     /// </summary>
+    [global::Daml.Runtime.Data.DamlEntityAttribute(global::Daml.Codegen.Testing.Conformance.ContractKeys.DamlPackage.Id, "ContractKeys", "Revise")]
     public sealed record Revise(
         [property: global::Daml.Runtime.Data.DamlFieldAttribute("revised")] string Revised
     ) : global::Daml.Runtime.Data.IDamlRecord<Revise>

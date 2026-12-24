@@ -114,6 +114,15 @@ catch (LedgerOperationException ex) when (ex.CommitState == CommitState.NotCommi
 }
 ```
 
+## Streams and Retry
+
+The opt-in `Retry` option treats a stream differently on each transport.
+
+- **gRPC:** a stream is never retried. A transient fault such as a participant restart ends it with a terminal `StreamError`, and you resume by reopening from the last offset you persisted.
+- **JSON Ledger API:** a followed read is a series of bounded windows, each a `POST` that starts after the last offset the previous window delivered. With `Retry:Enabled`, a window request whose connection is refused, reset or fails DNS before any response is re-sent unchanged, with the same begin offset, so you see neither a gap nor a repeat and a brief participant restart can pass unnoticed. Every other failure ends the stream with a terminal `StreamError`, as on gRPC: a body that stalls, is cut off or exceeds `MaxResponseBodyBytes`, a participant that answers with a status code such as `503` (a response, not a transport failure), a failing token provider, and the named `HttpClient`'s own `Timeout` (100 seconds unless the host changes it), which is the only bound on a window that never answers and is not retried. The `Timeout` option does not apply to stream windows.
+
+So the same participant restart can end a gRPC stream and go unnoticed on the JSON Ledger API with retries enabled. Code that must behave the same on both transports reopens from its last persisted offset on any terminal `StreamError`, whatever the transport.
+
 ## Reading a Disclosure
 
 `GetDisclosureAsync<T>(contractId, submitter)` returns the data that discloses a contract explicitly, or `null` when the participant answers `CONTRACT_EVENTS_NOT_FOUND`: the submitter cannot see the contract, it does not exist or it is archived. Any other not-found rejection, such as `UNSUPPORTED_CONTRACT_ID`, throws `LedgerOperationException`. `T` may be a template or an interface:

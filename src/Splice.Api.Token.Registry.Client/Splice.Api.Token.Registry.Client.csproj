@@ -2,7 +2,7 @@
 
   <PropertyGroup>
     <PackageId>Splice.Api.Token.Registry.Client</PackageId>
-    <Description>Typed HTTP client for the Splice Token Standard registry off-ledger API (token metadata, transfer instruction, allocation and allocation instruction, V1 and V2), generated with Refitter from the OpenAPI specs the Splice release publishes.</Description>
+    <Description>Typed HTTP client for the Splice Token Standard registry off-ledger API (token metadata, transfer instruction, allocation and allocation instruction, V1 and V2), generated with Refitter from the OpenAPI specs the Splice release publishes. $(TrademarkNotice)</Description>
     <PackageTags>canton;splice;token-standard;registry;openapi;refit;client</PackageTags>
     <PackageReadmeFile>README.md</PackageReadmeFile>
     <GenerateDocumentationFile>true</GenerateDocumentationFile>

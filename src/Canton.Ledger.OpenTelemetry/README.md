@@ -7,7 +7,7 @@ The source names come from `Canton.Ledger.Kernel`, which is this package's only 
 ## Installation
 
 ```bash
-dotnet add package Canton.Ledger.OpenTelemetry --version 0.8.3
+dotnet add package Canton.Ledger.OpenTelemetry --version 0.8.4
 ```
 
 ## Key Types
@@ -56,3 +56,7 @@ or `Canton:Ledger:EmitPartyAndContractSpanTags` set to `true` in configuration. 
 Every one of those custom names is a constant on `Canton.Ledger.Kernel.Telemetry.LedgerActivityTagNames`, with `All` over the whole set — name one from there rather than retyping it into a dashboard query, a sampling rule or a redaction filter.
 
 Telemetry shape is pre-1.0 and may change between releases.
+
+## Trademarks
+
+Canton and Daml are registered trademarks of Digital Asset (Switzerland) GmbH. Digital Asset is not affiliated with, and has not sponsored or endorsed, this SDK.

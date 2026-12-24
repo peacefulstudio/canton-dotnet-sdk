@@ -22,6 +22,7 @@ namespace Conformance.Probe;
 /// <summary>
 /// Generated from Daml template Conformance.Probe:ProbeContract
 /// </summary>
+[global::Daml.Runtime.Data.DamlEntityAttribute(global::Conformance.Probe.DamlPackage.Id, "Conformance.Probe", "ProbeContract")]
 public sealed partial record ProbeContract(
     [property: global::Daml.Runtime.Data.DamlFieldAttribute("owner")] global::Daml.Runtime.Data.Party Owner,
     [property: global::Daml.Runtime.Data.DamlFieldAttribute("amount")] decimal Amount
@@ -37,10 +38,10 @@ public sealed partial record ProbeContract(
     }
 
     /// <summary>Gets the template identifier.</summary>
-    public static global::Daml.Runtime.Data.Identifier TemplateId { get; } = new("c67fc7fa73ef2a2c7568e49b2b6080502f90cb04b81d1e5131a604f7290c0624", "Conformance.Probe", "ProbeContract");
+    public static global::Daml.Runtime.Data.Identifier TemplateId { get; } = new(global::Conformance.Probe.DamlPackage.Id, "Conformance.Probe", "ProbeContract");
 
     /// <summary>Gets the package ID.</summary>
-    public static string PackageId => "c67fc7fa73ef2a2c7568e49b2b6080502f90cb04b81d1e5131a604f7290c0624";
+    public static string PackageId => global::Conformance.Probe.DamlPackage.Id;
 
     /// <summary>Gets the package name.</summary>
     public static string PackageName => "conformanceprobe-h74a1aeb080e1";

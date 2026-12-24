@@ -84,12 +84,12 @@ public class LedgerExerciseByKeyParityTests
         var overGrpc = SingleByKeyOverGrpc(submission);
         var overRest = SingleByKeyOverRest(submission);
 
-        overGrpc.TemplateId.PackageId.Should().Be(KeyedTemplateId.PackageId);
-        overGrpc.TemplateId.ModuleName.Should().Be(KeyedTemplateId.ModuleName);
-        overGrpc.TemplateId.EntityName.Should().Be(KeyedTemplateId.EntityName);
-        overRest.TemplateId.PackageId.Should().Be(KeyedTemplateId.PackageId);
-        overRest.TemplateId.ModuleName.Should().Be(KeyedTemplateId.ModuleName);
-        overRest.TemplateId.EntityName.Should().Be(KeyedTemplateId.EntityName);
+        overGrpc.TemplateId.PackageId.Should().Be("pkg");
+        overGrpc.TemplateId.ModuleName.Should().Be("Module");
+        overGrpc.TemplateId.EntityName.Should().Be("Keyed");
+        overRest.TemplateId.PackageId.Should().Be("pkg");
+        overRest.TemplateId.ModuleName.Should().Be("Module");
+        overRest.TemplateId.EntityName.Should().Be("Keyed");
 
         overGrpc.Choice.Should().Be("Transfer");
         overRest.Choice.Should().Be("Transfer");
@@ -105,7 +105,7 @@ public class LedgerExerciseByKeyParityTests
 
         var grpcKeyField = overGrpc.ContractKey.Record.Fields.Should().ContainSingle().Subject;
         grpcKeyField.Label.Should().Be("owner");
-        grpcKeyField.Value.Party.Should().Be(Alice.Value);
+        grpcKeyField.Value.Party.Should().Be("party::alice");
         Idiomatic(overRest.ContractKey).Should().Be("""{"owner":"party::alice"}""");
 
         var grpcArgumentField = overGrpc.ChoiceArgument.Record.Fields.Should().ContainSingle().Subject;
@@ -168,12 +168,12 @@ public class LedgerExerciseByKeyParityTests
         var overGrpc = SingleCreateAndExerciseOverGrpc(submission);
         var overRest = SingleCreateAndExerciseOverRest(submission);
 
-        overGrpc.TemplateId.PackageId.Should().Be(KeyedTemplateId.PackageId);
-        overGrpc.TemplateId.ModuleName.Should().Be(KeyedTemplateId.ModuleName);
-        overGrpc.TemplateId.EntityName.Should().Be(KeyedTemplateId.EntityName);
-        overRest.TemplateId.PackageId.Should().Be(KeyedTemplateId.PackageId);
-        overRest.TemplateId.ModuleName.Should().Be(KeyedTemplateId.ModuleName);
-        overRest.TemplateId.EntityName.Should().Be(KeyedTemplateId.EntityName);
+        overGrpc.TemplateId.PackageId.Should().Be("pkg");
+        overGrpc.TemplateId.ModuleName.Should().Be("Module");
+        overGrpc.TemplateId.EntityName.Should().Be("Keyed");
+        overRest.TemplateId.PackageId.Should().Be("pkg");
+        overRest.TemplateId.ModuleName.Should().Be("Module");
+        overRest.TemplateId.EntityName.Should().Be("Keyed");
 
         overGrpc.Choice.Should().Be("Transfer");
         overRest.Choice.Should().Be("Transfer");
@@ -189,7 +189,7 @@ public class LedgerExerciseByKeyParityTests
 
         var grpcCreateArgumentField = overGrpc.CreateArguments.Fields.Should().ContainSingle().Subject;
         grpcCreateArgumentField.Label.Should().Be("owner");
-        grpcCreateArgumentField.Value.Party.Should().Be(Alice.Value);
+        grpcCreateArgumentField.Value.Party.Should().Be("party::alice");
         Idiomatic(overRest.CreateArguments).Should().Be("""{"owner":"party::alice"}""");
 
         var grpcChoiceArgumentField = overGrpc.ChoiceArgument.Record.Fields.Should().ContainSingle().Subject;

@@ -133,13 +133,61 @@ internal static class MsBuildProcessRunner
         }
     }
 
+    internal readonly record struct ChildProcessStart(
+        string Arguments,
+        IReadOnlyDictionary<string, string?>? Environment);
+
+    internal static ChildProcessStart SingleNodeStart(
+        string exe,
+        string args,
+        IReadOnlyDictionary<string, string?>? environment)
+    {
+        if (!StartsMsBuildFamilyCommand(exe, args))
+        {
+            return new(args, environment);
+        }
+        var switchNames = SwitchNames(args);
+        var nodeReuseSwitch = switchNames.Overlaps(NodeReuseSwitchNames) ? string.Empty : " -nodeReuse:false";
+        var cpuCountSwitch = switchNames.Overlaps(CpuCountSwitchNames) ? string.Empty : " -maxcpucount:1";
+        var childEnvironment = new Dictionary<string, string?>(environment ?? new Dictionary<string, string?>());
+        childEnvironment.TryAdd(NodeReuseKillSwitchVariable, "1");
+        return new(args + nodeReuseSwitch + cpuCountSwitch, childEnvironment);
+    }
+
+    private const string NodeReuseKillSwitchVariable = "MSBUILDDISABLENODEREUSE";
+
+    private static readonly HashSet<string> NodeReuseSwitchNames = new(["nodereuse", "nr"], StringComparer.OrdinalIgnoreCase);
+
+    private static readonly HashSet<string> CpuCountSwitchNames = new(["m", "maxcpucount"], StringComparer.OrdinalIgnoreCase);
+
+    private static HashSet<string> SwitchNames(string args) =>
+        args.Split(' ', StringSplitOptions.RemoveEmptyEntries)
+            .Where(token => token.StartsWith('-'))
+            .Select(token => token.TrimStart('-').Split(':', '=')[0])
+            .ToHashSet(StringComparer.OrdinalIgnoreCase);
+
+    private static readonly HashSet<string> MsBuildFamilyVerbs =
+        new(["build", "pack", "publish", "msbuild", "clean", "restore"], StringComparer.Ordinal);
+
+    private static bool StartsMsBuildFamilyCommand(string exe, string args) =>
+        IsDotnetHost(exe)
+        && args.Split(' ', StringSplitOptions.RemoveEmptyEntries).FirstOrDefault() is { } verb
+        && MsBuildFamilyVerbs.Contains(verb);
+
+    private static bool IsDotnetHost(string exe)
+    {
+        var fileName = exe[(exe.LastIndexOfAny(['/', '\\']) + 1)..];
+        return Path.GetFileNameWithoutExtension(fileName).Equals("dotnet", StringComparison.OrdinalIgnoreCase);
+    }
+
     internal static async Task<(int ExitCode, string StdOut, string StdErr)> RunProcessAsync(
         string exe,
         string args,
         string workingDir,
         IReadOnlyDictionary<string, string?>? environment = null)
     {
-        var psi = new ProcessStartInfo(exe, args)
+        var start = SingleNodeStart(exe, args, environment);
+        var psi = new ProcessStartInfo(exe, start.Arguments)
         {
             WorkingDirectory = workingDir,
             RedirectStandardOutput = true,
@@ -147,9 +195,9 @@ internal static class MsBuildProcessRunner
             UseShellExecute = false,
             CreateNoWindow = true,
         };
-        if (environment is not null)
+        if (start.Environment is not null)
         {
-            foreach (var (key, value) in environment)
+            foreach (var (key, value) in start.Environment)
             {
                 if (value is null)
                 {

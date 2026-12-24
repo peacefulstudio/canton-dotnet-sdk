@@ -132,15 +132,17 @@ public class HoldingInterfaceChoiceTests
     }
 
     [Fact]
-    public async Task TryDescribeAsync_throws_when_the_transaction_carries_no_exercised_event()
+    public async Task TryDescribeAsync_returns_CommittedUndecodable_when_the_transaction_carries_no_exercised_event()
     {
         using var client = new FakeLedgerClient(_ => new ExerciseOutcome<TransactionResult>.One(EmptyTransaction()));
 
-        var act = () => Target.TryDescribeAsync(client, new Describe("balance: "), new Party("alice"),
+        var outcome = await Target.TryDescribeAsync(client, new Describe("balance: "), new Party("alice"),
             cancellationToken: TestContext.Current.CancellationToken);
 
-        (await act.Should().ThrowAsync<InvalidOperationException>())
-            .WithMessage("Submission succeeded but no 'Describe' exercise on contract 'holding-cid' was recorded on transaction upd-1. " +
+        var undecodable = outcome.Should().BeOfType<ExerciseOutcome<string>.CommittedUndecodable>().Subject;
+        undecodable.UpdateId.Should().Be("upd-1");
+        undecodable.Message.Should().Be(
+            "Submission succeeded but no 'Describe' exercise on contract 'holding-cid' was recorded on transaction upd-1. " +
                 "The transaction returned for this submission carries no exercised event for it. " +
                 "Either a custom ILedgerWriter did not project the transaction's exercised events into TransactionResult.ExercisedEvents, " +
                 "or the transaction was requested in a shape without exercised events (ACS_DELTA); " +

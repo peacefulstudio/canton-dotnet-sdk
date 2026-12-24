@@ -14,6 +14,7 @@ public sealed partial record Account
     /// <summary>
     /// Choice argument type for Credit.
     /// </summary>
+    [global::Daml.Runtime.Data.DamlEntityAttribute(global::Daml.Codegen.Testing.Conformance.ContractKeys.DamlPackage.Id, "ContractKeys", "Credit")]
     public sealed record Credit(
         [property: global::Daml.Runtime.Data.DamlFieldAttribute("delta")] long Delta
     ) : global::Daml.Runtime.Data.IDamlRecord<Credit>

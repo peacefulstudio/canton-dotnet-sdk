@@ -12,6 +12,7 @@ namespace Daml.Codegen.Testing.Conformance.RichTypes;
 /// <summary>
 /// Generated from Daml record Reissue
 /// </summary>
+[global::Daml.Runtime.Data.DamlEntityAttribute(global::Daml.Codegen.Testing.Conformance.RichTypes.DamlPackage.Id, "RichTypes", "Reissue")]
 public sealed record Reissue(
     [property: global::Daml.Runtime.Data.DamlFieldAttribute("newAmount")] decimal NewAmount
 ) : global::Daml.Runtime.Data.IDamlRecord<Reissue>

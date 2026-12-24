@@ -12,7 +12,6 @@ set "OUT="
 set "EMITTER_ARGS="
 set "AFTER_DOUBLE_DASH="
 set "HAS_GENERATE_PROJECT="
-set "HAS_RUNTIME_VERSION="
 set "PUBLISH_NUGET="
 set "NUGET_CONFIG="
 set "NUGET_SOURCE="
@@ -33,9 +32,6 @@ if /I "%~1"=="--"              (set "AFTER_DOUBLE_DASH=1" & shift & goto parse)
 :emitter_arg
 set EMITTER_ARGS=%EMITTER_ARGS% "%~1"
 if /I "%~1"=="--generate-project" set "HAS_GENERATE_PROJECT=1"
-if /I "%~1"=="--runtime-version" set "HAS_RUNTIME_VERSION=1"
-set "ARG_HEAD=%~1"
-if /I "%ARG_HEAD:~0,18%"=="--runtime-version=" set "HAS_RUNTIME_VERSION=1"
 shift
 goto parse
 
@@ -50,22 +46,13 @@ if defined PUBLISH_NUGET if errorlevel 1 echo dpm-codegen-cs: 'dotnet' not found
 if not exist "%DAR%" echo dpm-codegen-cs: DAR not found: %DAR% 1>&2 & exit /b 1
 if not exist "%HELPER_JAR%" echo dpm-codegen-cs: bundled JVM helper missing: %HELPER_JAR% 1>&2 & exit /b 1
 if not exist "%EMITTER%" echo dpm-codegen-cs: bundled emitter missing: %EMITTER% 1>&2 & exit /b 1
-where java >nul 2>nul
-if errorlevel 1 echo dpm-codegen-cs: 'java' not found on PATH ^(dpm install precondition: JDK 17+^) 1>&2 & exit /b 1
 
 if defined PUBLISH_NUGET if not defined HAS_GENERATE_PROJECT set EMITTER_ARGS=%EMITTER_ARGS% --generate-project
-if defined PUBLISH_NUGET if not defined HAS_RUNTIME_VERSION echo dpm-codegen-cs: warning: --runtime-version not set; generated .csproj will reference Daml.Runtime with wildcard version ^(*^) 1>&2
 
 if not exist "%OUT%" mkdir "%OUT%"
-set "INTERMEDIATE=%TEMP%\dpm-codegen-cs-%RANDOM%-%RANDOM%.binpb"
 
-java -jar "%HELPER_JAR%" --dar "%DAR%" --out "%INTERMEDIATE%"
-set "HELPER_RC=%ERRORLEVEL%"
-if %HELPER_RC% neq 0 del /q "%INTERMEDIATE%" 2>nul & exit /b %HELPER_RC%
-
-"%EMITTER%" --intermediate "%INTERMEDIATE%" -o "%OUT%" %EMITTER_ARGS%
+"%EMITTER%" --dar "%DAR%" --jvm-helper "%HELPER_JAR%" -o "%OUT%" %EMITTER_ARGS%
 set "EMITTER_RC=%ERRORLEVEL%"
-del /q "%INTERMEDIATE%" 2>nul
 if %EMITTER_RC% neq 0 exit /b %EMITTER_RC%
 if not defined PUBLISH_NUGET exit /b 0
 

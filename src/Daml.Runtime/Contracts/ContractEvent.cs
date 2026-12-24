@@ -13,7 +13,8 @@ namespace Daml.Runtime.Contracts;
 /// <param name="EventId">The event's identifier within its transaction.</param>
 /// <param name="ContractId">The on-ledger contract ID of the created contract. Must not be null,
 /// empty or whitespace; the record throws <see cref="ArgumentException"/> otherwise, at
-/// construction and through a <c>with</c> expression.</param>
+/// construction and through a <c>with</c> expression. A <c>System.Text.Json</c> read with a blank
+/// id throws the same <see cref="ArgumentException"/>, not a <see cref="System.Text.Json.JsonException"/>.</param>
 /// <param name="TemplateId">The template the contract instantiates.</param>
 /// <param name="CreateArguments">The create-arguments record.</param>
 /// <param name="WitnessParties">Parties notified of this event.</param>
@@ -100,7 +101,8 @@ public sealed record ContractKey(DamlValue Value, Identifier? TemplateId = null)
 /// <param name="EventId">The ledger-assigned event identifier.</param>
 /// <param name="ContractId">The on-ledger contract ID of the archived contract. Must not be null,
 /// empty or whitespace; the record throws <see cref="ArgumentException"/> otherwise, at
-/// construction and through a <c>with</c> expression.</param>
+/// construction and through a <c>with</c> expression. A <c>System.Text.Json</c> read with a blank
+/// id throws the same <see cref="ArgumentException"/>, not a <see cref="System.Text.Json.JsonException"/>.</param>
 /// <param name="TemplateId">The template identifier (package + module + entity).</param>
 /// <param name="WitnessParties">Parties notified of this event.</param>
 public sealed record ArchivedEvent(
@@ -128,7 +130,8 @@ public sealed record ArchivedEvent(
 /// </summary>
 /// <param name="ContractId">The on-ledger contract ID the choice was exercised on. Must not be null,
 /// empty or whitespace; the record throws <see cref="ArgumentException"/> otherwise, at
-/// construction and through a <c>with</c> expression.</param>
+/// construction and through a <c>with</c> expression. A <c>System.Text.Json</c> read with a blank
+/// id throws the same <see cref="ArgumentException"/>, not a <see cref="System.Text.Json.JsonException"/>.</param>
 /// <param name="TemplateId">The template that defines the executed choice. The package
 /// id may differ from the target contract's package id when the contract has been
 /// upgraded or downgraded.</param>

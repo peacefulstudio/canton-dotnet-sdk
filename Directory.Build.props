@@ -9,6 +9,7 @@
     <AnalysisLevel>latest-recommended</AnalysisLevel>
     <GenerateDocumentationFile>true</GenerateDocumentationFile>
     <NoWarn>$(NoWarn);CA1062;CA1852;CA1859</NoWarn>
+    <RestorePackagesWithLockFile>true</RestorePackagesWithLockFile>
 
     <!-- Packaging rigor. Pack-time only, so inert for IsPackable=false projects. SourceLink for
          GitHub is implicit in the .NET SDK; ContinuousIntegrationBuild=true is passed by
@@ -19,7 +20,7 @@
     <SymbolPackageFormat>snupkg</SymbolPackageFormat>
 
     <EnablePackageValidation Condition="$(MSBuildProjectName.StartsWith('Canton.Ledger.')) Or $([System.Text.RegularExpressions.Regex]::IsMatch('$(MSBuildProjectName)', '^Daml\.(Runtime|Ledger\.Abstractions|Ledger\.Abstractions\.Testing\.Conformance|Codegen\.CSharp|Codegen\.Intermediate|Codegen\.Testing\.Conformance)$'))">true</EnablePackageValidation>
-    <PackageValidationBaselineVersion>0.8.2</PackageValidationBaselineVersion>
+    <PackageValidationBaselineVersion>0.8.3</PackageValidationBaselineVersion>
 
     <!-- Package metadata -->
     <Authors>Peaceful Studio OÜ</Authors>
@@ -30,10 +31,11 @@
     <RepositoryUrl>https://github.com/peacefulstudio/canton-dotnet-sdk</RepositoryUrl>
     <RepositoryType>git</RepositoryType>
     <PackageIcon>icon.png</PackageIcon>
+    <TrademarkNotice>Canton and Daml are registered trademarks of Digital Asset (Switzerland) GmbH. Digital Asset is not affiliated with, and has not sponsored or endorsed, this SDK.</TrademarkNotice>
 
     <CantonVersion>3.7.7</CantonVersion>
 
-    <Version>0.8.3</Version>
+    <Version>0.8.4</Version>
     <VersionReleasePrefix>$(Version)</VersionReleasePrefix>
     <VersionReleasePrefix Condition="$(VersionReleasePrefix.Contains('-'))">$(VersionReleasePrefix.Substring(0, $(VersionReleasePrefix.IndexOf('-'))))</VersionReleasePrefix>
     <VersionReleasePrefix Condition="$(VersionReleasePrefix.Contains('+'))">$(VersionReleasePrefix.Substring(0, $(VersionReleasePrefix.IndexOf('+'))))</VersionReleasePrefix>

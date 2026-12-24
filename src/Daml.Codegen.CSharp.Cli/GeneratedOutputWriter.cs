@@ -13,12 +13,15 @@ namespace Daml.Codegen.CSharp.Cli;
 /// DAR that dropped a template stops compiling the old binding. Only manifest-listed files
 /// are ever deleted, and every path is confined to the output directory. The manifest's first
 /// line names the package that owns the directory; a run for another package is refused
-/// before it writes or deletes anything.
+/// before it writes or deletes anything. Its second line, <c># runtime: X.Y.Z</c>, states the
+/// lowest <c>Daml.Runtime</c> and <c>Daml.Ledger.Abstractions</c> the files compile against. The manifest is rewritten before the files, so a run
+/// cancelled part-way leaves no file the manifest does not name.
 /// </summary>
 internal static partial class GeneratedOutputWriter
 {
     internal const string ManifestFileName = ".codegen-manifest";
     private const string OwnerPrefix = "# package: ";
+    private const string RuntimeFloorPrefix = "# runtime: ";
 
     internal static async Task WriteAsync(
         IReadOnlyList<GeneratedFile> generatedFiles,
@@ -37,6 +40,12 @@ internal static partial class GeneratedOutputWriter
         RefuseAnotherPackagesOutput(root, packageName);
         DeleteStaleFiles(root, emitted.Keys.ToHashSet(StringComparer.Ordinal), logger);
 
+        var manifestLines = emitted.Keys.Order(StringComparer.Ordinal)
+            .Prepend(RuntimeFloorPrefix + RuntimeCompatibility.MinimumRuntimeVersion)
+            .Prepend(OwnerPrefix + packageName)
+            .ToList();
+        await File.WriteAllLinesAsync(Path.Combine(root, ManifestFileName), manifestLines, cancellationToken).ConfigureAwait(false);
+
         foreach (var (relativePath, (file, fullPath)) in emitted)
         {
             Directory.CreateDirectory(Path.GetDirectoryName(fullPath)!);
@@ -50,9 +59,6 @@ internal static partial class GeneratedOutputWriter
             }
             LogGeneratedFile(logger, relativePath);
         }
-
-        var manifestLines = emitted.Keys.Order(StringComparer.Ordinal).Prepend(OwnerPrefix + packageName).ToList();
-        await File.WriteAllLinesAsync(Path.Combine(root, ManifestFileName), manifestLines, cancellationToken).ConfigureAwait(false);
     }
 
     private static void RefuseAnotherPackagesOutput(string root, string packageName)
@@ -91,6 +97,7 @@ internal static partial class GeneratedOutputWriter
             var relativePath = line.Trim();
             if (relativePath.Length == 0
                 || relativePath.StartsWith(OwnerPrefix, StringComparison.Ordinal)
+                || relativePath.StartsWith(RuntimeFloorPrefix, StringComparison.Ordinal)
                 || emittedPaths.Contains(relativePath))
             {
                 continue;

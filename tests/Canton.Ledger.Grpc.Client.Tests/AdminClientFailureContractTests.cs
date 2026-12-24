@@ -566,7 +566,7 @@ public sealed class AdminClientFailureContractTests : IDisposable
 
         var thrown = await AssertUndecodableRead(act);
         thrown.InnerException.Should().BeOfType<MalformedResponseException>()
-            .Which.InnerException.Should().BeOfType<NotSupportedException>();
+            .Which.Detail.Should().Be("Unknown right kind: None");
     }
 
     private static async Task<LedgerOperationException> AssertUndecodableRead<T>(Func<Task<T>> act)

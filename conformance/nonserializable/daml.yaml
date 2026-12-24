@@ -1,7 +1,7 @@
 # Copyright 2026 Peaceful Studio OÜ
 # SPDX-License-Identifier: Apache-2.0
 sdk-version: 3.7.1
-name: nonserializable
+name: nonserializable-h8a0b5ae43773
 source: .
 version: 0.0.1
 dependencies:

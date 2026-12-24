@@ -158,7 +158,8 @@ public enum TemplateIdFormat
 {
     /// <summary>
     /// The package-name format (<c>{packageName}:{moduleName}:{entityName}</c>),
-    /// expected by read-path consumers: PQS queries and ACS/update filters.
+    /// expected by PQS queries. A Ledger API filter does not take it bare: a package-name
+    /// filter is written <c>#{packageName}:{moduleName}:{entityName}</c>, with the leading <c>#</c>.
     /// </summary>
     PackageName,
 

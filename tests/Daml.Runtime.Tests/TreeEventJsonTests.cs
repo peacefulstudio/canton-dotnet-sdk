@@ -217,7 +217,6 @@ public class TreeEventJsonTests
 
     [Theory]
     [InlineData(""","ChildEvents":[]""", "\"ChildEvents\"")]
-    [InlineData(",\"$case\":\"Exercised\"", "\"$case\"")]
     [InlineData(",\"EventId\":\"1:7\"", "EventId")]
     public void TreeEvent_the_strict_preset_refuses_a_duplicate_member(string duplicate, string namedInMessage)
     {
@@ -270,6 +269,32 @@ public class TreeEventJsonTests
         JsonSerializer.Deserialize<TreeEvent>(ChainJson(32, LeafExercisedJson(32))).Should().Be(Chain(32));
         var deeper = () => JsonSerializer.Deserialize<TreeEvent>(ChainJson(33, LeafExercisedJson(33)));
         deeper.Should().Throw<JsonException>();
+    }
+
+    [Fact]
+    public void TreeEvent_thirty_two_nested_exercises_write_and_read_on_default_options_and_thirty_three_are_refused()
+    {
+        var fits = Chain(32);
+        var tooDeep = Chain(33);
+
+        JsonSerializer.Deserialize<TreeEvent>(JsonSerializer.Serialize(fits)).Should().Be(fits);
+        var write = () => JsonSerializer.Serialize(tooDeep);
+        write.Should().Throw<JsonException>().Which.Message.Should().Contain("maximum depth of 64");
+        var read = () => JsonSerializer.Deserialize<TreeEvent>(JsonSerializer.Serialize(tooDeep, Unlimited));
+        read.Should().Throw<JsonException>();
+    }
+
+    [Fact]
+    public void TreeEvent_thirty_nested_exercises_over_a_created_contract_with_no_fields_write_and_read_on_default_options_and_thirty_one_are_refused()
+    {
+        var fits = ChainOverCreated(30);
+        var tooDeep = ChainOverCreated(31);
+
+        JsonSerializer.Deserialize<TreeEvent>(JsonSerializer.Serialize(fits)).Should().Be(fits);
+        var write = () => JsonSerializer.Serialize(tooDeep);
+        write.Should().Throw<JsonException>().Which.Message.Should().Contain("maximum depth of 64");
+        var read = () => JsonSerializer.Deserialize<TreeEvent>(JsonSerializer.Serialize(tooDeep, Unlimited));
+        read.Should().Throw<JsonException>();
     }
 
     [Fact]
@@ -375,6 +400,17 @@ public class TreeEventJsonTests
             Eq<Party>(),
             Eq<Party>(),
             children);
+
+    private static TreeEvent ChainOverCreated(int exercises)
+    {
+        TreeEvent value = new TreeEvent.Created("1:1", "00c0ffee", Iou, DamlRecord.Create(), Eq<Party>(), Eq<Party>(), Eq<Party>());
+        for (var level = exercises; level >= 1; level--)
+        {
+            value = ChainLink(level, Eq(value));
+        }
+
+        return value;
+    }
 
     private static TreeEvent Chain(int levels)
     {

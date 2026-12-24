@@ -15,6 +15,7 @@ namespace Splice.Api.Token.MetadataV1;
 /// <summary>
 /// Generated from Daml record ChoiceContext
 /// </summary>
+[global::Daml.Runtime.Data.DamlEntityAttribute(global::Splice.Api.Token.MetadataV1.DamlPackage.Id, "Splice.Api.Token.MetadataV1", "ChoiceContext")]
 public sealed record ChoiceContext(
     global::System.Collections.Generic.IReadOnlyDictionary<string, global::Splice.Api.Token.MetadataV1.AnyValue> Values
 ) : global::Daml.Runtime.Data.IDamlRecord<ChoiceContext>

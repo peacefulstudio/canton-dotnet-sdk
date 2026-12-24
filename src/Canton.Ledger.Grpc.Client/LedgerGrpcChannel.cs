@@ -16,6 +16,7 @@ internal static class LedgerGrpcChannel
     {
         var httpHandler = new SocketsHttpHandler
         {
+            AllowAutoRedirect = false,
             KeepAlivePingDelay = options.KeepAlivePingDelay,
             KeepAlivePingTimeout = options.KeepAlivePingTimeout,
             SslOptions = SslClientAuthenticationOptionsFactory.Create(options.Tls),

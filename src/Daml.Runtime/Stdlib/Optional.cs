@@ -4,6 +4,7 @@
 using System.Diagnostics.CodeAnalysis;
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using Daml.Runtime.Contracts;
 using Daml.Runtime.Data;
 using Daml.Runtime.Serialization;
 
@@ -26,7 +27,10 @@ namespace Daml.Runtime.Stdlib;
 /// <c>null</c>-for-<see cref="None"/> encoding is not: the outer <see cref="None"/> and a
 /// <see cref="Some"/> wrapping an inner <see cref="None"/> would otherwise both write <c>null</c>.
 /// It names <see cref="OptionalJsonConverterFactory"/> in a <see cref="JsonConverterAttribute"/>,
-/// so it converts on bare <see cref="JsonSerializerOptions"/> with no registration.
+/// so it converts on bare <see cref="JsonSerializerOptions"/> with no registration. The <see cref="Some"/>
+/// value is written whatever <see cref="JsonSerializerOptions.DefaultIgnoreCondition"/> says, and a
+/// <see cref="Some"/> payload that omits it is refused with a <see cref="JsonException"/> naming
+/// <c>Value</c>, so an absent value is never read as the default of <typeparamref name="T"/>.
 /// </remarks>
 /// <typeparam name="T">The carried type.</typeparam>
 [SuppressMessage(
@@ -162,6 +166,20 @@ public abstract record Optional<T>
     /// <param name="Value">The carried value.</param>
     public sealed record Some(T Value) : Optional<T>
     {
+        private readonly T _value = EventCollections.RejectNull(Value, nameof(Value), nameof(Optional<T>));
+
+        /// <summary>
+        /// The carried value. Guarded at construction and on <c>init</c> against a
+        /// <see langword="null"/> of a reference type.
+        /// </summary>
+        [JsonRequired]
+        [JsonIgnore(Condition = JsonIgnoreCondition.Never)]
+        public T Value
+        {
+            get => _value;
+            init => _value = EventCollections.RejectNull(value, nameof(Value), nameof(Optional<T>));
+        }
+
         /// <summary>
         /// Compares the carried values by content: a list or dictionary value is compared by its
         /// entries, not by reference.

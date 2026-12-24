@@ -5,7 +5,7 @@ Transport-agnostic abstractions for Daml ledger clients, part of the [Canton .NE
 ## Installation
 
 ```bash
-dotnet add package Daml.Ledger.Abstractions --version 0.8.3
+dotnet add package Daml.Ledger.Abstractions --version 0.8.4
 ```
 
 `ILedgerClient` is the composition of three capability interfaces, each
@@ -98,3 +98,7 @@ shared behavioral conformance kit — a transport implementation subclasses it
 to verify it upholds this package's documented contract (cancellation,
 unclassified-row surfacing, terminal checkpoint, seeded-row ordering, each over template and interface reads) —
 beyond that, implementers carry their own contract tests.
+
+## Trademarks
+
+Canton and Daml are registered trademarks of Digital Asset (Switzerland) GmbH. Digital Asset is not affiliated with, and has not sponsored or endorsed, this SDK.

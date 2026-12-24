@@ -8,7 +8,10 @@ using Com.Daml.Ledger.Api.V2;
 using AwesomeAssertions;
 using Google.Protobuf;
 using Grpc.Core;
+using Grpc.Net.Client;
+using System.Runtime.CompilerServices;
 using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Time.Testing;
 using NSubstitute;
 using Xunit;
 using Status = Grpc.Core.Status;
@@ -302,6 +305,194 @@ public class AuthenticatedCallInvokerTests
         AuthorizationHeaderOf(captured.Single().Headers).Should().Be("Bearer test-token");
     }
 
+    [Fact]
+    public async Task A_failed_unary_call_leaves_no_unobserved_task_exception_behind()
+    {
+        const string marker = "unary-unobserved-marker";
+        StubUnary(Faulted<GetLedgerEndResponse>(new RpcException(new Status(StatusCode.Unavailable, marker))));
+        var invoker = CreateInvoker(new StaticTokenProvider("test-token"));
+        using var unobserved = new UnobservedFaultWatch(marker);
+
+        await FailOneUnaryCallAsync(invoker);
+
+        unobserved.CollectGarbage().Should().BeFalse(
+            "the response-headers task of a failed raw call is created eagerly and nobody awaits it");
+    }
+
+    [Fact]
+    public async Task A_server_stream_whose_token_acquisition_fails_leaves_no_unobserved_task_exception_behind()
+    {
+        const string marker = "stream-unobserved-marker";
+        var invoker = CreateInvoker(FailingTokenProvider(marker));
+        using var unobserved = new UnobservedFaultWatch(marker);
+
+        await FailOneServerStreamAsync(invoker);
+
+        unobserved.CollectGarbage().Should().BeFalse(
+            "the response-headers task of a stream that never opened is created eagerly and nobody awaits it");
+    }
+
+    [Fact]
+    public async Task Disposing_a_raw_unary_call_during_the_retry_backoff_stops_the_next_attempt_with_a_Cancelled_RpcException()
+    {
+        using var backoff = await StartRetryingUnaryCallAsync(CancellationToken.None);
+
+        backoff.Call.Dispose();
+        backoff.Time.Advance(TimeSpan.FromHours(1));
+        var act = async () => await backoff.Call.ResponseAsync;
+
+        var thrown = await act.Should().ThrowAsync<RpcException>();
+        thrown.Which.Status.Should().Be(new Status(StatusCode.Cancelled, "gRPC call disposed."));
+        backoff.Attempts.Should().HaveCount(1);
+    }
+
+    [Fact]
+    public async Task Disposing_a_raw_unary_call_mid_attempt_on_a_real_channel_throws_the_grpc_dotnet_disposed_status()
+    {
+        var handler = new NeverAnsweringHandler();
+        using var channel = GrpcChannel.ForAddress(
+            "http://participant.example:6001", new GrpcChannelOptions { HttpHandler = handler });
+        var invoker = new AuthenticatedCallInvoker(
+            channel.CreateCallInvoker(),
+            new LedgerCallInvoker(Options(), new StaticTokenProvider("test-token")));
+        var call = invoker.AsyncUnaryCall(
+            UnaryMethod, host: null, CallOptionsFor(), new GetLedgerEndRequest());
+        await handler.RequestReceived.WaitAsync(TimeSpan.FromSeconds(30), TestContext.Current.CancellationToken);
+
+        call.Dispose();
+        var act = async () => await call.ResponseAsync;
+
+        var thrown = await act.Should().ThrowAsync<RpcException>();
+        thrown.Which.Status.Should().Be(new Status(StatusCode.Cancelled, "gRPC call disposed."));
+    }
+
+    [Fact]
+    public async Task Cancelling_the_caller_token_during_the_retry_backoff_throws_an_OperationCanceledException_carrying_that_token()
+    {
+        using var callerCancellation = new CancellationTokenSource();
+        using var backoff = await StartRetryingUnaryCallAsync(callerCancellation.Token);
+
+        await callerCancellation.CancelAsync();
+        backoff.Time.Advance(TimeSpan.FromHours(1));
+        var act = async () => await backoff.Call.ResponseAsync;
+
+        var thrown = await act.Should().ThrowAsync<OperationCanceledException>();
+        thrown.Which.CancellationToken.Should().Be(callerCancellation.Token);
+        backoff.Attempts.Should().HaveCount(1);
+    }
+
+    [Fact]
+    public async Task Cancelling_the_caller_token_and_disposing_during_the_retry_backoff_reports_the_caller_cancellation()
+    {
+        using var callerCancellation = new CancellationTokenSource();
+        using var backoff = await StartRetryingUnaryCallAsync(callerCancellation.Token);
+
+        await callerCancellation.CancelAsync();
+        backoff.Call.Dispose();
+        backoff.Time.Advance(TimeSpan.FromHours(1));
+        var act = async () => await backoff.Call.ResponseAsync;
+
+        var thrown = await act.Should().ThrowAsync<OperationCanceledException>();
+        thrown.Which.CancellationToken.Should().Be(callerCancellation.Token);
+    }
+
+    [Fact]
+    public async Task A_client_stream_whose_token_acquisition_fails_leaves_no_unobserved_task_exception_behind()
+    {
+        const string marker = "client-stream-unobserved-marker";
+        var invoker = CreateInvoker(FailingTokenProvider(marker));
+        using var unobserved = new UnobservedFaultWatch(marker);
+
+        await FailOneClientStreamAsync(invoker);
+
+        unobserved.CollectGarbage().Should().BeFalse(
+            "the writer and response-headers tasks of a client stream that never opened are created eagerly");
+    }
+
+    [Fact]
+    public async Task A_duplex_stream_whose_token_acquisition_fails_leaves_no_unobserved_task_exception_behind()
+    {
+        const string marker = "duplex-stream-unobserved-marker";
+        var invoker = CreateInvoker(FailingTokenProvider(marker));
+        using var unobserved = new UnobservedFaultWatch(marker);
+
+        await FailOneDuplexStreamAsync(invoker);
+
+        unobserved.CollectGarbage().Should().BeFalse(
+            "the writer and response-headers tasks of a duplex stream that never opened are created eagerly");
+    }
+
+    private async Task<RetryingUnaryCall> StartRetryingUnaryCallAsync(CancellationToken callerToken)
+    {
+        var attempts = StubUnary(
+            Faulted<GetLedgerEndResponse>(new RpcException(new Status(StatusCode.Unavailable, "down"))),
+            Ok(new GetLedgerEndResponse { Offset = 7L }));
+        var time = new BackoffAnnouncingTimeProvider();
+        var invoker = new AuthenticatedCallInvoker(
+            _inner,
+            new LedgerCallInvoker(
+                Options(retry: new RetryOptions { Enabled = true, MaxRetryAttempts = 3, Delay = TimeSpan.FromSeconds(10) }),
+                new StaticTokenProvider("test-token"),
+                time));
+
+        var replay = RawCallReplay.Allow();
+        var call = invoker.AsyncUnaryCall(
+            UnaryMethod, host: null, new CallOptions(cancellationToken: callerToken), new GetLedgerEndRequest());
+        await time.BackoffStarted.WaitAsync(TestContext.Current.CancellationToken);
+        return new RetryingUnaryCall(call, time, attempts, replay);
+    }
+
+    private sealed record RetryingUnaryCall(
+        AsyncUnaryCall<GetLedgerEndResponse> Call,
+        BackoffAnnouncingTimeProvider Time,
+        List<CallOptions> Attempts,
+        IDisposable Replay) : IDisposable
+    {
+        public void Dispose() => Replay.Dispose();
+    }
+
+    private static ITokenProvider FailingTokenProvider(string marker)
+    {
+        var tokenProvider = Substitute.For<ITokenProvider>();
+        tokenProvider.GetTokenAsync(Arg.Any<CancellationToken>())
+            .Returns<string>(_ => throw new InvalidOperationException(marker));
+        return tokenProvider;
+    }
+
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private static async Task FailOneClientStreamAsync(AuthenticatedCallInvoker invoker)
+    {
+        using var call = invoker.AsyncClientStreamingCall(ClientStreamingMethod, host: null, CallOptionsFor());
+        var act = async () => await call.ResponseAsync;
+        await act.Should().ThrowAsync<TokenAcquisitionException>();
+    }
+
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private static async Task FailOneDuplexStreamAsync(AuthenticatedCallInvoker invoker)
+    {
+        using var call = invoker.AsyncDuplexStreamingCall(DuplexStreamingMethod, host: null, CallOptionsFor());
+        var act = async () => await call.ResponseStream.MoveNext(TestContext.Current.CancellationToken);
+        await act.Should().ThrowAsync<TokenAcquisitionException>();
+    }
+
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private static async Task FailOneUnaryCallAsync(AuthenticatedCallInvoker invoker)
+    {
+        using var call = invoker.AsyncUnaryCall(
+            UnaryMethod, host: null, CallOptionsFor(), new GetLedgerEndRequest());
+        var act = async () => await call.ResponseAsync;
+        await act.Should().ThrowAsync<RpcException>();
+    }
+
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private static async Task FailOneServerStreamAsync(AuthenticatedCallInvoker invoker)
+    {
+        using var call = invoker.AsyncServerStreamingCall(
+            ServerStreamingMethod, host: null, CallOptionsFor(), new GetUpdatesRequest());
+        var act = async () => await call.ResponseStream.MoveNext(TestContext.Current.CancellationToken);
+        await act.Should().ThrowAsync<TokenAcquisitionException>();
+    }
+
     private static CallOptions CallOptionsFor(Metadata? headers = null, DateTime? deadline = null) =>
         new(headers: headers, deadline: deadline, cancellationToken: TestContext.Current.CancellationToken);
 
@@ -406,4 +597,64 @@ public class AuthenticatedCallInvokerTests
             () => Status.DefaultSuccess,
             () => new Metadata(),
             () => { });
+}
+
+internal sealed class UnobservedFaultWatch : IDisposable
+{
+    private readonly string _marker;
+    private bool _reported;
+
+    internal UnobservedFaultWatch(string marker)
+    {
+        _marker = marker;
+        TaskScheduler.UnobservedTaskException += OnUnobserved;
+    }
+
+    internal bool CollectGarbage()
+    {
+        for (var pass = 0; pass < 3; pass++)
+        {
+            GC.Collect();
+            GC.WaitForPendingFinalizers();
+        }
+
+        return Volatile.Read(ref _reported);
+    }
+
+    public void Dispose() => TaskScheduler.UnobservedTaskException -= OnUnobserved;
+
+    private void OnUnobserved(object? sender, UnobservedTaskExceptionEventArgs args)
+    {
+        if (args.Exception.ToString().Contains(_marker, StringComparison.Ordinal))
+            Volatile.Write(ref _reported, true);
+    }
+}
+
+internal sealed class BackoffAnnouncingTimeProvider : FakeTimeProvider
+{
+    private readonly TaskCompletionSource _backoffStarted = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+    internal Task BackoffStarted => _backoffStarted.Task;
+
+    public override ITimer CreateTimer(TimerCallback callback, object? state, TimeSpan dueTime, TimeSpan period)
+    {
+        var timer = base.CreateTimer(callback, state, dueTime, period);
+        _backoffStarted.TrySetResult();
+        return timer;
+    }
+}
+
+internal sealed class NeverAnsweringHandler : HttpMessageHandler
+{
+    private readonly TaskCompletionSource _requestReceived = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+    internal Task RequestReceived => _requestReceived.Task;
+
+    protected override async Task<HttpResponseMessage> SendAsync(
+        HttpRequestMessage request, CancellationToken cancellationToken)
+    {
+        _requestReceived.TrySetResult();
+        await Task.Delay(Timeout.Infinite, cancellationToken).ConfigureAwait(false);
+        throw new InvalidOperationException("unreachable");
+    }
 }

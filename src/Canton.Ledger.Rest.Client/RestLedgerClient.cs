@@ -88,6 +88,14 @@ internal sealed partial class RestLedgerClient
         "The stream window carried entries but no offset the next window could resume from, so " +
         "following it would re-read what was just delivered.";
 
+    private const string RegressedWindowMessage =
+        "The stream window carried an entry behind an offset it already delivered, so following it " +
+        "would rewind the stream.";
+
+    private const string ReplayedWindowMessage =
+        "The stream window carried a data entry at or before the offset it was opened from, so " +
+        "reopening it would replay what was already delivered.";
+
     private const string PageCapExceededMessage =
         "The active-contracts snapshot did not complete after 10000 pages; ending it instead of " +
         "following an unbounded page-token stream.";
@@ -229,7 +237,7 @@ internal sealed partial class RestLedgerClient
 
         return RestWireConversions.TryParseOffset(body.Offset, out var offset)
             ? LedgerOffset.At(offset)
-            : throw new JsonException("the ledger end offset was not a non-negative integer.");
+            : throw MalformedResponse.WithDetail("the ledger end offset was not a non-negative integer.");
     }
 
     /// <inheritdoc />
@@ -378,15 +386,19 @@ internal sealed partial class RestLedgerClient
             UpdateResumeOffset,
             cancellationToken);
 
-    private static long? UpdateResumeOffset(WireGetUpdatesResponse response)
+    private static EntryOffset? UpdateResumeOffset(WireGetUpdatesResponse response)
     {
-        var wireOffset = response.Update?.Transaction?.Offset
+        var dataOffset = response.Update?.Transaction?.Offset
             ?? response.Update?.Reassignment?.Offset
-            ?? response.Update?.OffsetCheckpoint?.Offset
             ?? response.Update?.TopologyTransaction?.Offset;
+        var wireOffset = dataOffset ?? response.Update?.OffsetCheckpoint?.Offset;
 
-        return RestWireConversions.TryParseOffset(wireOffset, out var offset) ? offset : null;
+        return RestWireConversions.TryParseOffset(wireOffset, out var offset)
+            ? new EntryOffset(offset, IsCheckpoint: dataOffset is null)
+            : null;
     }
+
+    private readonly record struct EntryOffset(long Value, bool IsCheckpoint);
 
     private readonly record struct StreamWindow<TEntry>(IReadOnlyList<TEntry> Entries, StreamFault? Fault)
         where TEntry : class
@@ -413,12 +425,15 @@ internal sealed partial class RestLedgerClient
     internal static TimeSpan ShortestHonouredWindowHold(TimeSpan streamWindowIdleTimeout) =>
         streamWindowIdleTimeout * HonouredWindowHoldShareOfIdleTimeout;
 
+    private static StreamFault ProtocolViolationFault(string message) =>
+        StreamFault.FromUndecodableBody(message, new InvalidOperationException(message));
+
     private async IAsyncEnumerable<StreamWindowRead<TEntry>> ReadWindowsAsync<TEntry>(
         string path,
         long beginExclusive,
         long? endInclusive,
         Func<long, object> buildRequest,
-        Func<TEntry, long?> resumeOffsetOf,
+        Func<TEntry, EntryOffset?> resumeOffsetOf,
         [EnumeratorCancellation] CancellationToken cancellationToken)
         where TEntry : class
     {
@@ -448,7 +463,19 @@ internal sealed partial class RestLedgerClient
 
                 if (resumeOffsetOf(entry) is { } observed)
                 {
-                    resumeFrom = observed;
+                    if (!observed.IsCheckpoint && observed.Value <= openedFrom)
+                    {
+                        yield return StreamWindowRead<TEntry>.Failed(ProtocolViolationFault(ReplayedWindowMessage));
+                        yield break;
+                    }
+
+                    if (observed.Value < resumeFrom)
+                    {
+                        yield return StreamWindowRead<TEntry>.Failed(ProtocolViolationFault(RegressedWindowMessage));
+                        yield break;
+                    }
+
+                    resumeFrom = observed.Value;
                     readAnOffset = true;
                 }
 
@@ -462,8 +489,7 @@ internal sealed partial class RestLedgerClient
 
             if (window.Entries.Count > 0 && !readAnOffset)
             {
-                yield return StreamWindowRead<TEntry>.Failed(StreamFault.FromUndecodableBody(
-                    UnresumableWindowMessage, new InvalidOperationException(UnresumableWindowMessage)));
+                yield return StreamWindowRead<TEntry>.Failed(ProtocolViolationFault(UnresumableWindowMessage));
                 yield break;
             }
 
@@ -472,10 +498,19 @@ internal sealed partial class RestLedgerClient
                 unpacedWindows = 0;
                 warnAtConsecutiveWindows = UnpacedWindowWarningThreshold;
             }
-            else if (++unpacedWindows >= warnAtConsecutiveWindows)
+            else
             {
-                LogStreamWindowUnpaced(_logger, unpacedWindows, windowUri, resumeFrom);
-                warnAtConsecutiveWindows *= 2;
+                unpacedWindows++;
+                if (unpacedWindows >= warnAtConsecutiveWindows)
+                {
+                    LogStreamWindowUnpaced(_logger, unpacedWindows, windowUri, resumeFrom);
+                    warnAtConsecutiveWindows *= 2;
+                }
+
+                if (unpacedWindows >= UnpacedWindowWarningThreshold)
+                {
+                    await Task.Delay(_streamWindowIdleTimeout, _timeProvider, cancellationToken).ConfigureAwait(false);
+                }
             }
         }
     }
@@ -610,11 +645,11 @@ internal sealed partial class RestLedgerClient
 
             return new WindowBody(await _calls.ReadBodyTextAsync(response, bodyToken).ConfigureAwait(false), null);
         }
-        catch (ResponseBodyTooLargeException tooLarge)
+        catch (Exception unreadable) when (unreadable is ResponseTooLargeException or MalformedResponseException)
         {
-            LogStreamWindowBodyUndecodable(_logger, requestUri, tooLarge);
+            LogStreamWindowBodyUndecodable(_logger, requestUri, unreadable);
             return new WindowBody(null, StreamFault.FromUndecodableBody(
-                $"Could not read the stream window response body: {tooLarge.Message}", tooLarge));
+                $"Could not read the stream window response body: {unreadable.Message}", unreadable));
         }
         catch (Exception failure) when (
             RestCallEnvelope.IsNoAnswerFailure(failure, cancellationToken) || failure is IOException)
@@ -639,13 +674,10 @@ internal sealed partial class RestLedgerClient
 
     private void LogStreamWindowFailed(TransportStatus status, string detail)
     {
+        LogStreamWindowFailed(_logger, status);
         if (_emitPartyAndContractSpanTags)
         {
-            LogStreamWindowFailedWithDetail(_logger, status, detail);
-        }
-        else
-        {
-            LogStreamWindowFailed(_logger, status);
+            LogStreamWindowFailureDetail(_logger, status, detail);
         }
     }
 
@@ -688,9 +720,9 @@ internal sealed partial class RestLedgerClient
     /// <typeparamref name="TResult"/>, for example because <typeparamref name="TResult"/> has no Daml
     /// mapping. The exercised event is the one for <paramref name="command"/>'s contract id, choice
     /// and template or interface, so the same choice exercised on another contract in the
-    /// transaction is not a match. A transaction with no such exercised event throws
-    /// <see cref="InvalidOperationException"/>: a custom writer dropped the exercised events or the
-    /// transaction was requested without them, never a ledger answer.
+    /// transaction is not a match. A transaction with no such exercised event is returned as
+    /// <see cref="ExerciseOutcome{T}.CommittedUndecodable"/> too: a custom writer dropped the exercised
+    /// events or the transaction was requested without them, never a ledger answer.
     /// </remarks>
     public Task<ExerciseOutcome<TResult>> TryExerciseAsync<TResult>(
         RuntimeCommands.ExerciseCommand command,
@@ -949,8 +981,8 @@ internal sealed partial class RestLedgerClient
     [LoggerMessage(Level = LogLevel.Warning, Message = "Stream window request failed with status {Status} — surfaced in-band as a terminal StreamError")]
     private static partial void LogStreamWindowFailed(ILogger logger, TransportStatus status);
 
-    [LoggerMessage(Level = LogLevel.Warning, Message = "Stream window request failed with status {Status} — surfaced in-band as a terminal StreamError: {Detail}")]
-    private static partial void LogStreamWindowFailedWithDetail(ILogger logger, TransportStatus status, string detail);
+    [LoggerMessage(Level = LogLevel.Debug, Message = "Stream window failure detail for status {Status}: {Detail}")]
+    private static partial void LogStreamWindowFailureDetail(ILogger logger, TransportStatus status, string detail);
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "Stream window response body from {Path} could not be decoded — surfaced in-band as a terminal StreamError")]
     private static partial void LogStreamWindowBodyUndecodable(ILogger logger, string path, Exception exception);
@@ -959,7 +991,7 @@ internal sealed partial class RestLedgerClient
         Level = LogLevel.Warning,
         Message = "The participant answered {WindowCount} consecutive windows on {Path} from offset {Offset} " +
                   "without advancing it and without holding it for the stream_idle_timeout_ms it was sent; that " +
-                  "hold is this stream's only pacing and the client adds none of its own")]
+                  "hold is this stream's pacing, so the client now waits that long before reopening each further window")]
     private static partial void LogStreamWindowUnpaced(
         ILogger logger, long windowCount, string path, long offset);
 }

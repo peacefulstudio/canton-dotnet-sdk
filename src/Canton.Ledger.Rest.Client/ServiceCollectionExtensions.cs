@@ -259,6 +259,7 @@ public static class ServiceCollectionExtensions
     private static IServiceCollection AddLedgerReaderAdapter(IServiceCollection services)
     {
         AddRestLedgerCore(services);
+        AddStreamWindowIdleTimeoutCapValidation(services);
 
         services.AddLedgerAdapter(
             static sp => new RestLedgerClient(
@@ -389,6 +390,13 @@ public static class ServiceCollectionExtensions
                     builder.PrimaryHandler = handler;
                 });
             });
+
+    private static void AddStreamWindowIdleTimeoutCapValidation(IServiceCollection services)
+    {
+        services.TryAddEnumerable(
+            ServiceDescriptor.Singleton<IValidateOptions<HttpClientFactoryOptions>, StreamWindowIdleTimeoutCapValidator>());
+        services.AddOptions<HttpClientFactoryOptions>(HttpClientName).ValidateOnStart();
+    }
 
     private static void AddAuthTlsValidation(IServiceCollection services) =>
         services.AddAuthTlsValidation<RestLedgerClientOptions>(options => options.Tls, "RestLedgerClientOptions");

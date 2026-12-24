@@ -12,6 +12,7 @@ namespace Daml.Runtime.Stdlib;
 /// <summary>
 /// Generated from Daml record SrcLoc
 /// </summary>
+[global::Daml.Runtime.Data.DamlEntityAttribute("60c61c542207080e97e378ab447cc355ecc47534b3a3ebbff307c4fb8339bc4d", "DA.Stack.Types", "SrcLoc")]
 public sealed record SrcLoc(
     [property: global::Daml.Runtime.Data.DamlFieldAttribute("srcLocPackage")] string SrcLocPackage,
     [property: global::Daml.Runtime.Data.DamlFieldAttribute("srcLocModule")] string SrcLocModule,

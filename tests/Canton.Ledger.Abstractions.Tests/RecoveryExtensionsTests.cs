@@ -344,6 +344,33 @@ public sealed class RecoveryExtensionsTests
     }
 
     [Fact]
+    public async Task RecoverAsync_throws_a_LedgerOperationException_for_a_stream_error_that_carries_no_status()
+    {
+        var client = ClientStreaming([new CompletionStreamEvent.StreamError(null!, "stream broke")]);
+
+        var act = () => RecoverAsync(client, cancellationToken: Ct);
+
+        var thrown = (await act.Should().ThrowAsync<LedgerOperationException>()).Which;
+        thrown.GetType().Should().Be<LedgerOperationException>();
+        thrown.Message.Should().Be("stream broke");
+        thrown.Status.Should().BeNull();
+        thrown.CommitState.Should().Be(CommitState.Unknown);
+    }
+
+    [Fact]
+    public async Task RecoverAsync_throws_a_LedgerOperationException_for_a_stream_error_that_carries_no_message()
+    {
+        var client = ClientStreaming([new CompletionStreamEvent.StreamError(new TransportStatus.NoResponse(), null!)]);
+
+        var act = () => RecoverAsync(client, cancellationToken: Ct);
+
+        var thrown = (await act.Should().ThrowAsync<LedgerOperationException>()).Which;
+        thrown.GetType().Should().Be<LedgerOperationException>();
+        thrown.Message.Should().Be("Operation is not valid due to the current state of the object.");
+        thrown.CommitState.Should().Be(CommitState.Unknown);
+    }
+
+    [Fact]
     public async Task RecoverAsync_throws_for_a_pruned_start_offset_instead_of_reporting_Lost()
     {
         var client = ClientStreaming(

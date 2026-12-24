@@ -121,6 +121,36 @@ public class LedgerGrpcChannelTests : IDisposable
         sslOptions.RemoteCertificateValidationCallback.Should().BeNull();
     }
 
+    [Theory]
+    [InlineData(X509RevocationMode.Online)]
+    [InlineData(X509RevocationMode.Offline)]
+    [InlineData(X509RevocationMode.NoCheck)]
+    public void BuildOptions_carries_the_RevocationMode_onto_the_handler_when_no_certificate_authority_is_configured(
+        X509RevocationMode revocationMode)
+    {
+        var options = NewOptions();
+        options.Tls = new TlsOptions { RevocationMode = revocationMode };
+
+        var sslOptions = HandlerFrom(options).SslOptions;
+
+        sslOptions.CertificateChainPolicy.Should().BeNull();
+        sslOptions.CertificateRevocationCheckMode.Should().Be(revocationMode);
+    }
+
+    [Fact]
+    public void BuildOptions_carries_the_RevocationMode_onto_the_chain_policy_when_a_certificate_authority_is_configured()
+    {
+        var options = NewOptions();
+        options.Tls = new TlsOptions
+        {
+            CertificateAuthorities = [_certificateAuthority],
+            RevocationMode = X509RevocationMode.Offline
+        };
+
+        HandlerFrom(options).SslOptions.CertificateChainPolicy!.RevocationMode
+            .Should().Be(X509RevocationMode.Offline);
+    }
+
     [Fact]
     public void BuildOptions_lets_a_ConfigureChannel_SslOptions_assignment_override_the_typed_Tls()
     {

@@ -14,8 +14,7 @@ sample references the **published NuGet surface**: the V2 API packages plus
 `Daml.Runtime` / `Daml.Ledger.Abstractions`. It is deliberately excluded from
 `Daml.Codegen.CSharp.slnx` and from central package management
 (`ManagePackageVersionsCentrally=false`) so the tool's own build never tries to
-restore not-yet-published packages, and so package versions can float on the
-release-time counter segment.
+restore not-yet-published packages.
 
 By default, `dotnet restore samples/TokenStandardV2` uses `NuGet.config` and
 resolves `Daml.*` / `Splice.*` from nuget.org like any other consumer — no
@@ -37,18 +36,20 @@ build would leave local packs permanently shadowing the real published packages
 for every other project on the machine. Keep the pin, and keep
 `.nuget-packages/` out of the feed.
 
-## Package version floats
+## Package versions
 
-The `Splice.*` references float `1.*-*` and the `Daml.*` references float
-`0.*-*` — the widest prerelease pattern within each package's current major —
-rather than pinning a specific minor/patch. Against the default
-`NuGet.config`, the float resolves the newest matching prerelease already
-published to nuget.org. Against `NuGet.local-feed.config`, CI packs the in-progress build into a
-private `local-feed`, and that config's
-package-source mapping resolves every `Splice.*` / `Daml.*` package **only**
-from that feed — so the float resolves whatever this repo just packed — which keeps the V2
-compile-gate stable across the repo's own version bumps instead of breaking
-each time `Directory.Build.props` moves to a new minor.
+A reader restoring the sample gets pinned versions. The `Daml.*` references take
+`$(DamlPackagesVersion)`, which defaults to the repository's `<Version>` from the root
+`Directory.Build.props`, so the sample follows each release without a manual step. The
+seven `Splice.*` references share `$(SplicePackagesVersion)`, the Splice API version
+currently published to nuget.org; Dependabot proposes each bump as one grouped pull request.
+
+CI overrides both properties with `-p:DamlPackagesVersion=0.*-*` and
+`-p:SplicePackagesVersion=1.*-*` when it restores against `NuGet.local-feed.config`. That
+config's package-source mapping resolves every `Splice.*` / `Daml.*` package **only** from the
+private `local-feed` CI packs from the in-progress build, so the float resolves whatever this
+repo just packed, which keeps the V2 compile-gate stable across the repo's own version bumps
+instead of breaking each time `Directory.Build.props` moves to a new minor.
 
 ## Why it references the whole V2 family
 
@@ -58,3 +59,7 @@ which its walkthrough does not directly exercise — so the compile-gate proves 
 whole family restores and composes together, not only the packages this sample
 touches. `splice-token-standard-utils` is deliberately absent: it emits no C#
 types and is not published as a package.
+
+## Trademarks
+
+Canton and Daml are registered trademarks of Digital Asset (Switzerland) GmbH. Digital Asset is not affiliated with, and has not sponsored or endorsed, this SDK.

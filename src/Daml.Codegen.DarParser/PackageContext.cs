@@ -22,7 +22,7 @@ internal sealed class PackageContext
     private readonly string _selfPackageId;
     private readonly List<DamlType?> _internedTypes = [];
     private readonly List<int> _internedTypeDepths = [];
-    private readonly List<HashSet<string>> _internedTypeDependencies = [];
+    private readonly Dictionary<int, NonSerializableType> _nonSerializablePoolEntries = [];
 
     public PackageContext(Package package, string selfPackageId = "")
     {
@@ -31,21 +31,24 @@ internal sealed class PackageContext
 
         foreach (var type in package.InternedTypes)
         {
+            DamlType? internedType;
+            int internedDepth;
             try
             {
                 var converted = ConvertTypeInternal(type, depth: 0);
-                _internedTypes.Add(AppliedTypeFolding.FoldSubexpression(converted.Type));
-                _internedTypeDepths.Add(converted.Depth);
+                internedType = AppliedTypeFolding.FoldSubexpression(converted.Type);
+                internedDepth = converted.Depth;
             }
-            catch (StructTypeSignal)
+            catch (NonSerializableTypeSignal signal)
             {
-                _internedTypes.Add(null);
-                _internedTypeDepths.Add(0);
+                internedType = null;
+                internedDepth = 0;
+                _nonSerializablePoolEntries[_internedTypes.Count] = signal.Kind;
             }
 
-            var dependencies = new HashSet<string>(StringComparer.Ordinal);
-            CollectTypeDependenciesInternal(type, dependencies, depth: 0);
-            _internedTypeDependencies.Add(dependencies);
+            ValidateTypeReferences(type);
+            _internedTypes.Add(internedType);
+            _internedTypeDepths.Add(internedDepth);
         }
     }
 
@@ -133,17 +136,18 @@ internal sealed class PackageContext
     /// over the finished conversion, with the catalog arity as the oracle — the raw
     /// conversion keeps every application generic and flattens curried <c>TApp</c> chains,
     /// so the fold runs once per complete type, composing across interned references whose
-    /// pool entries were folded eagerly at construction. A struct type fails
-    /// with <see cref="InvalidDataException"/> too: no serializable position can name one, so reading
-    /// it as <c>Unit</c> mints a binding the archive never declared. The interned-type pool is the
-    /// one place a struct is legal, so a pool entry holding one is accepted until a converted type
+    /// pool entries were folded eagerly at construction. A struct, a <c>forall</c> or a type
+    /// synonym application fails with <see cref="InvalidDataException"/> too: no serializable
+    /// position can name one, so erasing a <c>forall</c> to its body or reading a synonym as a
+    /// reference to a data type mints a binding the archive never declared. The interned-type pool is
+    /// the one place they are legal, so a pool entry holding one is accepted until a converted type
     /// position references it. The dependency walk stays lenient: a data type the conversion never
-    /// reaches, a non-serializable one say, may still reference a pooled struct, and its imports count.
+    /// reaches, a non-serializable one say, may still reference one of them in the pool, and its imports count.
     /// Module and type names resolve through <see cref="GetString"/> and
     /// <see cref="GetDottedName"/>, which fail on an out-of-range index the same way.
     /// </summary>
     public DamlType ConvertType(Type? type) =>
-        FailingOnStruct(() => AppliedTypeFolding.FoldComplete(ConvertTypeInternal(type, depth: 0).Type));
+        FailingOnNonSerializableType(() => AppliedTypeFolding.FoldComplete(ConvertTypeInternal(type, depth: 0).Type));
 
     /// <summary>
     /// Resolves an interned-type index to its converted model. An index pointing
@@ -156,49 +160,31 @@ internal sealed class PackageContext
         if (index < 0 || index >= _internedTypes.Count)
             throw InternedTypeIndexOutOfRange(index, _internedTypes.Count);
 
-        return _internedTypes[index] ?? throw StructTypeNotSupported();
+        return _internedTypes[index] ?? throw NonSerializableTypeNotSupported(_nonSerializablePoolEntries[index]);
     }
 
     /// <summary>
-    /// Collects into <paramref name="dependencies"/> the ids of the packages a
-    /// Daml-LF type expression imports. Shares <see cref="ConvertType"/>'s depth
-    /// bound: the walk is over the same untrusted tree, so a type nested past
-    /// <c>MaxTypeDepth</c> fails with <see cref="InvalidDataException"/> here too,
-    /// whatever order a caller runs its walks in. An interned type reference
-    /// contributes the imports of the pool entry it names: damlc emits type
-    /// positions as bare interned references, so a walk that stopped at the
-    /// reference would collect nothing at all. Shares the same fail-loud posture
-    /// too: an interned-type or package-import index out of range of its table, and
-    /// a type reference naming no package at all, or a type constructor or synonym
-    /// application carrying no reference at all, fail with
-    /// <see cref="InvalidDataException"/> rather than silently contributing no
-    /// dependency.
+    /// Walks a Daml-LF type expression and fails with <see cref="InvalidDataException"/> on a
+    /// malformed reference, without converting it. Shares <see cref="ConvertType"/>'s depth bound,
+    /// and follows an interned type reference into the pool entry it names, so a struct, <c>forall</c> or synonym type the
+    /// conversion refuses to hold is still checked all the way down. An interned-type or
+    /// package-import index out of range of its table, a type reference naming no package at all,
+    /// and a type constructor or synonym application carrying no reference at all are rejected.
     /// </summary>
-    public void CollectTypeDependencies(Type? type, ISet<string> dependencies) =>
-        CollectTypeDependenciesInternal(type, dependencies, depth: 0);
-
-    /// <summary>
-    /// Returns the package id a type constructor reference imports, or null when it
-    /// names this package. A reference that resolves to no package id at all fails
-    /// with <see cref="InvalidDataException"/> rather than being read as a value:
-    /// an import-table index that is negative or past the end of the table, an
-    /// import-table index in a package carrying no such table, and an out-of-range
-    /// interned-string index in the pre-import-table form all throw. So do the two
-    /// shapes that carry no package reference to resolve — an absent module or
-    /// package-id field, which in proto3 deserializes to null, and a package-id
-    /// field with no case set, which names neither this package nor an import.
-    /// Only <c>SelfPackageId</c> reads as null.
-    /// </summary>
-    public string? GetImportedPackageId(TypeConId typeConId) =>
-        GetImportedPackageId(typeConId.Module);
+    public void ValidateTypeReferences(Type? type) => ValidateTypeReferences(type, depth: 0);
 
     /// <summary>
     /// Returns the package id a type constructor reference names: the imported package's
-    /// id, or this package's own id when it names this package. Fails on the same
-    /// malformed references as <see cref="GetImportedPackageId(TypeConId)"/>.
+    /// id, or this package's own id when it names this package. A reference that resolves to
+    /// no package id at all fails with <see cref="InvalidDataException"/> rather than being
+    /// read as a value: an import-table index that is negative or past the end of the table,
+    /// an import-table index in a package carrying no such table, and an out-of-range
+    /// interned-string index in the pre-import-table form all throw. So do the two shapes
+    /// that carry no package reference to resolve: an absent module or package-id field,
+    /// which in proto3 deserializes to null, and a package-id field with no case set.
     /// </summary>
     public string GetReferencedPackageId(TypeConId typeConId) =>
-        GetImportedPackageId(typeConId) ?? _selfPackageId;
+        GetImportedPackageId(typeConId.Module) ?? _selfPackageId;
 
     /// <summary>
     /// Resolves an interned-expression index. Interned expressions appear in
@@ -252,7 +238,7 @@ internal sealed class PackageContext
         return null;
     }
 
-    private void CollectTypeDependenciesInternal(Type? type, ISet<string> dependencies, int depth)
+    private void ValidateTypeReferences(Type? type, int depth)
     {
         ThrowIfTypeTooDeep(depth);
 
@@ -260,82 +246,67 @@ internal sealed class PackageContext
 
         switch (type.SumCase)
         {
-            case Com.DigitalAsset.Daml.Lf.Archive.DamlLf2.Type.SumOneofCase.Con:
-                AddImportedPackageId((type.Con.Tycon ?? throw TypeConstructorReferenceAbsent()).Module, dependencies);
+            case Type.SumOneofCase.Con:
+                GetImportedPackageId((type.Con.Tycon ?? throw TypeConstructorReferenceAbsent()).Module);
                 foreach (var arg in type.Con.Args)
                 {
-                    CollectTypeDependenciesInternal(arg, dependencies, depth + 1);
+                    ValidateTypeReferences(arg, depth + 1);
                 }
                 break;
 
-            case Com.DigitalAsset.Daml.Lf.Archive.DamlLf2.Type.SumOneofCase.Syn:
-                AddImportedPackageId((type.Syn.Tysyn ?? throw TypeSynonymReferenceAbsent()).Module, dependencies);
+            case Type.SumOneofCase.Syn:
+                GetImportedPackageId((type.Syn.Tysyn ?? throw TypeSynonymReferenceAbsent()).Module);
                 foreach (var arg in type.Syn.Args)
                 {
-                    CollectTypeDependenciesInternal(arg, dependencies, depth + 1);
+                    ValidateTypeReferences(arg, depth + 1);
                 }
                 break;
 
-            case Com.DigitalAsset.Daml.Lf.Archive.DamlLf2.Type.SumOneofCase.Builtin:
+            case Type.SumOneofCase.Builtin:
                 foreach (var arg in type.Builtin.Args)
                 {
-                    CollectTypeDependenciesInternal(arg, dependencies, depth + 1);
+                    ValidateTypeReferences(arg, depth + 1);
                 }
                 break;
 
-            case Com.DigitalAsset.Daml.Lf.Archive.DamlLf2.Type.SumOneofCase.Var:
+            case Type.SumOneofCase.Var:
                 foreach (var arg in type.Var.Args)
                 {
-                    CollectTypeDependenciesInternal(arg, dependencies, depth + 1);
+                    ValidateTypeReferences(arg, depth + 1);
                 }
                 break;
 
-            case Com.DigitalAsset.Daml.Lf.Archive.DamlLf2.Type.SumOneofCase.Forall:
-                CollectTypeDependenciesInternal(type.Forall.Body, dependencies, depth + 1);
+            case Type.SumOneofCase.Forall:
+                ValidateTypeReferences(type.Forall.Body, depth + 1);
                 break;
 
-            case Com.DigitalAsset.Daml.Lf.Archive.DamlLf2.Type.SumOneofCase.Tapp:
-                CollectTypeDependenciesInternal(type.Tapp.Lhs, dependencies, depth + 1);
-                CollectTypeDependenciesInternal(type.Tapp.Rhs, dependencies, depth + 1);
+            case Type.SumOneofCase.Tapp:
+                ValidateTypeReferences(type.Tapp.Lhs, depth + 1);
+                ValidateTypeReferences(type.Tapp.Rhs, depth + 1);
                 break;
 
-            case Com.DigitalAsset.Daml.Lf.Archive.DamlLf2.Type.SumOneofCase.Struct:
+            case Type.SumOneofCase.Struct:
                 foreach (var field in type.Struct.Fields)
                 {
-                    CollectTypeDependenciesInternal(field.Type, dependencies, depth + 1);
+                    ValidateTypeReferences(field.Type, depth + 1);
                 }
                 break;
 
-            case Com.DigitalAsset.Daml.Lf.Archive.DamlLf2.Type.SumOneofCase.InternedType:
-                CollectInternedTypeDependencies(type.InternedType, dependencies, depth);
+            case Type.SumOneofCase.InternedType:
+                if (type.InternedType < 0 || type.InternedType >= _internedTypeDepths.Count)
+                    throw InternedTypeIndexOutOfRange(type.InternedType, _internedTypeDepths.Count);
+
+                ThrowIfTypeTooDeep(depth + _internedTypeDepths[type.InternedType]);
                 break;
 
-            case Com.DigitalAsset.Daml.Lf.Archive.DamlLf2.Type.SumOneofCase.Nat:
-            case Com.DigitalAsset.Daml.Lf.Archive.DamlLf2.Type.SumOneofCase.None:
+            case Type.SumOneofCase.Nat:
+            case Type.SumOneofCase.None:
                 break;
 
             default:
                 throw new NotSupportedException(
-                    $"Daml-LF Type sum case '{type.SumCase}' is unknown to the dependency walk. " +
-                    "Update PackageContext.CollectTypeDependenciesInternal to walk it, or to state that it carries none.");
-        }
-    }
-
-    private void CollectInternedTypeDependencies(int index, ISet<string> dependencies, int depth)
-    {
-        if (index < 0 || index >= _internedTypeDependencies.Count)
-            throw InternedTypeIndexOutOfRange(index, _internedTypeDependencies.Count);
-
-        ThrowIfTypeTooDeep(depth + _internedTypeDepths[index]);
-        dependencies.UnionWith(_internedTypeDependencies[index]);
-    }
-
-    private void AddImportedPackageId(ModuleId? module, ISet<string> dependencies)
-    {
-        var importedPackageId = GetImportedPackageId(module);
-        if (!string.IsNullOrEmpty(importedPackageId))
-        {
-            dependencies.Add(importedPackageId);
+                    $"Daml-LF Type sum case '{type.SumCase}' is unknown to the reference walk. " +
+                    "Update PackageContext.ValidateTypeReferences to walk it, or to state that it carries none.");
         }
     }
 
@@ -410,11 +381,11 @@ internal sealed class PackageContext
             Com.DigitalAsset.Daml.Lf.Archive.DamlLf2.Type.SumOneofCase.Var => ConvertTypeVarInternal(type.Var, depth),
             Com.DigitalAsset.Daml.Lf.Archive.DamlLf2.Type.SumOneofCase.Con => ConvertTypeConInternal(type.Con, depth),
             Com.DigitalAsset.Daml.Lf.Archive.DamlLf2.Type.SumOneofCase.Builtin => ConvertTypeBuiltinInternal(type.Builtin, depth),
-            Com.DigitalAsset.Daml.Lf.Archive.DamlLf2.Type.SumOneofCase.Forall => ConvertTypeInternal(type.Forall.Body, depth + 1),
+            Com.DigitalAsset.Daml.Lf.Archive.DamlLf2.Type.SumOneofCase.Forall => throw RefusalAfterValidating(type, depth, NonSerializableType.Forall),
             Com.DigitalAsset.Daml.Lf.Archive.DamlLf2.Type.SumOneofCase.Nat => Leaf(new DamlTypeVar(type.Nat.ToString(CultureInfo.InvariantCulture))),
-            Com.DigitalAsset.Daml.Lf.Archive.DamlLf2.Type.SumOneofCase.Syn => ConvertTypeSynInternal(type.Syn, depth),
+            Com.DigitalAsset.Daml.Lf.Archive.DamlLf2.Type.SumOneofCase.Syn => throw RefusalAfterValidating(type, depth, NonSerializableType.Syn),
             Com.DigitalAsset.Daml.Lf.Archive.DamlLf2.Type.SumOneofCase.Tapp => ConvertTypeTAppInternal(type.Tapp, depth),
-            Com.DigitalAsset.Daml.Lf.Archive.DamlLf2.Type.SumOneofCase.Struct => throw new StructTypeSignal(),
+            Com.DigitalAsset.Daml.Lf.Archive.DamlLf2.Type.SumOneofCase.Struct => throw new NonSerializableTypeSignal(NonSerializableType.Struct),
             Com.DigitalAsset.Daml.Lf.Archive.DamlLf2.Type.SumOneofCase.None => throw TypeSumCaseUnset(),
             _ => throw new NotSupportedException(
                 $"Daml-LF Type sum case '{type.SumCase}' is unknown and has no C# mapping. " +
@@ -427,7 +398,7 @@ internal sealed class PackageContext
         if (index < 0 || index >= _internedTypes.Count)
             throw InternedTypeIndexOutOfRange(index, _internedTypes.Count);
 
-        var internedType = _internedTypes[index] ?? throw new StructTypeSignal();
+        var internedType = _internedTypes[index] ?? throw new NonSerializableTypeSignal(_nonSerializablePoolEntries[index]);
         var internedDepth = _internedTypeDepths[index];
         ThrowIfTypeTooDeep(depth + internedDepth);
         return new ConvertedType(internedType, internedDepth);
@@ -457,18 +428,10 @@ internal sealed class PackageContext
         return Applied(typeRef, args);
     }
 
-    private ConvertedType ConvertTypeSynInternal(Com.DigitalAsset.Daml.Lf.Archive.DamlLf2.Type.Types.Syn typeSyn, int depth)
+    private NonSerializableTypeSignal RefusalAfterValidating(Type type, int depth, NonSerializableType kind)
     {
-        var tysyn = typeSyn.Tysyn ?? throw TypeSynonymReferenceAbsent();
-        var packageId = GetImportedPackageId(tysyn.Module) ?? _selfPackageId;
-        var moduleName = GetDottedName(tysyn.Module.ModuleNameInternedDname);
-        var typeName = GetDottedName(tysyn.NameInternedDname);
-
-        var typeRef = new DamlTypeRef(packageId, moduleName, typeName);
-
-        if (typeSyn.Args.Count <= 0) return Leaf(typeRef);
-        var args = typeSyn.Args.Select(arg => ConvertTypeInternal(arg, depth + 1)).ToList();
-        return Applied(typeRef, args);
+        ValidateTypeReferences(type, depth);
+        return new NonSerializableTypeSignal(kind);
     }
 
     private ConvertedType ConvertTypeTAppInternal(Com.DigitalAsset.Daml.Lf.Archive.DamlLf2.Type.Types.TApp tApp, int depth)
@@ -548,20 +511,34 @@ internal sealed class PackageContext
 
     private readonly record struct ConvertedType(DamlType Type, int Depth);
 
-    private sealed class StructTypeSignal : Exception;
+    private enum NonSerializableType { Struct, Forall, Syn }
 
-    private static T FailingOnStruct<T>(Func<T> conversion)
+    private sealed class NonSerializableTypeSignal(NonSerializableType kind) : Exception
+    {
+        public NonSerializableType Kind { get; } = kind;
+    }
+
+    private static T FailingOnNonSerializableType<T>(Func<T> conversion)
     {
         try
         {
             return conversion();
         }
-        catch (StructTypeSignal)
+        catch (NonSerializableTypeSignal signal)
         {
-            throw StructTypeNotSupported();
+            throw NonSerializableTypeNotSupported(signal.Kind);
         }
     }
 
-    private static InvalidDataException StructTypeNotSupported() =>
-        new("Daml-LF struct type is not supported in a field, parameter or argument position: only the interned-type pool may carry one, and nothing may reference it. The archive is malformed.");
+    private static InvalidDataException NonSerializableTypeNotSupported(NonSerializableType kind)
+    {
+        var description = kind switch
+        {
+            NonSerializableType.Struct => "struct type",
+            NonSerializableType.Forall => "forall type",
+            _ => "type synonym",
+        };
+        return new InvalidDataException(
+            $"Daml-LF {description} is not supported in a field, parameter or argument position: only the interned-type pool may carry one, and nothing may reference it. The archive is malformed.");
+    }
 }

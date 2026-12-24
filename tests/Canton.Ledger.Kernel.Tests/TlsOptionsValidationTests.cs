@@ -28,6 +28,60 @@ public sealed class TlsOptionsValidationTests : IDisposable
     }
 
     [Fact]
+    public void UseOperatingSystemTrust_is_false_by_default()
+    {
+        new TlsOptions().UseOperatingSystemTrust.Should().BeFalse();
+    }
+
+    [Fact]
+    public void UseOperatingSystemTrust_alone_makes_IsConfigured_true_and_passes_validation()
+    {
+        var options = new TlsOptions { UseOperatingSystemTrust = true };
+
+        options.IsConfigured.Should().BeTrue();
+        Validate(options).Should().BeEmpty();
+    }
+
+    [Fact]
+    public void UseOperatingSystemTrust_is_rejected_alongside_a_certificate_authority_bundle()
+    {
+        var results = Validate(new TlsOptions
+        {
+            UseOperatingSystemTrust = true,
+            CertificateAuthorityBundlePemPath = "/etc/canton/ca.pem"
+        });
+
+        results.Should().ContainSingle().Which.ErrorMessage.Should().Be(
+            "TlsOptions.UseOperatingSystemTrust contradicts a certificate authority source, which "
+            + "replaces the operating system trust store; remove it or remove "
+            + "CertificateAuthorityBundlePemPath and CertificateAuthorities.");
+    }
+
+    [Fact]
+    public void UseOperatingSystemTrust_is_rejected_alongside_loaded_certificate_authorities()
+    {
+        var results = Validate(new TlsOptions
+        {
+            UseOperatingSystemTrust = true,
+            CertificateAuthorities = [_material.CreateCertificateAuthority("root")]
+        });
+
+        results.Should().ContainSingle()
+            .Which.MemberNames.Should().Contain("UseOperatingSystemTrust");
+    }
+
+    [Fact]
+    public void UseOperatingSystemTrust_passes_validation_alongside_a_client_certificate_and_a_revocation_mode()
+    {
+        Validate(new TlsOptions
+        {
+            UseOperatingSystemTrust = true,
+            ClientCertificatePemPath = "/etc/canton/client.crt",
+            RevocationMode = X509RevocationMode.Online
+        }).Should().BeEmpty();
+    }
+
+    [Fact]
     public void IsConfigured_is_false_by_default()
     {
         new TlsOptions().IsConfigured.Should().BeFalse();
@@ -59,13 +113,13 @@ public sealed class TlsOptionsValidationTests : IDisposable
             .IsConfigured.Should().BeFalse();
     }
 
-    [Fact]
-    public void RevocationMode_is_rejected_without_a_certificate_authority_source()
+    [Theory]
+    [InlineData(X509RevocationMode.Online)]
+    [InlineData(X509RevocationMode.Offline)]
+    public void RevocationMode_passes_validation_without_a_certificate_authority_source(
+        X509RevocationMode revocationMode)
     {
-        var results = Validate(new TlsOptions { RevocationMode = X509RevocationMode.Online });
-
-        results.Should().ContainSingle()
-            .Which.MemberNames.Should().Contain(nameof(TlsOptions.RevocationMode));
+        Validate(new TlsOptions { RevocationMode = revocationMode }).Should().BeEmpty();
     }
 
     [Fact]

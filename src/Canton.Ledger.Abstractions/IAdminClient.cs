@@ -166,6 +166,12 @@ public interface IAdminClient
     /// Lists all known parties.
     /// Transparently follows server pagination and returns the complete result set.
     /// </summary>
+    /// <exception cref="Daml.Ledger.Abstractions.LedgerOperationException">
+    /// The pages of the call together exceed the transport's per-response cap
+    /// (<c>MaxMessageSize</c> over gRPC, <c>MaxResponseBodyBytes</c> over JSON), the participant
+    /// returned a page token it had already returned, or the listing was still unfinished after
+    /// 10,000 pages. The status is <c>UndecodableBody</c> and the commit state <c>NotCommitted</c>.
+    /// </exception>
     /// <param name="cancellationToken">Cancellation token.</param>
     Task<IReadOnlyList<PartyDetails>> ListKnownPartiesAsync(
         CancellationToken cancellationToken = default);
@@ -235,6 +241,12 @@ public interface IAdminClient
     /// Lists all users.
     /// Transparently follows server pagination and returns the complete result set.
     /// </summary>
+    /// <exception cref="Daml.Ledger.Abstractions.LedgerOperationException">
+    /// The pages of the call together exceed the transport's per-response cap
+    /// (<c>MaxMessageSize</c> over gRPC, <c>MaxResponseBodyBytes</c> over JSON), the participant
+    /// returned a page token it had already returned, or the listing was still unfinished after
+    /// 10,000 pages. The status is <c>UndecodableBody</c> and the commit state <c>NotCommitted</c>.
+    /// </exception>
     /// <param name="cancellationToken">Cancellation token.</param>
     Task<IReadOnlyList<UserDetails>> ListUsersAsync(
         CancellationToken cancellationToken = default);
@@ -282,6 +294,12 @@ public interface IAdminClient
     /// Lists the packages vetted on the participant's connected synchronizers.
     /// Transparently follows server pagination and returns the complete result set.
     /// </summary>
+    /// <exception cref="Daml.Ledger.Abstractions.LedgerOperationException">
+    /// The pages of the call together exceed the transport's per-response cap
+    /// (<c>MaxMessageSize</c> over gRPC, <c>MaxResponseBodyBytes</c> over JSON), the participant
+    /// returned a page token it had already returned, or the listing was still unfinished after
+    /// 10,000 pages. The status is <c>UndecodableBody</c> and the commit state <c>NotCommitted</c>.
+    /// </exception>
     /// <param name="packageNamePrefixes">
     /// Optional package name prefixes to filter by; a vetted package matches when its name
     /// starts with at least one prefix. Null or empty returns all vetted packages.

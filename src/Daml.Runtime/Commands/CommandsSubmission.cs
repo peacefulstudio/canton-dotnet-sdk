@@ -42,12 +42,11 @@ public sealed record CommandsSubmission(
     IReadOnlyList<DisclosedContract>? DisclosedContracts = null,
     MinLedgerTime? MinLedgerTime = null)
 {
-    private readonly IReadOnlyList<ICommand> _commands =
-        EventCollections.Copy(Commands, nameof(Commands));
+    private readonly IReadOnlyList<ICommand> _commands = NonEmpty(Commands, nameof(Commands));
 
-    private readonly IReadOnlyList<Party>? _actAs = CopiedOrNull(ActAs, nameof(ActAs));
+    private readonly IReadOnlyList<Party>? _actAs = ActingParties(ActAs, nameof(ActAs));
 
-    private readonly IReadOnlyList<Party>? _readAs = CopiedOrNull(ReadAs, nameof(ReadAs));
+    private readonly IReadOnlyList<Party>? _readAs = InitializedParties(ReadAs, nameof(ReadAs));
 
     private readonly IReadOnlyList<DisclosedContract>? _disclosedContracts =
         CopiedOrNull(DisclosedContracts, nameof(DisclosedContracts));
@@ -64,10 +63,11 @@ public sealed record CommandsSubmission(
     /// code afterwards.
     /// </summary>
     /// <exception cref="ArgumentNullException">The supplied list is <c>null</c>.</exception>
+    /// <exception cref="ArgumentException">The supplied list is empty.</exception>
     public IReadOnlyList<ICommand> Commands
     {
         get => _commands;
-        init => _commands = EventCollections.Copy(value, nameof(Commands));
+        init => _commands = NonEmpty(value, nameof(Commands));
     }
 
     /// <summary>
@@ -75,20 +75,24 @@ public sealed record CommandsSubmission(
     /// which is not the same as carrying an empty set. Copied on the same terms as
     /// <see cref="Commands"/>.
     /// </summary>
+    /// <exception cref="ArgumentException">
+    /// The supplied list is empty or holds a <c>default(Party)</c>.
+    /// </exception>
     public IReadOnlyList<Party>? ActAs
     {
         get => _actAs;
-        init => _actAs = CopiedOrNull(value, nameof(ActAs));
+        init => _actAs = ActingParties(value, nameof(ActAs));
     }
 
     /// <summary>
     /// Parties whose contracts are visible, or <c>null</c> when the submission carries none.
     /// Copied on the same terms as <see cref="Commands"/>.
     /// </summary>
+    /// <exception cref="ArgumentException">The supplied list holds a <c>default(Party)</c>.</exception>
     public IReadOnlyList<Party>? ReadAs
     {
         get => _readAs;
-        init => _readAs = CopiedOrNull(value, nameof(ReadAs));
+        init => _readAs = InitializedParties(value, nameof(ReadAs));
     }
 
     /// <summary>
@@ -350,6 +354,30 @@ public sealed record CommandsSubmission(
         var copy = CopiedOrNull(packageIds, parameterName);
         return copy is not null && copy.Any(string.IsNullOrWhiteSpace)
             ? throw new ArgumentException("A package id must not be null, empty or whitespace.", parameterName)
+            : copy;
+    }
+
+    private static IReadOnlyList<ICommand> NonEmpty(IReadOnlyList<ICommand> commands, string parameterName)
+    {
+        var copy = EventCollections.Copy(commands, parameterName);
+        return copy.Count == 0
+            ? throw new ArgumentException("A submission must carry at least one command.", parameterName)
+            : copy;
+    }
+
+    private static IReadOnlyList<Party>? ActingParties(IReadOnlyList<Party>? parties, string parameterName)
+    {
+        var copy = InitializedParties(parties, parameterName);
+        return copy is { Count: 0 }
+            ? throw new ArgumentException("A submission must act as at least one party.", parameterName)
+            : copy;
+    }
+
+    private static IReadOnlyList<Party>? InitializedParties(IReadOnlyList<Party>? parties, string parameterName)
+    {
+        var copy = CopiedOrNull(parties, parameterName);
+        return copy is not null && copy.Any(party => party == default)
+            ? throw new ArgumentException("A party must not be a default (uninitialized) Party.", parameterName)
             : copy;
     }
 

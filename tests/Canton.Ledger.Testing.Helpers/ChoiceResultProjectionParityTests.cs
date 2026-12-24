@@ -167,46 +167,46 @@ public abstract class ChoiceResultProjectionParityTests
     {
         var transaction = Exercised(Event(PartyReturningChoice, new DamlParty(ReturnedParty), contractId: "00other"));
 
-        var act = () => ProjectChoiceResult<Party>(transaction, Command(PartyReturningChoice));
+        var handBuilt = ProjectChoiceResult<Party>(transaction, Command(PartyReturningChoice));
 
-        act.Should().Throw<InvalidOperationException>().Which.Message.Should().StartWith(NoExercisedEventMessage);
-        ShouldThrowNoExercisedEvent(() => Generated(transaction, PartyReturningChoice, PartyDecoder));
+        ShouldReportNoExercisedEvent(handBuilt);
+        ShouldReportNoExercisedEvent(Generated(transaction, PartyReturningChoice, PartyDecoder));
     }
 
     [Fact]
-    public void ProjectChoiceResult_throws_when_the_transaction_carries_no_exercised_event()
+    public void ProjectChoiceResult_reports_CommittedUndecodable_when_the_transaction_carries_no_exercised_event()
     {
         var transaction = Exercised();
 
-        var act = () => ProjectChoiceResult<Party>(transaction, Command(PartyReturningChoice));
+        var handBuilt = ProjectChoiceResult<Party>(transaction, Command(PartyReturningChoice));
 
-        act.Should().Throw<InvalidOperationException>().Which.Message.Should().StartWith(NoExercisedEventMessage);
-        ShouldThrowNoExercisedEvent(() => Generated(transaction, PartyReturningChoice, PartyDecoder));
+        ShouldReportNoExercisedEvent(handBuilt);
+        ShouldReportNoExercisedEvent(Generated(transaction, PartyReturningChoice, PartyDecoder));
     }
 
     [Fact]
-    public void ProjectChoiceResult_throws_when_only_another_choice_was_exercised_on_the_target_contract()
+    public void ProjectChoiceResult_reports_CommittedUndecodable_when_only_another_choice_was_exercised_on_the_target_contract()
     {
         var transaction = Exercised(NullDecodingChoice, DamlUnit.Instance);
 
-        var act = () => ProjectChoiceResult<Party>(transaction, Command(PartyReturningChoice));
+        var handBuilt = ProjectChoiceResult<Party>(transaction, Command(PartyReturningChoice));
 
-        act.Should().Throw<InvalidOperationException>().Which.Message.Should().StartWith(NoExercisedEventMessage);
-        ShouldThrowNoExercisedEvent(() => Generated(transaction, PartyReturningChoice, PartyDecoder));
+        ShouldReportNoExercisedEvent(handBuilt);
+        ShouldReportNoExercisedEvent(Generated(transaction, PartyReturningChoice, PartyDecoder));
     }
 
     [Fact]
-    public void ProjectChoiceResult_throws_when_the_target_contract_was_exercised_on_another_template()
+    public void ProjectChoiceResult_reports_CommittedUndecodable_when_the_target_contract_was_exercised_on_another_template()
     {
         var transaction = Exercised(Event(
             PartyReturningChoice,
             new DamlParty(ReturnedParty),
             template: new RuntimeIdentifier("tmpl-pkg", "Sample.Token", "Other")));
 
-        var act = () => ProjectChoiceResult<Party>(transaction, Command(PartyReturningChoice));
+        var handBuilt = ProjectChoiceResult<Party>(transaction, Command(PartyReturningChoice));
 
-        act.Should().Throw<InvalidOperationException>().Which.Message.Should().StartWith(NoExercisedEventMessage);
-        ShouldThrowNoExercisedEvent(() => Generated(transaction, PartyReturningChoice, PartyDecoder));
+        ShouldReportNoExercisedEvent(handBuilt);
+        ShouldReportNoExercisedEvent(Generated(transaction, PartyReturningChoice, PartyDecoder));
     }
 
     [Fact]
@@ -378,13 +378,10 @@ public abstract class ChoiceResultProjectionParityTests
     {
         var transaction = WithoutUpdateId(Exercised());
 
-        var act = () => ProjectChoiceResult<Party>(transaction, Command(PartyReturningChoice));
+        var handBuilt = ProjectChoiceResult<Party>(transaction, Command(PartyReturningChoice));
 
-        act.Should().Throw<InvalidOperationException>().Which.Message.Should().StartWith(
-            "Submission succeeded but no 'GetOwner' exercise on contract '00holding' was recorded on a transaction that declares no update id.");
-        ((Action)(() => Generated(transaction, PartyReturningChoice, PartyDecoder)))
-            .Should().Throw<InvalidOperationException>().Which.Message.Should().StartWith(
-                "Submission succeeded but no 'GetOwner' exercise on contract '00holding' was recorded on a transaction that declares no update id.");
+        ShouldReportNoExercisedEventWithoutUpdateId(handBuilt);
+        ShouldReportNoExercisedEventWithoutUpdateId(Generated(transaction, PartyReturningChoice, PartyDecoder));
     }
 
     [Fact]
@@ -933,8 +930,20 @@ public abstract class ChoiceResultProjectionParityTests
             value,
             inner => Optional<string>.FromChainValue(inner, carried => carried.As<DamlText>().Value));
 
-    private static void ShouldThrowNoExercisedEvent(Action generatedPath) =>
-        generatedPath.Should().Throw<InvalidOperationException>().Which.Message.Should().StartWith(NoExercisedEventMessage);
+    private static void ShouldReportNoExercisedEvent(ExerciseOutcome<Party> outcome)
+    {
+        var undecodable = outcome.Should().BeOfType<ExerciseOutcome<Party>.CommittedUndecodable>().Subject;
+        undecodable.UpdateId.Should().Be("upd-1");
+        undecodable.Message.Should().StartWith(NoExercisedEventMessage);
+    }
+
+    private static void ShouldReportNoExercisedEventWithoutUpdateId(ExerciseOutcome<Party> outcome)
+    {
+        var undecodable = outcome.Should().BeOfType<ExerciseOutcome<Party>.CommittedUndecodable>().Subject;
+        undecodable.UpdateId.Should().BeNull();
+        undecodable.Message.Should().StartWith(
+            "Submission succeeded but no 'GetOwner' exercise on contract '00holding' was recorded on a transaction that declares no update id.");
+    }
 
     private static ExerciseCommand Command(ChoiceName choice, RuntimeIdentifier? exercisedOn = null) =>
         new(exercisedOn ?? HoldingTemplateId, new ContractId<HoldingOwner>(TargetContractId), choice, DamlUnit.Instance)

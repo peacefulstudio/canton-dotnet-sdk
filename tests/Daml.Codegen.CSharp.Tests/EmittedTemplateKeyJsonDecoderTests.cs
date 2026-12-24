@@ -26,7 +26,6 @@ public class EmittedTemplateKeyJsonDecoderTests
         Version = new Version(0, 0, 0),
         LfVersion = "2.1",
         Modules = [],
-        DependencyReferences = [],
     };
 
     private static readonly IReadOnlyList<GeneratedFile> Files = Generate();

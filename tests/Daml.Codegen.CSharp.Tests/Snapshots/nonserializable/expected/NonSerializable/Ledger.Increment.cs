@@ -14,6 +14,7 @@ public sealed partial record Ledger
     /// <summary>
     /// Choice argument type for Increment.
     /// </summary>
+    [global::Daml.Runtime.Data.DamlEntityAttribute(global::NonSerializable.DamlPackage.Id, "NonSerializable", "Increment")]
     public sealed record Increment : global::Daml.Runtime.Data.IDamlRecord<Increment>
     {
         /// <summary>Converts this value to a DamlRecord.</summary>

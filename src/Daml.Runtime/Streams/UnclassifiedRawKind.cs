@@ -13,11 +13,18 @@ internal static class UnclassifiedRawKind
         UnclassifiedKind kind,
         string? rawKind,
         string subject,
+        string kindParameterName,
         string rawKindParameterName) =>
         (kind, rawKind) switch
         {
+            _ when !Enum.IsDefined(kind) => throw new ArgumentException(
+                $"An Unclassified {subject} must carry a defined UnclassifiedKind; {(int)kind} is not one.",
+                kindParameterName),
             (UnclassifiedKind.Unknown, null) => throw new ArgumentException(
                 $"An Unclassified {subject} with Kind Unknown must carry the transport's raw descriptor in RawKind.",
+                rawKindParameterName),
+            (UnclassifiedKind.Unknown, var blank) when string.IsNullOrWhiteSpace(blank) => throw new ArgumentException(
+                $"An Unclassified {subject} with Kind Unknown must carry the transport's raw descriptor in RawKind; a blank one names nothing.",
                 rawKindParameterName),
             (not UnclassifiedKind.Unknown, not null) => throw new ArgumentException(
                 $"An Unclassified {subject} with the enumerated Kind '{kind}' must not carry a RawKind; RawKind is populated only for Unknown.",

@@ -607,6 +607,281 @@ public abstract class ContractStreamProjectorParityTests
         unclassified.Offset.Should().Be(LedgerOffset.At(TransactionEventScenario.TransactionOffset));
     }
 
+    public static TheoryData<TransactionEventShape, BlankIdentifierComponent> BlankTransactionEventIdentifiers() => new()
+    {
+        { TransactionEventShape.Created, BlankIdentifierComponent.TemplatePackageId },
+        { TransactionEventShape.Created, BlankIdentifierComponent.TemplateModuleName },
+        { TransactionEventShape.Created, BlankIdentifierComponent.TemplateEntityName },
+        { TransactionEventShape.Created, BlankIdentifierComponent.InterfaceViewPackageId },
+        { TransactionEventShape.Archived, BlankIdentifierComponent.TemplatePackageId },
+        { TransactionEventShape.Archived, BlankIdentifierComponent.TemplateModuleName },
+        { TransactionEventShape.Archived, BlankIdentifierComponent.TemplateEntityName },
+        { TransactionEventShape.Archived, BlankIdentifierComponent.ImplementedInterfacePackageId },
+        { TransactionEventShape.Exercised, BlankIdentifierComponent.TemplatePackageId },
+        { TransactionEventShape.Exercised, BlankIdentifierComponent.TemplateModuleName },
+        { TransactionEventShape.Exercised, BlankIdentifierComponent.TemplateEntityName },
+        { TransactionEventShape.Exercised, BlankIdentifierComponent.ImplementedInterfacePackageId },
+        { TransactionEventShape.Exercised, BlankIdentifierComponent.ExercisedInterfacePackageId },
+    };
+
+    [Theory]
+    [MemberData(nameof(BlankTransactionEventIdentifiers))]
+    public async Task ProjectTransactionEvents_surfaces_an_event_carrying_a_blank_identifier_component_as_Unclassified_DecodeFailure_and_carries_on(
+        TransactionEventShape shape, BlankIdentifierComponent blank)
+    {
+        var projected = await ProjectTransactionEventsAsync(new TransactionEventScenario
+        {
+            Event = shape,
+            BlankComponent = blank,
+            InterfaceView = InterfaceViewRendering.Computed,
+            ImplementsSubscribedInterface = true,
+            FollowedByMatchingCreated = true,
+        });
+
+        projected.Should().HaveCount(2);
+        var unclassified = ShouldBeUnclassified(projected[0]);
+        unclassified.Kind.Should().Be(UnclassifiedKind.DecodeFailure);
+        unclassified.Offset.Should().Be(LedgerOffset.At(70L));
+        unclassified.ContractId.Should().Be("00holding");
+        projected[1].Should().BeOfType<ContractStreamEvent<TemplateMarker>.Created>();
+    }
+
+    public static TheoryData<TransactionEventShape, InterfaceViewRendering, BlankIdentifierComponent> BlankInterfaceTransactionEventIdentifiers()
+    {
+        var data = new TheoryData<TransactionEventShape, InterfaceViewRendering, BlankIdentifierComponent>();
+        foreach (var view in Enum.GetValues<InterfaceViewRendering>())
+        {
+            data.Add(TransactionEventShape.Created, view, BlankIdentifierComponent.TemplatePackageId);
+            data.Add(TransactionEventShape.Created, view, BlankIdentifierComponent.TemplateModuleName);
+            if (view != InterfaceViewRendering.None)
+            {
+                data.Add(TransactionEventShape.Created, view, BlankIdentifierComponent.InterfaceViewPackageId);
+            }
+        }
+        data.Add(TransactionEventShape.Archived, InterfaceViewRendering.None, BlankIdentifierComponent.TemplatePackageId);
+        data.Add(TransactionEventShape.Archived, InterfaceViewRendering.None, BlankIdentifierComponent.ImplementedInterfacePackageId);
+        data.Add(TransactionEventShape.Exercised, InterfaceViewRendering.None, BlankIdentifierComponent.TemplatePackageId);
+        data.Add(TransactionEventShape.Exercised, InterfaceViewRendering.None, BlankIdentifierComponent.ImplementedInterfacePackageId);
+        data.Add(TransactionEventShape.Exercised, InterfaceViewRendering.None, BlankIdentifierComponent.ExercisedInterfacePackageId);
+        return data;
+    }
+
+    [Theory]
+    [MemberData(nameof(BlankInterfaceTransactionEventIdentifiers))]
+    public async Task ProjectTransactionEventsAsInterface_surfaces_an_event_carrying_a_blank_identifier_component_as_Unclassified_DecodeFailure_whatever_its_view(
+        TransactionEventShape shape, InterfaceViewRendering interfaceView, BlankIdentifierComponent blank)
+    {
+        var projected = await ProjectOnlyInterfaceTransactionEventAsync(new TransactionEventScenario
+        {
+            Event = shape,
+            BlankComponent = blank,
+            InterfaceView = interfaceView,
+            ImplementsSubscribedInterface = true,
+        });
+
+        var unclassified = ShouldBeUnclassifiedInterfaceEvent(projected);
+        unclassified.Kind.Should().Be(UnclassifiedKind.DecodeFailure);
+        unclassified.Offset.Should().Be(LedgerOffset.At(70L));
+        unclassified.ContractId.Should().Be("00holding");
+    }
+
+    public static TheoryData<ReassignmentEventShape, BlankIdentifierComponent> BlankReassignmentEventIdentifiers() => new()
+    {
+        { ReassignmentEventShape.Assigned, BlankIdentifierComponent.TemplatePackageId },
+        { ReassignmentEventShape.Assigned, BlankIdentifierComponent.TemplateModuleName },
+        { ReassignmentEventShape.Assigned, BlankIdentifierComponent.TemplateEntityName },
+        { ReassignmentEventShape.Assigned, BlankIdentifierComponent.InterfaceViewPackageId },
+        { ReassignmentEventShape.Unassigned, BlankIdentifierComponent.TemplatePackageId },
+        { ReassignmentEventShape.Unassigned, BlankIdentifierComponent.TemplateModuleName },
+        { ReassignmentEventShape.Unassigned, BlankIdentifierComponent.TemplateEntityName },
+    };
+
+    [Theory]
+    [MemberData(nameof(BlankReassignmentEventIdentifiers))]
+    public async Task ProjectReassignmentEvents_surfaces_an_event_carrying_a_blank_identifier_component_as_Unclassified_DecodeFailure_and_carries_on(
+        ReassignmentEventShape shape, BlankIdentifierComponent blank)
+    {
+        var projected = await ProjectReassignmentEventsAsync(new ReassignmentEventScenario
+        {
+            Event = shape,
+            BlankComponent = blank,
+            InterfaceView = InterfaceViewRendering.Computed,
+            FollowedByMatchingUnassigned = true,
+        });
+
+        projected.Should().HaveCount(2);
+        var unclassified = ShouldBeUnclassified(projected[0]);
+        unclassified.Kind.Should().Be(UnclassifiedKind.DecodeFailure);
+        unclassified.Offset.Should().Be(LedgerOffset.At(80L));
+        unclassified.ContractId.Should().Be("00holding");
+        projected[1].Should().BeOfType<ContractStreamEvent<TemplateMarker>.Unassigned>();
+    }
+
+    public static TheoryData<ReassignmentEventShape, InterfaceViewRendering, BlankIdentifierComponent> BlankInterfaceReassignmentEventIdentifiers()
+    {
+        var data = new TheoryData<ReassignmentEventShape, InterfaceViewRendering, BlankIdentifierComponent>();
+        foreach (var view in Enum.GetValues<InterfaceViewRendering>())
+        {
+            data.Add(ReassignmentEventShape.Assigned, view, BlankIdentifierComponent.TemplatePackageId);
+            if (view != InterfaceViewRendering.None)
+            {
+                data.Add(ReassignmentEventShape.Assigned, view, BlankIdentifierComponent.InterfaceViewPackageId);
+            }
+        }
+        data.Add(ReassignmentEventShape.Unassigned, InterfaceViewRendering.None, BlankIdentifierComponent.TemplatePackageId);
+        return data;
+    }
+
+    [Theory]
+    [MemberData(nameof(BlankInterfaceReassignmentEventIdentifiers))]
+    public async Task ProjectReassignmentEventsAsInterface_surfaces_an_event_carrying_a_blank_identifier_component_as_Unclassified_DecodeFailure_whatever_its_view(
+        ReassignmentEventShape shape, InterfaceViewRendering interfaceView, BlankIdentifierComponent blank)
+    {
+        var projected = await ProjectOnlyInterfaceReassignmentEventAsync(new ReassignmentEventScenario
+        {
+            Event = shape,
+            BlankComponent = blank,
+            InterfaceView = interfaceView,
+        });
+
+        var unclassified = ShouldBeUnclassifiedInterfaceEvent(projected);
+        unclassified.Kind.Should().Be(UnclassifiedKind.DecodeFailure);
+        unclassified.Offset.Should().Be(LedgerOffset.At(80L));
+        unclassified.ContractId.Should().Be("00holding");
+    }
+
+    public static TheoryData<ActiveContractEntry, BlankIdentifierComponent, bool> BlankActiveEntryIdentifiers()
+    {
+        var data = new TheoryData<ActiveContractEntry, BlankIdentifierComponent, bool>();
+        foreach (var entry in Enum.GetValues<ActiveContractEntry>())
+        {
+            foreach (var blank in new[]
+            {
+                BlankIdentifierComponent.TemplatePackageId,
+                BlankIdentifierComponent.TemplateModuleName,
+                BlankIdentifierComponent.TemplateEntityName,
+                BlankIdentifierComponent.InterfaceViewPackageId,
+            })
+            {
+                data.Add(entry, blank, false);
+                data.Add(entry, blank, true);
+            }
+        }
+        return data;
+    }
+
+    [Theory]
+    [MemberData(nameof(BlankActiveEntryIdentifiers))]
+    public async Task ProjectActiveContractEntry_surfaces_a_created_event_carrying_a_blank_identifier_component_as_Unclassified_DecodeFailure_with_or_without_a_contract_key(
+        ActiveContractEntry entry, BlankIdentifierComponent blank, bool includeContractKey)
+    {
+        var projected = await ProjectActiveContractEntryAsync(new ActiveContractScenario
+        {
+            Entry = entry,
+            BlankComponent = blank,
+            InterfaceView = InterfaceViewRendering.Computed,
+            IncludeContractKey = includeContractKey,
+        });
+
+        var unclassified = ShouldBeUnclassified(projected.Should().ContainSingle().Subject);
+        unclassified.Kind.Should().Be(UnclassifiedKind.DecodeFailure);
+        unclassified.Offset.Should().Be(LedgerOffset.At(42L));
+        unclassified.ContractId.Should().Be("00holding");
+    }
+
+    public static TheoryData<ActiveContractEntry, InterfaceViewRendering, BlankIdentifierComponent, bool> BlankInterfaceActiveEntryIdentifiers()
+    {
+        var data = new TheoryData<ActiveContractEntry, InterfaceViewRendering, BlankIdentifierComponent, bool>();
+        foreach (var entry in Enum.GetValues<ActiveContractEntry>())
+        {
+            foreach (var view in Enum.GetValues<InterfaceViewRendering>())
+            {
+                foreach (var includeContractKey in new[] { false, true })
+                {
+                    data.Add(entry, view, BlankIdentifierComponent.TemplatePackageId, includeContractKey);
+                    data.Add(entry, view, BlankIdentifierComponent.TemplateModuleName, includeContractKey);
+                    if (view != InterfaceViewRendering.None)
+                    {
+                        data.Add(entry, view, BlankIdentifierComponent.InterfaceViewPackageId, includeContractKey);
+                    }
+                }
+            }
+        }
+        return data;
+    }
+
+    [Theory]
+    [MemberData(nameof(BlankInterfaceActiveEntryIdentifiers))]
+    public async Task ProjectActiveContractEntryAsInterface_surfaces_a_created_event_carrying_a_blank_identifier_component_as_Unclassified_DecodeFailure_whatever_its_view(
+        ActiveContractEntry entry, InterfaceViewRendering interfaceView, BlankIdentifierComponent blank, bool includeContractKey)
+    {
+        var projected = await ProjectActiveContractEntryAsInterfaceAsync(new ActiveContractScenario
+        {
+            Entry = entry,
+            BlankComponent = blank,
+            InterfaceView = interfaceView,
+            IncludeContractKey = includeContractKey,
+        });
+
+        var unclassified = projected.Should().ContainSingle().Subject
+            .Should().BeOfType<InterfaceStreamEvent<InterfaceMarker, InterfaceMarkerView>.Unclassified>().Subject;
+        unclassified.Kind.Should().Be(UnclassifiedKind.DecodeFailure);
+        unclassified.Offset.Should().Be(LedgerOffset.At(42L));
+        unclassified.ContractId.Should().Be("00holding");
+    }
+
+    [Fact]
+    public async Task ProjectActiveContractEntry_surfaces_an_Unassigned_whose_template_package_id_is_blank_as_Unclassified_DecodeFailure_after_its_Created()
+    {
+        var projected = await ProjectActiveContractEntryAsync(new ActiveContractScenario
+        {
+            Entry = ActiveContractEntry.IncompleteUnassigned,
+            BlankComponent = BlankIdentifierComponent.UnassignedTemplatePackageId,
+        });
+
+        projected.Should().HaveCount(2);
+        projected[0].Should().BeOfType<ContractStreamEvent<TemplateMarker>.Created>();
+        var unclassified = ShouldBeUnclassified(projected[1]);
+        unclassified.Kind.Should().Be(UnclassifiedKind.DecodeFailure);
+        unclassified.Offset.Should().Be(LedgerOffset.At(43L));
+        unclassified.ContractId.Should().Be("00holding");
+    }
+
+    [Fact]
+    public async Task ProjectActiveContractEntryAsInterface_surfaces_an_Unassigned_whose_template_package_id_is_blank_as_Unclassified_DecodeFailure_after_its_Created()
+    {
+        var projected = await ProjectActiveContractEntryAsInterfaceAsync(new ActiveContractScenario
+        {
+            Entry = ActiveContractEntry.IncompleteUnassigned,
+            InterfaceView = InterfaceViewRendering.Computed,
+            BlankComponent = BlankIdentifierComponent.UnassignedTemplatePackageId,
+        });
+
+        projected.Should().HaveCount(2);
+        projected[0].Should().BeOfType<InterfaceStreamEvent<InterfaceMarker, InterfaceMarkerView>.Created>();
+        var unclassified = projected[1].Should()
+            .BeOfType<InterfaceStreamEvent<InterfaceMarker, InterfaceMarkerView>.Unclassified>().Subject;
+        unclassified.Kind.Should().Be(UnclassifiedKind.DecodeFailure);
+        unclassified.Offset.Should().Be(LedgerOffset.At(43L));
+        unclassified.ContractId.Should().Be("00holding");
+    }
+
+    [Theory]
+    [InlineData(ActiveContractEntry.Active, " ")]
+    [InlineData(ActiveContractEntry.IncompleteAssigned, " ")]
+    public async Task ProjectActiveContractEntry_labels_an_undecodable_created_event_with_a_blank_template_package_id_as_Unclassified_DecodeFailure(
+        ActiveContractEntry entry, string templatePackageId)
+    {
+        var projected = await ProjectOnlyEventAsync(new ActiveContractScenario
+        {
+            Entry = entry,
+            TemplatePackageId = templatePackageId,
+            MalformedCreatedEventOffset = true,
+        });
+
+        ShouldBeUnclassified(projected).Kind.Should().Be(UnclassifiedKind.DecodeFailure);
+    }
+
     [Theory]
     [InlineData(TransactionEventShape.Created)]
     [InlineData(TransactionEventShape.Archived)]

@@ -14,6 +14,7 @@ public sealed partial record RichRecord
     /// <summary>
     /// Choice argument type for Ping.
     /// </summary>
+    [global::Daml.Runtime.Data.DamlEntityAttribute(global::Daml.Codegen.Testing.Conformance.RichTypes.DamlPackage.Id, "RichTypes", "Ping")]
     public sealed record Ping : global::Daml.Runtime.Data.IDamlRecord<Ping>
     {
         /// <summary>Converts this value to a DamlRecord.</summary>

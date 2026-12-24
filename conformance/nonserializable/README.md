@@ -18,9 +18,12 @@ Its oracle `intermediate.binpb`, decoded from this DAR, lives in
 It builds with `--target=2.2` and is the one fixture that keeps Daml-LF 2.2 covered, since the
 compiler default is 2.3.
 
-Rebuild after editing `NonSerializable.daml`:
+Its package name is content-addressed (`nonserializable-h<hash12>`), so a participant that already
+holds an earlier build answers a changed fixture with a new package instead of `KNOWN_PACKAGE_VERSION`.
+Rebuild after editing `NonSerializable.daml`, from the repo root:
 
-    cd conformance/nonserializable && dpm build && \
-      cp .daml/dist/nonserializable-*.dar ./nonserializable.dar
+    scripts/regenerate.sh rebuild-dar --package nonserializable --base nonserializable
 
-then run `scripts/regenerate.sh write` from the repo root.
+It re-derives the name, rebuilds the DAR and refreshes the snapshot and the live bindings; commit the
+diff, then update the package id pinned in `ConformancePackageIdentityDriftTests` and in
+`LfTargetRoundTrips`.

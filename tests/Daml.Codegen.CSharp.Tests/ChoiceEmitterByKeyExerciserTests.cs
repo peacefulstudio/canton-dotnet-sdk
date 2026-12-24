@@ -73,7 +73,6 @@ public class ChoiceEmitterByKeyExerciserTests
             Version = new Version(1, 0, 0),
             LfVersion = "2.3",
             Modules = [module],
-            DependencyReferences = [],
         };
         var options = new CodeGenOptions { NamespacePrefix = "Test.Package" };
         var resolution = RealResolution.Of(package, options);

@@ -15,6 +15,7 @@ namespace Daml.Codegen.Testing.Conformance.ContractKeys;
 /// <summary>
 /// Generated from Daml record Calendar
 /// </summary>
+[global::Daml.Runtime.Data.DamlEntityAttribute(global::Daml.Codegen.Testing.Conformance.ContractKeys.DamlPackage.Id, "ContractKeys", "Calendar")]
 public sealed record Calendar(
     string Id,
     global::System.Collections.Generic.IReadOnlyList<string> Holidays

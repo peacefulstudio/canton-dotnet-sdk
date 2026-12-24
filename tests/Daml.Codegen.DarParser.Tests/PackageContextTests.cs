@@ -170,18 +170,6 @@ public sealed class PackageContextTests
     }
 
     [Fact]
-    public void CollectTypeDependencies_rejects_a_type_nested_past_the_depth_bound()
-    {
-        var ctx = new PackageContext(new Package());
-
-        var act = () => ctx.CollectTypeDependencies(
-            DalfTestFixtures.DeeplyNestedListType(depth: 300), new HashSet<string>());
-
-        act.Should().Throw<InvalidDataException>()
-            .WithMessage("*maximum type depth of 256*");
-    }
-
-    [Fact]
     public void PackageContext_interned_type_chain_composing_past_the_depth_bound_throws()
     {
         var package = PackageWithInternedListChain(length: 1000);
@@ -251,7 +239,7 @@ public sealed class PackageContextTests
     }
 
     [Fact]
-    public void PackageContext_interned_syn_type_with_args_resolves_to_type_application()
+    public void PackageContext_holds_a_pooled_syn_type_but_refuses_to_resolve_it()
     {
         var package = new Package();
         var moduleDn = new InternedDottedName();
@@ -260,7 +248,6 @@ public sealed class PackageContextTests
         var nameDn = new InternedDottedName();
         nameDn.SegmentsInternedStr.Add(AddString(package, "MyMap"));
         package.InternedDottedNames.Add(nameDn);
-
         var syn = new Type.Types.Syn
         {
             Tysyn = new TypeSynId
@@ -276,12 +263,16 @@ public sealed class PackageContextTests
         syn.Args.Add(new Type { Builtin = new Type.Types.Builtin { Builtin_ = BuiltinType.Party } });
         package.InternedTypes.Add(new Type { Syn = syn });
 
-        var app = new PackageContext(package).GetType(0).Should().BeOfType<DamlTypeApp>().Subject;
-        app.Base.Should().BeOfType<DamlTypeRef>().Which.Name.Should().Be("MyMap");
+        var context = new PackageContext(package);
+
+        context.Invoking(c => c.GetType(0)).Should().Throw<InvalidDataException>()
+            .WithMessage("*type synonym is not supported*");
+        context.Invoking(c => c.ConvertType(new Type { InternedType = 0 })).Should().Throw<InvalidDataException>()
+            .WithMessage("*type synonym is not supported*");
     }
 
     [Fact]
-    public void PackageContext_interned_forall_type_unwraps_to_body()
+    public void PackageContext_holds_a_pooled_forall_type_but_refuses_to_resolve_it()
     {
         var package = new Package();
         package.InternedStrings.Add("a");
@@ -289,7 +280,29 @@ public sealed class PackageContextTests
         forall.Vars.Add(new TypeVarWithKind { VarInternedStr = 0 });
         package.InternedTypes.Add(new Type { Forall = forall });
 
-        new PackageContext(package).GetType(0).Should().Be(new DamlPrimitiveType(DamlPrimitive.Bool));
+        var context = new PackageContext(package);
+
+        context.Invoking(c => c.GetType(0)).Should().Throw<InvalidDataException>()
+            .WithMessage("*forall type is not supported*");
+        context.Invoking(c => c.ConvertType(new Type { InternedType = 0 })).Should().Throw<InvalidDataException>()
+            .WithMessage("*forall type is not supported*");
+    }
+
+    [Fact]
+    public void PackageContext_refuses_a_pooled_type_that_wraps_a_pooled_forall()
+    {
+        var package = new Package();
+        package.InternedStrings.Add("a");
+        var forall = new Type.Types.Forall { Body = new Type { Builtin = new Type.Types.Builtin { Builtin_ = BuiltinType.Bool } } };
+        forall.Vars.Add(new TypeVarWithKind { VarInternedStr = 0 });
+        package.InternedTypes.Add(new Type { Forall = forall });
+        var list = new Type.Types.Builtin { Builtin_ = BuiltinType.List };
+        list.Args.Add(new Type { InternedType = 0 });
+        package.InternedTypes.Add(new Type { Builtin = list });
+
+        var act = () => new PackageContext(package).GetType(1);
+
+        act.Should().Throw<InvalidDataException>().WithMessage("*forall type is not supported*");
     }
 
     [Fact]
@@ -459,32 +472,6 @@ public sealed class PackageContextTests
     }
 
     [Fact]
-    public void CollectTypeDependencies_rejects_an_out_of_range_interned_type_index()
-    {
-        var ctx = new PackageContext(new Package());
-
-        var act = () => ctx.CollectTypeDependencies(new Type { InternedType = 4 }, new HashSet<string>());
-
-        act.Should().Throw<InvalidDataException>()
-            .WithMessage("*interned-type index 4*");
-    }
-
-    [Fact]
-    public void CollectTypeDependencies_rejects_an_out_of_range_interned_type_index_nested_under_an_argument()
-    {
-        var package = new Package();
-        package.InternedTypes.Add(new Type { Builtin = new Type.Types.Builtin { Builtin_ = BuiltinType.Text } });
-        var optional = new Type.Types.Builtin { Builtin_ = BuiltinType.Optional };
-        optional.Args.Add(new Type { InternedType = 6 });
-
-        var act = () => new PackageContext(package)
-            .CollectTypeDependencies(new Type { Builtin = optional }, new HashSet<string>());
-
-        act.Should().Throw<InvalidDataException>()
-            .WithMessage("*interned-type index 6*");
-    }
-
-    [Fact]
     public void ConvertType_rejects_a_negative_interned_type_index()
     {
         var ctx = new PackageContext(new Package());
@@ -551,65 +538,6 @@ public sealed class PackageContextTests
         var act = () => ctx.GetType(0);
 
         act.Should().Throw<InvalidDataException>().WithMessage("*struct type is not supported*");
-    }
-
-    [Fact]
-    public void CollectTypeDependencies_walks_the_field_types_of_a_struct()
-    {
-        var package = new Package();
-        var structType = new Type.Types.Struct();
-        structType.Fields.Add(new FieldWithType
-        {
-            FieldInternedStr = AddString(package, "inner"),
-            Type = ImportedCon(package, "struct-field-dep"),
-        });
-        var dependencies = new HashSet<string>();
-
-        new PackageContext(package).CollectTypeDependencies(new Type { Struct = structType }, dependencies);
-
-        dependencies.Should().BeEquivalentTo(["struct-field-dep"]);
-    }
-
-    [Fact]
-    public void CollectTypeDependencies_resolves_a_package_id_named_by_the_import_table_index()
-    {
-        var package = new Package
-        {
-            PackageImports = new PackageImports { ImportedPackages = { "table-dep-a", "table-dep-b" } },
-        };
-        var con = new Type.Types.Con
-        {
-            Tycon = new TypeConId
-            {
-                Module = new ModuleId { PackageId = new SelfOrImportedPackageId { PackageImportId = 1 } },
-            },
-        };
-        var dependencies = new HashSet<string>();
-
-        new PackageContext(package).CollectTypeDependencies(new Type { Con = con }, dependencies);
-
-        dependencies.Should().BeEquivalentTo(["table-dep-b"]);
-    }
-
-    [Fact]
-    public void CollectTypeDependencies_rejects_a_package_import_index_out_of_range()
-    {
-        var package = new Package
-        {
-            PackageImports = new PackageImports { ImportedPackages = { "table-dep-a" } },
-        };
-        var con = new Type.Types.Con
-        {
-            Tycon = new TypeConId
-            {
-                Module = new ModuleId { PackageId = new SelfOrImportedPackageId { PackageImportId = 5 } },
-            },
-        };
-
-        var act = () => new PackageContext(package).CollectTypeDependencies(new Type { Con = con }, new HashSet<string>());
-
-        act.Should().Throw<InvalidDataException>()
-            .WithMessage("*package-import index 5*");
     }
 
     [Fact]
@@ -879,38 +807,6 @@ public sealed class PackageContextTests
     }
 
     [Fact]
-    public void CollectTypeDependencies_rejects_a_con_whose_module_carries_no_package_id()
-    {
-        var con = new Type.Types.Con { Tycon = new TypeConId { Module = new ModuleId() } };
-        con.Args.Add(new Type { InternedType = 6 });
-
-        var act = () => new PackageContext(new Package())
-            .CollectTypeDependencies(new Type { Con = con }, new HashSet<string>());
-
-        act.Should().Throw<InvalidDataException>()
-            .WithMessage(
-                "*carries no package-id field*",
-                "in proto3 an unset message field deserializes to null, so reading SumCase off it "
-                + "escaped as a bare NullReferenceException naming neither the type nor the archive. "
-                + "The out-of-range InternedType arg is deliberate and load-bearing: it is never "
-                + "walked today because the package-id read precedes the args loop, so it pins that "
-                + "precedence — were the loop ever to run first, this would throw the interned-type "
-                + "diagnostic instead and the message assertion would fail");
-    }
-
-    [Fact]
-    public void CollectTypeDependencies_rejects_a_syn_whose_module_carries_no_package_id()
-    {
-        var syn = new Type.Types.Syn { Tysyn = new TypeSynId { Module = new ModuleId() } };
-
-        var act = () => new PackageContext(new Package())
-            .CollectTypeDependencies(new Type { Syn = syn }, new HashSet<string>());
-
-        act.Should().Throw<InvalidDataException>()
-            .WithMessage("*carries no package-id field*");
-    }
-
-    [Fact]
     public void ConvertType_rejects_a_con_whose_module_carries_no_package_id()
     {
         var con = new Type.Types.Con { Tycon = new TypeConId { Module = new ModuleId() } };
@@ -954,26 +850,6 @@ public sealed class PackageContextTests
     }
 
     [Fact]
-    public void CollectTypeDependencies_rejects_a_con_carrying_no_type_constructor_reference()
-    {
-        var act = () => new PackageContext(new Package())
-            .CollectTypeDependencies(new Type { Con = new Type.Types.Con() }, new HashSet<string>());
-
-        act.Should().Throw<InvalidDataException>()
-            .WithMessage("*type constructor application carries no type constructor reference*");
-    }
-
-    [Fact]
-    public void CollectTypeDependencies_rejects_a_syn_carrying_no_type_synonym_reference()
-    {
-        var act = () => new PackageContext(new Package())
-            .CollectTypeDependencies(new Type { Syn = new Type.Types.Syn() }, new HashSet<string>());
-
-        act.Should().Throw<InvalidDataException>()
-            .WithMessage("*type synonym application carries no type synonym reference*");
-    }
-
-    [Fact]
     public void ConvertType_rejects_a_con_whose_package_reference_has_no_case_set()
     {
         var con = new Type.Types.Con
@@ -994,27 +870,6 @@ public sealed class PackageContextTests
     }
 
     [Fact]
-    public void CollectTypeDependencies_rejects_a_con_whose_package_reference_has_no_case_set()
-    {
-        var con = new Type.Types.Con
-        {
-            Tycon = new TypeConId
-            {
-                Module = new ModuleId { PackageId = new SelfOrImportedPackageId() },
-            },
-        };
-
-        var act = () => new PackageContext(new Package())
-            .CollectTypeDependencies(new Type { Con = con }, new HashSet<string>());
-
-        act.Should().Throw<InvalidDataException>()
-            .WithMessage(
-                "*no package-id case set*",
-                "the silent read recorded no dependency edge at all, so the malformation "
-                + "survived the walk as a missing import rather than as a diagnostic");
-    }
-
-    [Fact]
     public void ConvertType_rejects_a_syn_whose_package_reference_has_no_case_set()
     {
         var syn = new Type.Types.Syn
@@ -1032,29 +887,11 @@ public sealed class PackageContextTests
     }
 
     [Fact]
-    public void CollectTypeDependencies_rejects_a_syn_whose_package_reference_has_no_case_set()
-    {
-        var syn = new Type.Types.Syn
-        {
-            Tysyn = new TypeSynId
-            {
-                Module = new ModuleId { PackageId = new SelfOrImportedPackageId() },
-            },
-        };
-
-        var act = () => new PackageContext(new Package())
-            .CollectTypeDependencies(new Type { Syn = syn }, new HashSet<string>());
-
-        act.Should().Throw<InvalidDataException>()
-            .WithMessage("*no package-id case set*");
-    }
-
-    [Fact]
-    public void GetImportedPackageId_rejects_a_type_con_id_carrying_no_module()
+    public void GetReferencedPackageId_rejects_a_type_con_id_carrying_no_module()
     {
         var ctx = new PackageContext(new Package());
 
-        var act = () => ctx.GetImportedPackageId(new TypeConId());
+        var act = () => ctx.GetReferencedPackageId(new TypeConId());
 
         act.Should().Throw<InvalidDataException>()
             .WithMessage(
@@ -1064,18 +901,18 @@ public sealed class PackageContextTests
     }
 
     [Fact]
-    public void GetImportedPackageId_rejects_a_type_con_id_whose_module_carries_no_package_id()
+    public void GetReferencedPackageId_rejects_a_type_con_id_whose_module_carries_no_package_id()
     {
         var ctx = new PackageContext(new Package());
 
-        var act = () => ctx.GetImportedPackageId(new TypeConId { Module = new ModuleId() });
+        var act = () => ctx.GetReferencedPackageId(new TypeConId { Module = new ModuleId() });
 
         act.Should().Throw<InvalidDataException>()
             .WithMessage("*carries no package-id field*");
     }
 
     [Fact]
-    public void GetImportedPackageId_rejects_a_type_con_id_whose_package_reference_has_no_case_set()
+    public void GetReferencedPackageId_rejects_a_type_con_id_whose_package_reference_has_no_case_set()
     {
         var ctx = new PackageContext(new Package());
 
@@ -1084,16 +921,16 @@ public sealed class PackageContextTests
             Module = new ModuleId { PackageId = new SelfOrImportedPackageId() },
         };
 
-        var act = () => ctx.GetImportedPackageId(typeConId);
+        var act = () => ctx.GetReferencedPackageId(typeConId);
 
         act.Should().Throw<InvalidDataException>()
             .WithMessage("*no package-id case set*");
     }
 
     [Fact]
-    public void GetImportedPackageId_resolves_a_self_package_reference_to_no_imported_package_id()
+    public void GetReferencedPackageId_resolves_a_self_package_reference_to_the_packages_own_id()
     {
-        var ctx = new PackageContext(new Package());
+        var ctx = new PackageContext(new Package(), "own-package-id");
 
         var typeConId = new TypeConId
         {
@@ -1103,29 +940,7 @@ public sealed class PackageContextTests
             },
         };
 
-        ctx.GetImportedPackageId(typeConId).Should().BeNull(
-            "SelfPackageId names this package, so null stays its legitimate reading — "
-            + "only the absent field and the unset discriminator change behaviour");
-    }
-
-    [Fact]
-    public void CollectTypeDependencies_records_no_dependency_for_a_self_package_reference()
-    {
-        var con = new Type.Types.Con
-        {
-            Tycon = new TypeConId
-            {
-                Module = new ModuleId
-                {
-                    PackageId = new SelfOrImportedPackageId { SelfPackageId = new Unit() },
-                },
-            },
-        };
-        var dependencies = new HashSet<string>();
-
-        new PackageContext(new Package()).CollectTypeDependencies(new Type { Con = con }, dependencies);
-
-        dependencies.Should().BeEmpty();
+        ctx.GetReferencedPackageId(typeConId).Should().Be("own-package-id");
     }
 
     private static Package PackageWithInternedListChain(int length)

@@ -51,6 +51,13 @@ internal readonly record struct StreamMoveResult
     {
         if (Fault is not { } fault) return null;
 
+        if (RpcCallEnding.OversizedMessage(fault, options) is { } tooLarge)
+        {
+            var refused = tooLarge.ToStreamFault();
+            activity.RecordInfraError(refused.Status, options.StatusDescriptionOf(refused.Status, refused.Message));
+            return refused;
+        }
+
         activity.RecordGrpcError(fault, options);
         return RpcCallEnding.StreamFaulted(fault).ToStreamFault();
     }

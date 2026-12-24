@@ -107,13 +107,14 @@ public class WorkflowIdTests
     [Fact]
     public void Json_should_read_an_optional_member_back_with_the_id_it_correlates_on()
     {
-        var submission = new CommandsSubmission([]).WithWorkflowId(new WorkflowId("wf-1"));
+        var holder = new OptionalHolder(new WorkflowId("wf-1"));
 
-        var restored = JsonSerializer.Deserialize<CommandsSubmission>(
-            JsonSerializer.Serialize(submission));
+        var restored = JsonSerializer.Deserialize<OptionalHolder>(JsonSerializer.Serialize(holder));
 
-        restored!.WorkflowId.Should().Be(new WorkflowId("wf-1"));
+        restored!.Id.Should().Be(new WorkflowId("wf-1"));
     }
 
     private sealed record Holder(WorkflowId Id);
+
+    private sealed record OptionalHolder(WorkflowId? Id);
 }

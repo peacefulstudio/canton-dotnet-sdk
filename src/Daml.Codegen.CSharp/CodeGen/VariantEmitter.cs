@@ -41,6 +41,7 @@ internal sealed class VariantEmitter(
         var fromVariantDelegates = EmitterHelpers.ConverterNameMapWithAbsences(dataType.TypeParams);
 
         var variantInterface = InterfaceDeclaration(dataType.TypeParams, className);
+        DamlEntityAttributeWriter.Write(indent, context, options, context.Module.Name, dataType.Name);
         indent.AppendLine("[global::System.Text.Json.Serialization.JsonConverter(typeof(global::Daml.Runtime.Serialization.DamlVariantJsonConverterFactory))]");
         indent.AppendLine($"public abstract record {fullClassName}{variantInterface}{typeParamConstraints}");
         indent.AppendLine("{");

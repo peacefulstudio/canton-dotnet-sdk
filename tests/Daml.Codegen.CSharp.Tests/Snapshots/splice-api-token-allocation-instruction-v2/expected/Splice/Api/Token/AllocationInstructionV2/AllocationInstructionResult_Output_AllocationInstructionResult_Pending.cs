@@ -13,6 +13,7 @@ namespace Splice.Api.Token.AllocationInstructionV2;
 /// <summary>
 /// Generated from Daml record AllocationInstructionResult_Output.AllocationInstructionResult_Pending
 /// </summary>
+[global::Daml.Runtime.Data.DamlEntityAttribute(global::Splice.Api.Token.AllocationInstructionV2.DamlPackage.Id, "Splice.Api.Token.AllocationInstructionV2", "AllocationInstructionResult_Output.AllocationInstructionResult_Pending")]
 public sealed record AllocationInstructionResult_Output_AllocationInstructionResult_Pending(
     [property: global::Daml.Runtime.Data.DamlFieldAttribute("allocationInstructionCid")] global::Daml.Runtime.Contracts.ContractId<global::Splice.Api.Token.AllocationInstructionV2.IAllocationInstruction> AllocationInstructionCid
 ) : global::Daml.Runtime.Data.IDamlRecord<AllocationInstructionResult_Output_AllocationInstructionResult_Pending>

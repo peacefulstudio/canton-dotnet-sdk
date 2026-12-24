@@ -12,6 +12,7 @@ namespace Daml.Codegen.Testing.Conformance.RichTypes;
 /// <summary>
 /// Generated from Daml record Grade
 /// </summary>
+[global::Daml.Runtime.Data.DamlEntityAttribute(global::Daml.Codegen.Testing.Conformance.RichTypes.DamlPackage.Id, "RichTypes", "Grade")]
 public sealed record Grade : global::Daml.Runtime.Data.IDamlRecord<Grade>
 {
     /// <summary>Converts this value to a DamlRecord.</summary>

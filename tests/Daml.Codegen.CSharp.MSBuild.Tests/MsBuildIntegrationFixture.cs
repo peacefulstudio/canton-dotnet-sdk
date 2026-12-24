@@ -38,8 +38,7 @@ public sealed class MsBuildIntegrationFixture : IAsyncLifetime, IMsBuildAdapterF
     /// <summary>
     /// Populates <paramref name="dir"/> with fake tools named exactly as the real
     /// executables ("dpm", "java", plus the platform's executable extension) so PATH-based
-    /// resolution of $(DamlCodegenTool)'s default ("dpm codegen-cs") and the JDK-presence
-    /// check find them unmodified. Each fake is a .NET console application, so the same
+    /// resolution of $(DamlCodegenTool)'s default ("dpm codegen-cs") finds them unmodified. Each fake is a .NET console application, so the same
     /// executable and the same contract are exercised on every platform.
     /// </summary>
     public void SeedFakeToolsDir(string dir, bool includeDpm = true, bool includeJava = true)

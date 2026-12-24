@@ -22,6 +22,7 @@ namespace Daml.Codegen.Testing.Conformance.ContractKeys;
 /// <summary>
 /// Generated from Daml template ContractKeys:Schedule
 /// </summary>
+[global::Daml.Runtime.Data.DamlEntityAttribute(global::Daml.Codegen.Testing.Conformance.ContractKeys.DamlPackage.Id, "ContractKeys", "Schedule")]
 public sealed partial record Schedule(
     [property: global::Daml.Runtime.Data.DamlFieldAttribute("view")] global::Daml.Codegen.Testing.Conformance.KeyBuilders.ScheduleView View
 ) : global::Daml.Runtime.Contracts.ITemplate, global::Daml.Runtime.Contracts.IHasKey<Schedule, global::Daml.Codegen.Testing.Conformance.KeyBuilders.ScheduleKey>, global::Daml.Runtime.Contracts.IHasChoices<Schedule>, global::Daml.Runtime.Contracts.IArchivable<Schedule>, global::Daml.Runtime.Data.IDamlRecord<Schedule>
@@ -35,10 +36,10 @@ public sealed partial record Schedule(
     }
 
     /// <summary>Gets the template identifier.</summary>
-    public static global::Daml.Runtime.Data.Identifier TemplateId { get; } = new("111f6672984fc59edda613fad3fab08a4c25815181d6843312a5c5b46225c337", "ContractKeys", "Schedule");
+    public static global::Daml.Runtime.Data.Identifier TemplateId { get; } = new(global::Daml.Codegen.Testing.Conformance.ContractKeys.DamlPackage.Id, "ContractKeys", "Schedule");
 
     /// <summary>Gets the package ID.</summary>
-    public static string PackageId => "111f6672984fc59edda613fad3fab08a4c25815181d6843312a5c5b46225c337";
+    public static string PackageId => global::Daml.Codegen.Testing.Conformance.ContractKeys.DamlPackage.Id;
 
     /// <summary>Gets the package name.</summary>
     public static string PackageName => "contractkeys-h5e25b75e405b";

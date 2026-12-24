@@ -17,6 +17,7 @@ public sealed partial record Ledgerbook
     /// <summary>
     /// Choice argument type for Tally.
     /// </summary>
+    [global::Daml.Runtime.Data.DamlEntityAttribute(global::CollectionOptionals.DamlPackage.Id, "CollectionOptionals", "Tally")]
     public sealed record Tally(
         global::System.Collections.Generic.IReadOnlyDictionary<string, long?> Counts
     ) : global::Daml.Runtime.Data.IDamlRecord<Tally>

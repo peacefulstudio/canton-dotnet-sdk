@@ -50,6 +50,10 @@ dotnet test --project tests/Daml.Runtime.Tests/Daml.Runtime.Tests.csproj --frame
 
 When the environment variable `GITHUB_ACTIONS` is `true`, the test projects build `net11.0` only, unless `SDK_TEST_ALL_TARGET_FRAMEWORKS` is `true`. Set `GITHUB_ACTIONS=true` on a local run to reproduce what a CI job sees. The test projects of the `Daml.Codegen.CSharp.MSBuild` package build `net11.0` only everywhere.
 
+## NuGet lock files
+
+Every project has a committed `packages.lock.json`, and restore always resolves both target frameworks, also when `GITHUB_ACTIONS` is `true`. After changing a package or project reference, a target framework or a version in `Directory.Packages.props`, run `dotnet restore Daml.Codegen.CSharp.slnx` and commit the lock files it rewrites. `dotnet restore --locked-mode` fails with `NU1004` when a lock file is out of date.
+
 ## Create NuGet Packages
 
 ```bash

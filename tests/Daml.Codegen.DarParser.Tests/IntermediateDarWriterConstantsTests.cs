@@ -31,7 +31,6 @@ public sealed class IntermediateDarWriterConstantsTests
                         Constants = constants,
                     },
                 ],
-                DependencyReferences = [],
             },
             Dependencies = [],
         };

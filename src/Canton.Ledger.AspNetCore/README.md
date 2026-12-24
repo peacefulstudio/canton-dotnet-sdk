@@ -7,7 +7,7 @@ It works with both MVC controllers and minimal APIs. It does not register the le
 ## Installation
 
 ```bash
-dotnet add package Canton.Ledger.AspNetCore --version 0.8.3
+dotnet add package Canton.Ledger.AspNetCore --version 0.8.4
 ```
 
 ## Key Types
@@ -67,3 +67,7 @@ The request logging then records the mapped `409` as a response, not an exceptio
 A `202` problem means the command is on the ledger. Re-read the resource and never resubmit.
 
 Problem details never carry Daml error metadata or the participant's error message, so a response does not leak party or contract ids. Each failure is logged with the operation name (`LedgerOperation.Label`, such as `ConnectionRequest.Accept`), the commit state and the error id (`unrecognised` when the participant's id is not shaped like an error code, which also keeps it off the `daml.error_id` span tag), at warning below 500 and at error from 500. The logged exception keeps only its type and stack trace unless `IncludeLedgerErrorMessages` is on. A client that sends `Accept: text/html` still receives `application/problem+json`.
+
+## Trademarks
+
+Canton and Daml are registered trademarks of Digital Asset (Switzerland) GmbH. Digital Asset is not affiliated with, and has not sponsored or endorsed, this SDK.

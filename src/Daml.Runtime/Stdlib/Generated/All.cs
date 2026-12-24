@@ -12,6 +12,7 @@ namespace Daml.Runtime.Stdlib;
 /// <summary>
 /// Generated from Daml record All
 /// </summary>
+[global::Daml.Runtime.Data.DamlEntityAttribute("52854220dc199884704958df38befd5492d78384a032fd7558c38f00e3d778a2", "DA.Monoid.Types", "All")]
 public sealed record All(
     [property: global::Daml.Runtime.Data.DamlFieldAttribute("getAll")] bool GetAll
 ) : global::Daml.Runtime.Data.IDamlRecord<All>

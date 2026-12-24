@@ -5,7 +5,7 @@
     <TargetFramework>net10.0</TargetFramework>
     <PackageId>Canton.ProjectTemplates</PackageId>
     <PackageType>Template</PackageType>
-    <Description>dotnet new templates for the Canton .NET SDK. Installs the canton-app template: a Daml contract, its generated C# bindings and a console app that creates the contract on a LocalNet participant and reads it back.</Description>
+    <Description>dotnet new templates for the Canton .NET SDK. Installs the canton-app template: a Daml contract, its generated C# bindings and a console app that creates the contract on a LocalNet participant and reads it back. $(TrademarkNotice)</Description>
     <PackageTags>canton;daml;dotnet-new;templates;smart-contracts</PackageTags>
     <PackageReadmeFile>README.md</PackageReadmeFile>
     <IncludeBuildOutput>false</IncludeBuildOutput>

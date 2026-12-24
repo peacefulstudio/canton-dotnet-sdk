@@ -18,6 +18,7 @@ using ProtoExercisedEvent = Com.Daml.Ledger.Api.V2.ExercisedEvent;
 using ProtoIdentifier = Com.Daml.Ledger.Api.V2.Identifier;
 using ProtoRecord = Com.Daml.Ledger.Api.V2.Record;
 using ProtoValue = Com.Daml.Ledger.Api.V2.Value;
+using RuntimeDisclosedContract = Daml.Runtime.Commands.DisclosedContract;
 using RuntimeIdentifier = Daml.Runtime.Data.Identifier;
 
 namespace Canton.Ledger.Grpc.Client.Tests;
@@ -187,6 +188,29 @@ public class GrpcContractStreamProjectorTests
             .Should().BeOfType<ContractStreamEvent<TemplateMarker>.Unclassified>().Subject;
         unclassified.Offset.Should().Be(LedgerOffset.At(99L), "a decode failure resumes at the containing reassignment, not at the event that failed");
         unclassified.Kind.Should().Be(UnclassifiedKind.DecodeFailure);
+    }
+
+    [Fact]
+    public void DisclosureOf_an_active_contract_with_a_blank_template_package_id_does_not_throw_so_the_stream_carries_on()
+    {
+        var response = new GetActiveContractsResponse
+        {
+            ActiveContract = new ActiveContract
+            {
+                CreatedEvent = new ProtoCreatedEvent
+                {
+                    ContractId = "00holding",
+                    TemplateId = new ProtoIdentifier { PackageId = " ", ModuleName = "Sample.Token", EntityName = "StreamHolding" },
+                    CreatedEventBlob = Google.Protobuf.ByteString.CopyFrom(0x0A, 0x0B, 0x0C),
+                },
+                SynchronizerId = "sync-1",
+            },
+        };
+
+        GrpcContractStreamProjector.DisclosureOf(response).Should().Be(new RuntimeDisclosedContract(
+            "00holding",
+            new RuntimeIdentifier(" ", "Sample.Token", "StreamHolding"),
+            new byte[] { 0x0A, 0x0B, 0x0C }) { SynchronizerId = new SynchronizerId("sync-1") });
     }
 
     [Fact]

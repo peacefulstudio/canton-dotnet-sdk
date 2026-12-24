@@ -14,6 +14,7 @@ public sealed partial record AnsEntry
     /// <summary>
     /// Choice argument type for AnsEntry_Expire.
     /// </summary>
+    [global::Daml.Runtime.Data.DamlEntityAttribute(global::Splice.Ans.DamlPackage.Id, "Splice.Ans", "AnsEntry_Expire")]
     public sealed record AnsEntry_Expire(
         [property: global::Daml.Runtime.Data.DamlFieldAttribute("actor")] global::Daml.Runtime.Data.Party Actor
     ) : global::Daml.Runtime.Data.IDamlRecord<AnsEntry_Expire>

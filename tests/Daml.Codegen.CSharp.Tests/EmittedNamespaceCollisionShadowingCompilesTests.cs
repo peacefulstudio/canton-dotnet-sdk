@@ -83,7 +83,6 @@ public class EmittedNamespaceCollisionShadowingCompilesTests
             Version = new Version(1, 0, 0),
             LfVersion = "2.1",
             Modules = [module],
-            DependencyReferences = [],
         };
 
         var dar = new DarModel { MainPackage = package, Dependencies = [] };
@@ -163,7 +162,6 @@ public class EmittedNamespaceCollisionShadowingCompilesTests
             Version = new Version(1, 0, 0),
             LfVersion = "2.1",
             Modules = [module],
-            DependencyReferences = [],
         };
 
         var dar = new DarModel { MainPackage = package, Dependencies = [] };
@@ -228,7 +226,6 @@ public class EmittedNamespaceCollisionShadowingCompilesTests
             Version = new Version(1, 0, 0),
             LfVersion = "2.1",
             Modules = [module],
-            DependencyReferences = [],
         };
 
         var dar = new DarModel { MainPackage = package, Dependencies = [] };
@@ -335,7 +332,6 @@ public class EmittedNamespaceCollisionShadowingCompilesTests
                     Interfaces = [],
                 },
             ],
-            DependencyReferences = [],
         };
 
         var relTime = new DamlTypeRef("daml-prim-id", "DA.Time.Types", "RelTime");
@@ -429,7 +425,6 @@ public class EmittedNamespaceCollisionShadowingCompilesTests
             Version = new Version(1, 0, 0),
             LfVersion = "2.1",
             Modules = [module],
-            DependencyReferences = [],
         };
 
         var dar = new DarModel { MainPackage = package, Dependencies = [stdlibPackage] };

@@ -14,6 +14,7 @@ public sealed partial record GenericResults
     /// <summary>
     /// Choice argument type for ReturnEither.
     /// </summary>
+    [global::Daml.Runtime.Data.DamlEntityAttribute(global::Daml.Codegen.Testing.Conformance.RichTypes.DamlPackage.Id, "RichTypes", "ReturnEither")]
     public sealed record ReturnEither(
         [property: global::Daml.Runtime.Data.DamlFieldAttribute("wantRight")] bool WantRight
     ) : global::Daml.Runtime.Data.IDamlRecord<ReturnEither>

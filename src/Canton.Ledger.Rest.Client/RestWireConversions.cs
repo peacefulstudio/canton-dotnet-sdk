@@ -7,7 +7,11 @@ using Daml.Runtime;
 using Daml.Runtime.Contracts;
 using Daml.Runtime.Data;
 using RuntimeIdentifier = Daml.Runtime.Data.Identifier;
+using WireArchivedEvent = Canton.Ledger.Rest.Client.Raw.ArchivedEvent;
+using WireCreatedEvent = Canton.Ledger.Rest.Client.Raw.CreatedEvent;
+using WireExercisedEvent = Canton.Ledger.Rest.Client.Raw.ExercisedEvent;
 using WireIdentifier = Canton.Ledger.Rest.Client.Raw.Identifier;
+using WireUnassignedEvent = Canton.Ledger.Rest.Client.Raw.UnassignedEvent;
 
 namespace Canton.Ledger.Rest.Client;
 
@@ -15,6 +19,12 @@ internal static class RestWireConversions
 {
     public static EquatableArray<Party> ToPartyList(IEnumerable<string>? wireParties) =>
         MalformedResponse.Decoding(wireParties, ToParties);
+
+    public static Party ToParty(string? wireParty) =>
+        MalformedResponse.Decoding(wireParty, party => new Party(party!));
+
+    public static SynchronizerId ToSynchronizerId(string? wireSynchronizerId) =>
+        MalformedResponse.Decoding(wireSynchronizerId, synchronizerId => new SynchronizerId(synchronizerId!));
 
     private static EquatableArray<Party> ToParties(IEnumerable<string>? wireParties)
     {
@@ -28,7 +38,48 @@ internal static class RestWireConversions
     }
 
     public static RuntimeIdentifier ToRuntimeIdentifier(WireIdentifier identifier) =>
+        MalformedResponse.RequireIdentifier(identifier.PackageId, identifier.ModuleName, identifier.EntityName);
+
+    public static RuntimeIdentifier ToUnvalidatedIdentifier(WireIdentifier identifier) =>
         new(identifier.PackageId, identifier.ModuleName, identifier.EntityName);
+
+    public static void RequireNonBlankIdentifiers(WireCreatedEvent created)
+    {
+        RequireNonBlank(created.TemplateId);
+        RequireNonBlank(created.InterfaceViews?.Select(view => view?.InterfaceId));
+    }
+
+    public static void RequireNonBlankIdentifiers(WireArchivedEvent archived)
+    {
+        RequireNonBlank(archived.TemplateId);
+        RequireNonBlank(archived.ImplementedInterfaces);
+    }
+
+    public static void RequireNonBlankIdentifiers(WireExercisedEvent exercised)
+    {
+        RequireNonBlank(exercised.TemplateId);
+        RequireNonBlank(exercised.InterfaceId);
+        RequireNonBlank(exercised.ImplementedInterfaces);
+    }
+
+    public static void RequireNonBlankIdentifiers(WireUnassignedEvent unassigned) =>
+        RequireNonBlank(unassigned.TemplateId);
+
+    private static void RequireNonBlank(IEnumerable<WireIdentifier?>? identifiers)
+    {
+        foreach (var identifier in identifiers ?? [])
+        {
+            RequireNonBlank(identifier);
+        }
+    }
+
+    private static void RequireNonBlank(WireIdentifier? identifier)
+    {
+        if (identifier is not null)
+        {
+            _ = ToRuntimeIdentifier(identifier);
+        }
+    }
 
     public static WireIdentifier ToPackageNameReference(DamlTypeDescriptor descriptor)
     {

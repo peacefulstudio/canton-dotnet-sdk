@@ -235,7 +235,7 @@ internal sealed partial class RestLedgerClient
     private static SynchronizerId ToSynchronizerId(string? synchronizerId) =>
         string.IsNullOrEmpty(synchronizerId)
             ? throw MalformedResponse.MissingRequiredField("The response carries no synchronizerId")
-            : new SynchronizerId(synchronizerId);
+            : RestWireConversions.ToSynchronizerId(synchronizerId);
 
     private static RestCall Execute(
         string path, ServedExecuteSubmissionRequest body, string subject, LedgerCallKind kind, PreparedSubmission prepared) =>

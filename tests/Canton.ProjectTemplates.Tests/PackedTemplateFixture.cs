@@ -26,6 +26,10 @@ public sealed class PackedTemplateFixture : IAsyncLifetime
 
     public string HiveDirectory => Path.Combine(_scratchDirectory, "hive");
 
+    internal bool PackedItsOwnFeed => _preparedFeedDirectory is null;
+
+    internal string ArtifactsDirectory => Path.Combine(_scratchDirectory, "artifacts");
+
     public string PackagesDirectory => Path.Combine(_scratchDirectory, "packages");
 
     public string SdkVersion => XDocument
@@ -50,19 +54,19 @@ public sealed class PackedTemplateFixture : IAsyncLifetime
         }
         else
         {
-            await PackPublishedPackagesAsync();
+            await PackAsync(PublishedPackageIds());
         }
 
         var install = await RunDotnetNewAsync($"install \"{TemplatePackagePath()}\"");
         RequireSuccess("dotnet new install of the packed template", install);
     }
 
-    private async Task PackPublishedPackagesAsync()
+    internal async Task PackAsync(IEnumerable<string> packageIds)
     {
         var packScript = ForBash(Path.Combine(RepoRoot, "scripts", "pack-template-feed.sh"));
         var feed = ForBash(FeedDirectory);
-        var artifactsPath = ForBash(Path.Combine(_scratchDirectory, "artifacts"));
-        foreach (var packageId in PublishedPackageIds())
+        var artifactsPath = ForBash(ArtifactsDirectory);
+        foreach (var packageId in packageIds)
         {
             var pack = await MsBuildProcessRunner.RunProcessAsync(
                 BashExecutable.Path,

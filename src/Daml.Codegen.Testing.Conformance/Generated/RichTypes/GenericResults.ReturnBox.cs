@@ -14,6 +14,7 @@ public sealed partial record GenericResults
     /// <summary>
     /// Choice argument type for ReturnBox.
     /// </summary>
+    [global::Daml.Runtime.Data.DamlEntityAttribute(global::Daml.Codegen.Testing.Conformance.RichTypes.DamlPackage.Id, "RichTypes", "ReturnBox")]
     public sealed record ReturnBox : global::Daml.Runtime.Data.IDamlRecord<ReturnBox>
     {
         /// <summary>Converts this value to a DamlRecord.</summary>

@@ -18,6 +18,251 @@
     </PropertyGroup>
   </Target>
 
+  <UsingTask TaskName="DamlRunTool"
+             TaskFactory="RoslynCodeTaskFactory"
+             AssemblyFile="$(MSBuildToolsPath)/Microsoft.Build.Tasks.Core.dll">
+    <Task>
+      <Code Type="Class" Language="cs"><![CDATA[
+        using System;
+        using System.Collections.Generic;
+        using System.ComponentModel;
+        using System.Diagnostics;
+        using System.IO;
+        using System.Text;
+
+        public sealed class DamlRunTool : Microsoft.Build.Utilities.Task, Microsoft.Build.Framework.ICancelableTask
+        {
+            private readonly object _gate = new object();
+            private Process _process;
+            private bool _cancelled;
+
+            [Microsoft.Build.Framework.Required]
+            public string Command { get; set; }
+
+            public Microsoft.Build.Framework.ITaskItem[] Arguments { get; set; }
+
+            public string WorkingDirectory { get; set; }
+
+            public string[] EnvironmentVariables { get; set; }
+
+            [Microsoft.Build.Framework.Output]
+            public int ExitCode { get; set; }
+
+            public override bool Execute()
+            {
+                List<string> words;
+                if (!TrySplitCommand(Command, out words) || words.Count == 0)
+                {
+                    Log.LogError("Daml code generation tool command '{0}' is empty or has an unbalanced double quote.", Command);
+                    return false;
+                }
+
+                if (IsBatchFile(words[0]))
+                {
+                    Log.LogError(null, "DAML0009", null, null, 0, 0, 0, 0,
+                        "The Daml code generation tool '{0}' is a batch file. Windows runs a batch file through cmd.exe, which re-parses its arguments, so a DAR path or property holding shell syntax could run a command. Point DamlCodegenTool and DamlCodegenEmitterTool at an executable.", words[0]);
+                    return false;
+                }
+
+                var arguments = new List<string>(words.GetRange(1, words.Count - 1));
+                foreach (var argument in Arguments ?? new Microsoft.Build.Framework.ITaskItem[0])
+                {
+                    arguments.Add(argument.ItemSpec);
+                }
+
+                var workingDirectory = string.IsNullOrEmpty(WorkingDirectory) ? Directory.GetCurrentDirectory() : WorkingDirectory;
+                if (!Directory.Exists(workingDirectory))
+                {
+                    Log.LogError("The working directory '{0}' of the Daml code generation tool does not exist.", workingDirectory);
+                    return false;
+                }
+
+                var startInfo = new ProcessStartInfo
+                {
+                    FileName = words[0],
+                    Arguments = JoinArguments(arguments),
+                    WorkingDirectory = workingDirectory,
+                    UseShellExecute = false,
+                    CreateNoWindow = true,
+                    RedirectStandardOutput = true,
+                    RedirectStandardError = true,
+                };
+                foreach (var variable in EnvironmentVariables ?? new string[0])
+                {
+                    var separator = variable.IndexOf('=');
+                    if (separator > 0)
+                    {
+                        startInfo.EnvironmentVariables[variable.Substring(0, separator)] = variable.Substring(separator + 1);
+                    }
+                }
+
+                Log.LogMessage(Microsoft.Build.Framework.MessageImportance.Low, "{0} {1}", startInfo.FileName, startInfo.Arguments);
+
+                Process process;
+                try
+                {
+                    process = new Process { StartInfo = startInfo };
+                    lock (_gate)
+                    {
+                        if (_cancelled)
+                        {
+                            return false;
+                        }
+                        process.Start();
+                        _process = process;
+                    }
+                }
+                catch (Win32Exception exception)
+                {
+                    Log.LogError("Could not start the Daml code generation tool '{0}': {1}", words[0], exception.Message);
+                    return false;
+                }
+                catch (InvalidOperationException exception)
+                {
+                    Log.LogError("Could not start the Daml code generation tool '{0}': {1}", words[0], exception.Message);
+                    return false;
+                }
+
+                using (process)
+                {
+                    process.OutputDataReceived += (sender, line) => LogLine(line.Data, Microsoft.Build.Framework.MessageImportance.Normal);
+                    process.ErrorDataReceived += (sender, line) => LogLine(line.Data, Microsoft.Build.Framework.MessageImportance.High);
+                    process.BeginOutputReadLine();
+                    process.BeginErrorReadLine();
+                    process.WaitForExit();
+                    ExitCode = process.ExitCode;
+                }
+
+                return !_cancelled;
+            }
+
+            public void Cancel()
+            {
+                lock (_gate)
+                {
+                    _cancelled = true;
+                    if (_process == null)
+                    {
+                        return;
+                    }
+                    try
+                    {
+                        // Workaround for Process.Kill() leaving the tool's child processes (dpm's JVM) running on
+                        // netstandard2.0, which lacks Kill(bool): the overload is looked up at run time.
+                        var killTree = typeof(Process).GetMethod("Kill", new[] { typeof(bool) });
+                        if (killTree != null)
+                        {
+                            killTree.Invoke(_process, new object[] { true });
+                        }
+                        else
+                        {
+                            _process.Kill();
+                        }
+                    }
+                    catch (Exception exception) when (exception is InvalidOperationException || exception is Win32Exception || exception is System.Reflection.TargetInvocationException)
+                    {
+                        Log.LogMessage(Microsoft.Build.Framework.MessageImportance.Low, "The Daml code generation tool had already exited when the build was cancelled: {0}", exception.Message);
+                    }
+                }
+            }
+
+            private void LogLine(string line, Microsoft.Build.Framework.MessageImportance importance)
+            {
+                if (line != null)
+                {
+                    Log.LogMessageFromText(line, importance);
+                }
+            }
+
+            private static bool IsBatchFile(string executable)
+            {
+                var name = executable.TrimEnd('.', ' ', '\t');
+                return name.EndsWith(".cmd", StringComparison.OrdinalIgnoreCase)
+                    || name.EndsWith(".bat", StringComparison.OrdinalIgnoreCase);
+            }
+
+            private static bool TrySplitCommand(string command, out List<string> words)
+            {
+                words = new List<string>();
+                var word = new StringBuilder();
+                var inWord = false;
+                var inQuotes = false;
+                foreach (var character in command ?? string.Empty)
+                {
+                    if (character == '"')
+                    {
+                        inQuotes = !inQuotes;
+                        inWord = true;
+                    }
+                    else if (!inQuotes && char.IsWhiteSpace(character))
+                    {
+                        if (inWord)
+                        {
+                            words.Add(word.ToString());
+                            word.Clear();
+                            inWord = false;
+                        }
+                    }
+                    else
+                    {
+                        word.Append(character);
+                        inWord = true;
+                    }
+                }
+                if (inWord)
+                {
+                    words.Add(word.ToString());
+                }
+                return !inQuotes;
+            }
+
+            private static string JoinArguments(IEnumerable<string> arguments)
+            {
+                var commandLine = new StringBuilder();
+                foreach (var argument in arguments)
+                {
+                    if (commandLine.Length > 0)
+                    {
+                        commandLine.Append(' ');
+                    }
+                    AppendQuoted(commandLine, argument);
+                }
+                return commandLine.ToString();
+            }
+
+            private static void AppendQuoted(StringBuilder commandLine, string argument)
+            {
+                if (argument.Length > 0 && argument.IndexOfAny(new[] { ' ', '\t', '\n', '\v', '"' }) < 0)
+                {
+                    commandLine.Append(argument);
+                    return;
+                }
+                commandLine.Append('"');
+                var backslashes = 0;
+                foreach (var character in argument)
+                {
+                    if (character == '\\')
+                    {
+                        backslashes++;
+                    }
+                    else if (character == '"')
+                    {
+                        commandLine.Append('\\', backslashes * 2 + 1).Append('"');
+                        backslashes = 0;
+                    }
+                    else
+                    {
+                        commandLine.Append('\\', backslashes).Append(character);
+                        backslashes = 0;
+                    }
+                }
+                commandLine.Append('\\', backslashes * 2).Append('"');
+            }
+        }
+      ]]></Code>
+    </Task>
+  </UsingTask>
+
   <!--
     Workaround for MSBuild evaluating a target's Condition before its BeforeTargets run: these
     targets stay declared above DamlGenerateBindings, because a DamlArchive item added after
@@ -68,14 +313,15 @@
 
     <MakeDir Directories="$(_DamlProjectBuildDirectory)" />
     <Message Text="dpm build $(_DamlProjectDirectory) -> $(_DamlProjectDar)" Importance="high" />
-    <Exec Command="dpm build -o &quot;$(_DamlProjectDar)&quot;"
-          WorkingDirectory="$(_DamlProjectDirectory)"
-          ConsoleToMSBuild="true"
-          IgnoreExitCode="true"
-          StandardOutputImportance="normal"
-          StandardErrorImportance="high">
+    <ItemGroup>
+      <_DamlProjectBuildArgument Remove="@(_DamlProjectBuildArgument)" />
+      <_DamlProjectBuildArgument Include="build;-o;$(_DamlProjectDar)" />
+    </ItemGroup>
+    <DamlRunTool Command="dpm"
+                 Arguments="@(_DamlProjectBuildArgument)"
+                 WorkingDirectory="$(_DamlProjectDirectory)">
       <Output TaskParameter="ExitCode" PropertyName="_DamlProjectBuildExitCode" />
-    </Exec>
+    </DamlRunTool>
     <Error Code="DAML0002"
            Text="dpm build failed with exit code $(_DamlProjectBuildExitCode) for the Daml project $(_DamlProjectDirectory)"
            Condition="'$(_DamlProjectBuildExitCode)' != '0'" />
@@ -83,6 +329,14 @@
 
   <Target Name="DamlCleanProject" AfterTargets="Clean">
     <RemoveDir Directories="$(IntermediateOutputPath)DamlBuild" Condition="Exists('$(IntermediateOutputPath)DamlBuild')" />
+  </Target>
+
+  <Target Name="DamlValidateInputs"
+          BeforeTargets="DamlGenerateBindings"
+          Condition="'@(DamlArchive)' != '' and '$(DamlNamespace)' != ''">
+    <Error Code="DAML0008"
+           Text="DamlNamespace '$(DamlNamespace)' is not a C# namespace. It must be one or more dot-separated identifiers, each starting with a letter or '_' and holding only letters, digits and '_' (for example Acme.Ledger)."
+           Condition="!$([System.Text.RegularExpressions.Regex]::IsMatch('$(DamlNamespace)', '^[\p{L}_][\p{L}\p{Nd}_]*(\.[\p{L}_][\p{L}\p{Nd}_]*)*$'))" />
   </Target>
 
   <!-- Ensure the generated directory exists -->
@@ -123,16 +377,19 @@
     <Message Text="  DAR files: @(DamlArchive)" Importance="normal" />
     <Message Text="  Output: $(DamlGeneratedDir)" Importance="normal" />
 
-    <!-- Execute the code generator -->
-    <Exec Command="$(DamlCodegenTool) $(_DamlCodegenArgs)"
-          WorkingDirectory="$(DamlCodegenToolWorkingDirectory)"
-          EnvironmentVariables="$(_DamlCodegenToolEnvironment)"
-          ConsoleToMSBuild="true"
-          IgnoreExitCode="true"
-          StandardOutputImportance="normal"
-          StandardErrorImportance="high">
+    <DamlRunTool Command="$(DamlCodegenTool)"
+                 Arguments="@(_DamlCodegenArgument)"
+                 WorkingDirectory="$(DamlCodegenToolWorkingDirectory)"
+                 EnvironmentVariables="$(_DamlCodegenToolEnvironment)">
       <Output TaskParameter="ExitCode" PropertyName="_DamlExitCode" />
-    </Exec>
+    </DamlRunTool>
+    <DamlRunTool Condition="'$(_DamlExitCode)' == '0' and '@(_DamlEmitterArgument)' != ''"
+                 Command="$(DamlCodegenEmitterTool)"
+                 Arguments="@(_DamlEmitterArgument)"
+                 WorkingDirectory="$(DamlCodegenToolWorkingDirectory)"
+                 EnvironmentVariables="$(_DamlCodegenToolEnvironment)">
+      <Output TaskParameter="ExitCode" PropertyName="_DamlExitCode" />
+    </DamlRunTool>
 
     <!-- Create marker file for incremental builds -->
     <Touch Files="$(DamlGeneratedDir).daml-generated" AlwaysCreate="true" Condition="'$(_DamlExitCode)' == '0'" />
@@ -153,6 +410,126 @@
     </ItemGroup>
 
     <Message Text="Added generated Daml files to compilation" Importance="normal" />
+  </Target>
+
+  <UsingTask TaskName="DamlCheckRuntimeCompatibility"
+             TaskFactory="RoslynCodeTaskFactory"
+             AssemblyFile="$(MSBuildToolsPath)/Microsoft.Build.Tasks.Core.dll">
+    <Task>
+      <Code Type="Class" Language="cs"><![CDATA[
+        using System;
+        using System.Collections.Generic;
+        using System.IO;
+        using System.Linq;
+        using System.Reflection;
+
+        public sealed class DamlCheckRuntimeCompatibility : Microsoft.Build.Utilities.Task
+        {
+            private const string RuntimeFloorPrefix = "# runtime: ";
+            private static readonly string[] RuntimeAssemblies = { "Daml.Runtime", "Daml.Ledger.Abstractions" };
+
+            [Microsoft.Build.Framework.Required]
+            public string ManifestPath { get; set; }
+
+            public Microsoft.Build.Framework.ITaskItem[] References { get; set; }
+
+            public override bool Execute()
+            {
+                if (!File.Exists(ManifestPath))
+                {
+                    return true;
+                }
+
+                var floorText = File.ReadLines(ManifestPath)
+                    .Select(line => line.Trim())
+                    .Where(line => line.StartsWith(RuntimeFloorPrefix, StringComparison.Ordinal))
+                    .Select(line => line.Substring(RuntimeFloorPrefix.Length).Trim())
+                    .FirstOrDefault();
+                if (floorText == null)
+                {
+                    return true;
+                }
+
+                Version floor;
+                if (!TryParseRelease(floorText, out floor))
+                {
+                    Log.LogError(null, "DAML0010", null, ManifestPath, 0, 0, 0, 0,
+                        "The bindings' .codegen-manifest states the runtime floor '{0}', which is not a version. Regenerate the bindings.", floorText);
+                    return false;
+                }
+
+                var tooOld = new List<string>();
+                foreach (var reference in References ?? new Microsoft.Build.Framework.ITaskItem[0])
+                {
+                    if (!RuntimeAssemblies.Contains(Path.GetFileNameWithoutExtension(reference.ItemSpec), StringComparer.OrdinalIgnoreCase))
+                    {
+                        continue;
+                    }
+                    var resolvedText = ResolvedVersion(reference);
+                    Version resolved;
+                    if (resolvedText != null
+                        && TryParseRelease(resolvedText, out resolved)
+                        && !IsCompatible(resolved, floor)
+                        && !tooOld.Contains(resolvedText))
+                    {
+                        tooOld.Add(resolvedText);
+                    }
+                }
+
+                if (tooOld.Count == 0)
+                {
+                    return true;
+                }
+
+                Log.LogError(null, "DAML0010", null, null, 0, 0, 0, 0,
+                    "These bindings require Daml.Runtime and Daml.Ledger.Abstractions {0} or later in the {1}.{2} line. Resolved {3}.",
+                    floorText, floor.Major, floor.Minor, string.Join(", ", tooOld));
+                return false;
+            }
+
+            private static string ResolvedVersion(Microsoft.Build.Framework.ITaskItem reference)
+            {
+                var packageVersion = reference.GetMetadata("NuGetPackageVersion");
+                if (!string.IsNullOrEmpty(packageVersion))
+                {
+                    return packageVersion;
+                }
+                try
+                {
+                    var assemblyVersion = AssemblyName.GetAssemblyName(reference.ItemSpec).Version;
+                    return assemblyVersion == null ? null : assemblyVersion.ToString(3);
+                }
+                catch (Exception exception) when (exception is IOException || exception is BadImageFormatException || exception is UnauthorizedAccessException)
+                {
+                    return null;
+                }
+            }
+
+            private static bool IsCompatible(Version resolved, Version floor) =>
+                resolved.Major == floor.Major && resolved.Minor == floor.Minor && resolved >= floor;
+
+            private static bool TryParseRelease(string text, out Version version)
+            {
+                var release = text.Split('-', '+')[0];
+                Version parsed;
+                if (!Version.TryParse(release, out parsed))
+                {
+                    version = null;
+                    return false;
+                }
+                version = new Version(parsed.Major, parsed.Minor, Math.Max(parsed.Build, 0));
+                return true;
+            }
+        }
+      ]]></Code>
+    </Task>
+  </UsingTask>
+
+  <Target Name="DamlCheckRuntimeCompatibility"
+          BeforeTargets="CoreCompile"
+          DependsOnTargets="DamlResolveGeneratedDir;ResolveAssemblyReferences"
+          Condition="'@(DamlArchive)' != ''">
+    <DamlCheckRuntimeCompatibility ManifestPath="$(DamlGeneratedDir).codegen-manifest" References="@(ReferencePath)" />
   </Target>
 
   <!-- Clean target: Remove generated files -->

@@ -18,7 +18,7 @@ required.
 ## Installation
 
 ```bash
-dotnet add package Daml.Ledger.Abstractions.Testing.Conformance --version 0.8.3
+dotnet add package Daml.Ledger.Abstractions.Testing.Conformance --version 0.8.4
 ```
 
 A transport package subclasses it, supplying a client factory and the
@@ -253,3 +253,7 @@ it is published rather than kept test-project-private so a transport author writ
 fixtures of their own pays the twelve-member tax once.
 
 Not for production use.
+
+## Trademarks
+
+Canton and Daml are registered trademarks of Digital Asset (Switzerland) GmbH. Digital Asset is not affiliated with, and has not sponsored or endorsed, this SDK.

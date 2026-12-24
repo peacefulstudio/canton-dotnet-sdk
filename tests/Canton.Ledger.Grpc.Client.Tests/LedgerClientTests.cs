@@ -408,7 +408,7 @@ public sealed class LedgerClientTests : IDisposable
     }
 
     [Fact]
-    public async Task TryExerciseAsync_throws_when_the_committed_transaction_has_no_matching_event()
+    public async Task TryExerciseAsync_returns_CommittedUndecodable_when_the_committed_transaction_has_no_matching_event()
     {
         var transaction = new Transaction { UpdateId = "update-456", Offset = 789L };
 
@@ -420,10 +420,12 @@ public sealed class LedgerClientTests : IDisposable
 
         var client = CreateClient();
 
-        var act = () => client.TryExerciseAsync<object>(
+        var outcome = await client.TryExerciseAsync<object>(
             exerciseCommand, ActAs, cancellationToken: TestContext.Current.CancellationToken);
 
-        (await act.Should().ThrowAsync<InvalidOperationException>()).Which.Message.Should().StartWith(
+        var undecodable = outcome.Should().BeOfType<ExerciseOutcome<object>.CommittedUndecodable>().Subject;
+        undecodable.UpdateId.Should().Be("update-456");
+        undecodable.Message.Should().StartWith(
             "Submission succeeded but no 'Archive' exercise on contract '00contract123' was recorded on transaction update-456.");
     }
 

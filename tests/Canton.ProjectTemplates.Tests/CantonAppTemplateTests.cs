@@ -11,7 +11,8 @@ using Xunit;
 
 namespace Canton.ProjectTemplates.Tests;
 
-public sealed partial class CantonAppTemplateTests(PackedTemplateFixture fixture) : IClassFixture<PackedTemplateFixture>
+[Collection(PackedTemplateCollectionDefinition.Name)]
+public sealed partial class CantonAppTemplateTests(PackedTemplateFixture fixture)
 {
     private const string ProjectName = "Acme.Ledger";
 

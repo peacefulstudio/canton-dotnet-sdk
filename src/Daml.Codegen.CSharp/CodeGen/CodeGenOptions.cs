@@ -135,6 +135,15 @@ public sealed class CodeGenOptions
     /// in the README, which always identifies this codegen tool.
     /// </summary>
     public string? RepositoryUrl { get; init; }
+
+    /// <summary>
+    /// The Daml identity each generated type states when its emitted module is not the module it was
+    /// declared in, keyed by the emitted <c>Module:Name</c>: the runtime's own stdlib bindings are
+    /// emitted from a synthetic package, and their types must state the stdlib packages they come
+    /// from. When set, no <c>DamlPackage</c> class and no package attribute is emitted, and a type
+    /// missing from it fails the run rather than taking the emitted package's identity.
+    /// </summary>
+    internal IReadOnlyDictionary<string, DamlEntityOrigin>? EntityOrigins { get; init; }
 }
 
 /// <summary>
@@ -182,3 +191,9 @@ public sealed record GeneratedFile
         return new GeneratedFile(relativePath, string.Empty, binaryContent.ToArray());
     }
 }
+
+/// <summary>The Daml package, module and name a generated type was declared under.</summary>
+/// <param name="PackageId">The id of the declaring package.</param>
+/// <param name="ModuleName">The declaring module, in the Daml-LF spelling.</param>
+/// <param name="EntityName">The type name, in the Daml-LF spelling.</param>
+internal sealed record DamlEntityOrigin(string PackageId, string ModuleName, string EntityName);

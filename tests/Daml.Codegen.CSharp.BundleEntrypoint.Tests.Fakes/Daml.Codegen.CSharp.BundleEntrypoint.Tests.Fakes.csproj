@@ -1,0 +1,8 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <AssemblyName>fake-bundle-tool</AssemblyName>
+    <RootNamespace>Daml.Codegen.CSharp.BundleEntrypoint.Tests.Fakes</RootNamespace>
+  </PropertyGroup>
+
+</Project>

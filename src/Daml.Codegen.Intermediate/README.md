@@ -15,7 +15,7 @@ own consumer of the intermediate representation.
 ## Installation
 
 ```bash
-dotnet add package Daml.Codegen.Intermediate --version 0.8.3
+dotnet add package Daml.Codegen.Intermediate --version 0.8.4
 ```
 
 ## Usage
@@ -33,3 +33,7 @@ await using (var stream = File.OpenRead("intermediate.binpb"))
 ## License
 
 Apache-2.0. See the repository's LICENSE file.
+
+## Trademarks
+
+Canton and Daml are registered trademarks of Digital Asset (Switzerland) GmbH. Digital Asset is not affiliated with, and has not sponsored or endorsed, this SDK.

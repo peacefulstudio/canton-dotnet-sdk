@@ -15,6 +15,7 @@ public sealed partial record AnsEntryContext
     /// <summary>
     /// Choice argument type for AnsEntryContext_Terminate.
     /// </summary>
+    [global::Daml.Runtime.Data.DamlEntityAttribute(global::Splice.Ans.DamlPackage.Id, "Splice.Ans", "AnsEntryContext_Terminate")]
     public sealed record AnsEntryContext_Terminate(
         [property: global::Daml.Runtime.Data.DamlFieldAttribute("actor")] global::Daml.Runtime.Data.Party Actor,
         [property: global::Daml.Runtime.Data.DamlFieldAttribute("terminatedSubscriptionCid")] global::Daml.Runtime.Contracts.ContractId<global::Splice.Wallet.Subscriptions.TerminatedSubscription> TerminatedSubscriptionCid

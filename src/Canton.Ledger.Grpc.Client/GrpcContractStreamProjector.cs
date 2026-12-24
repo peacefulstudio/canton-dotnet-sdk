@@ -45,7 +45,7 @@ internal static class GrpcContractStreamProjector
             throw MalformedResponse.MissingRequiredField("the GetContract response has no created_event");
         }
 
-        GrpcProjectionCore.RequireTemplateId(created.TemplateId, nameof(Com.Daml.Ledger.Api.V2.CreatedEvent), created.ContractId);
+        GrpcProjectionCore.RequireIdentifiers(created);
         if (!GrpcMarkerMatcher<T>.MatchesProtoCreated(created) || !GrpcProjectionCore.TryResolvePayload<T, T>(created, out var payload))
         {
             throw new InvalidOperationException(
@@ -75,16 +75,26 @@ internal static class GrpcContractStreamProjector
             : DisclosureOf(created, wireSynchronizerId);
     }
 
-    public static RuntimeDisclosedContract? DisclosureOf(GetEventsByContractIdResponse response) =>
-        response.Archived is not null
-            ? null
-            : DisclosureOf(response.Created?.CreatedEvent, wireSynchronizerId: null);
+    public static RuntimeDisclosedContract? DisclosureOf(GetEventsByContractIdResponse response)
+    {
+        if (response.Archived is not null)
+        {
+            return null;
+        }
+
+        var created = response.Created?.CreatedEvent;
+        if (created is not null)
+        {
+            LedgerWireConversions.RequireNonBlankIdentifiers(created);
+        }
+        return DisclosureOf(created, wireSynchronizerId: null);
+    }
 
     private static RuntimeDisclosedContract? DisclosureOf(ProtoCreatedEvent? created, string? wireSynchronizerId) =>
         created is { CreatedEventBlob.IsEmpty: false, TemplateId: { } templateId }
             ? new RuntimeDisclosedContract(
                 MalformedResponse.RequireContractId(created.ContractId, "a created event"),
-                LedgerWireConversions.ToRuntimeIdentifier(templateId),
+                LedgerWireConversions.ToUnvalidatedIdentifier(templateId),
                 created.CreatedEventBlob.Memory)
             {
                 SynchronizerId = StreamEventClassifier.Synchronizer(wireSynchronizerId),

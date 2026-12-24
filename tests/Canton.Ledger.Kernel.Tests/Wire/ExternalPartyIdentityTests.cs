@@ -49,6 +49,30 @@ public class ExternalPartyIdentityTests
     }
 
     [Fact]
+    public void FingerprintOf_an_ML_DSA_65_SubjectPublicKeyInfo_hashes_the_bytes_as_given_like_Canton_does()
+    {
+        var key = new SigningPublicKey(
+            PublicKeyFormat.DerX509SubjectPublicKeyInfo,
+            Convert.FromBase64String(MeasuredKeyFingerprints.MlDsa65SubjectPublicKeyInfoBase64),
+            SigningKeySpec.MlDsa65);
+
+        ExternalPartyIdentity.FingerprintOf(key)
+            .Should().Be("12200a9ae67508588af22e0235bd670c67b75e7c8366706ac716ab562f3d2dc2eef7");
+    }
+
+    [Fact]
+    public void FingerprintOf_a_P384_SubjectPublicKeyInfo_hashes_the_bytes_as_given_like_Canton_does()
+    {
+        var key = new SigningPublicKey(
+            PublicKeyFormat.DerX509SubjectPublicKeyInfo,
+            Convert.FromHexString(MeasuredKeyFingerprints.P384SubjectPublicKeyInfoHex),
+            SigningKeySpec.EcP384);
+
+        ExternalPartyIdentity.FingerprintOf(key)
+            .Should().Be("1220c83e51f09354ad7d8b540ebfe5dce33c131f25a63279ac8331602698cb9ef8ec");
+    }
+
+    [Fact]
     public void FingerprintOf_an_Ed25519_SubjectPublicKeyInfo_that_is_not_an_Ed25519_key_is_rejected()
     {
         var key = new SigningPublicKey(PublicKeyFormat.DerX509SubjectPublicKeyInfo, new byte[] { 4, 5, 6 }, SigningKeySpec.EcCurve25519);

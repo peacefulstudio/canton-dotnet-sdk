@@ -5,7 +5,7 @@ Runtime library for Daml C# code generation, part of the [Canton .NET SDK](https
 ## Installation
 
 ```bash
-dotnet add package Daml.Runtime --version 0.8.3
+dotnet add package Daml.Runtime --version 0.8.4
 ```
 
 ## Usage
@@ -155,8 +155,9 @@ ExerciseOutcome<ContractId<IouContract>> outcome =
     tx.ProjectChoiceResult(IouContract.ChoiceTransfer, contractId.Value);
 ```
 
-The exercise is matched by contract id, choice name and template (or interface) name, with the
-package id ignored. A result that fails to decode is `CommittedUndecodable`, because the
+The exercise is matched by contract id, choice name and template (or interface) name. A template is
+matched by package name, so any package id of that name matches; an interface is matched by its exact
+package id. A result that fails to decode is `CommittedUndecodable`, because the
 command committed; a transaction with no exercise of the choice on that contract throws
 `InvalidOperationException`, since a conforming ledger never answers that way.
 
@@ -440,3 +441,7 @@ Canton, validator operations), please write to
 ## License
 
 Apache-2.0
+
+## Trademarks
+
+Canton and Daml are registered trademarks of Digital Asset (Switzerland) GmbH. Digital Asset is not affiliated with, and has not sponsored or endorsed, this SDK.
