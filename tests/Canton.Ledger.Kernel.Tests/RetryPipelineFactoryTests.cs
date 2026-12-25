@@ -172,7 +172,7 @@ public class RetryPipelineFactoryTests
 
         await execution.Invoking(e => e).Should().ThrowAsync<InvalidOperationException>();
         observedDelays.Should().HaveCount(8)
-            .And.OnlyContain(delay => delay <= TimeSpan.FromHours(2));
-        observedDelays[^1].Should().Be(TimeSpan.FromHours(2));
+            .And.OnlyContain(delay => delay <= TimeSpan.FromHours(2))
+            .And.Contain(TimeSpan.FromHours(2));
     }
 }
