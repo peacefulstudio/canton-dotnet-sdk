@@ -101,7 +101,15 @@ internal sealed class AssembledTools : IDisposable
         Directory.EnumerateFileSystemEntries(TempRoot)
             .Where(entry => !DotnetRuntimePipePrefixes.Any(prefix => Path.GetFileName(entry).StartsWith(prefix, StringComparison.Ordinal)));
 
-    public void Dispose() => Directory.Delete(Root, recursive: true);
+    public void Dispose()
+    {
+        try
+        {
+            Directory.Delete(Root, recursive: true);
+        }
+        catch (IOException ex) { Console.Error.WriteLine($"[assembled-tools cleanup] Could not delete {Root}: {ex.Message}"); }
+        catch (UnauthorizedAccessException ex) { Console.Error.WriteLine($"[assembled-tools cleanup] Could not delete {Root}: {ex.Message}"); }
+    }
 
     private static string OutputDirectory(string key) =>
         typeof(AssembledTools).Assembly

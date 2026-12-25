@@ -94,6 +94,14 @@ internal static class BashScriptRunner
     internal sealed class TempDirectory : IDisposable
     {
         public string Path { get; } = Directory.CreateTempSubdirectory("script-test-").FullName;
-        public void Dispose() => Directory.Delete(Path, recursive: true);
+        public void Dispose()
+        {
+            try
+            {
+                Directory.Delete(Path, recursive: true);
+            }
+            catch (IOException ex) { Console.Error.WriteLine($"[bash script cleanup] Could not delete {Path}: {ex.Message}"); }
+            catch (UnauthorizedAccessException ex) { Console.Error.WriteLine($"[bash script cleanup] Could not delete {Path}: {ex.Message}"); }
+        }
     }
 }
