@@ -17,7 +17,6 @@ public partial class PackageNameTableTests
             Version = new Version(1, 0, 0),
             LfVersion = "2.1",
             Modules = modules,
-            DependencyReferences = []
         };
 
     private static DamlInterface InterfaceWithChoice(string name) =>
@@ -134,7 +133,7 @@ public partial class PackageNameTableTests
             Module("Alpha", templates: [Template("Asset")]),
             Module("Beta", templates: [Template("Loan")])));
 
-        table.TopLevelTypeNames("Alpha").Should().BeEquivalentTo(["Asset", "PackageRegistration_ab12"]);
-        table.TopLevelTypeNames("Beta").Should().BeEquivalentTo(["Loan"]);
+        table.TopLevelTypeNames("Alpha").Should().BeEquivalentTo(["Asset", "PackageRegistration_ab12", "DamlPackage"]);
+        table.TopLevelTypeNames("Beta").Should().BeEquivalentTo(["Loan", "DamlPackage"]);
     }
 }

@@ -1,6 +1,8 @@
 // Copyright 2026 Peaceful Studio OÜ
 // SPDX-License-Identifier: Apache-2.0
 
+using Canton.Ledger.Abstractions;
+using Canton.Ledger.Kernel.Wire;
 using Com.Daml.Ledger.Api.V2;
 using Daml.Runtime.Contracts;
 using Daml.Runtime.Data;
@@ -154,7 +156,7 @@ internal static class DamlValueConverter
         {
             var f = record.Fields[i];
             var fieldValue = f.Value
-                ?? throw new InvalidOperationException(
+                ?? throw MalformedResponse.WithDetail(
                     $"Record field '{f.Label}' has no Value set.");
             fields[i] = new DamlField(f.Label, FromProtoValue(fieldValue));
         }
@@ -167,8 +169,8 @@ internal static class DamlValueConverter
     /// equivalent. Numeric wire values are parsed via <see cref="DamlNumeric.TryParseCanonical"/>,
     /// preserving the full Daml Numeric range and precision (up to 38 significant digits) without
     /// overflow or silent rounding to <see cref="decimal"/>. Throws
-    /// <see cref="InvalidOperationException"/> when the proto sum-case is unset (a malformed wire
-    /// payload), and <see cref="FormatException"/> when a Numeric value is not canonical.
+    /// <see cref="MalformedResponseException"/> when the proto sum-case is unset or unsupported,
+    /// or a Numeric value is not canonical (a malformed wire payload).
     /// </summary>
     public static DamlValue FromProtoValue(Value value)
     {
@@ -176,7 +178,7 @@ internal static class DamlValueConverter
 
         return value.SumCase switch
         {
-            Value.SumOneofCase.None => throw new InvalidOperationException(
+            Value.SumOneofCase.None => throw MalformedResponse.WithDetail(
                 "Received a proto Value with no value set (SumCase.None). " +
                 "This typically indicates a malformed response from the ledger."),
             Value.SumOneofCase.Unit => DamlUnit.Instance,
@@ -186,7 +188,7 @@ internal static class DamlValueConverter
             Value.SumOneofCase.Party => new DamlParty(value.Party),
             Value.SumOneofCase.Numeric => DamlNumeric.TryParseCanonical(value.Numeric, out var parsed)
                 ? parsed
-                : throw new FormatException(
+                : throw MalformedResponse.WithDetail(
                     $"Cannot parse proto Numeric value '{value.Numeric}' as a canonical Daml Numeric."),
             Value.SumOneofCase.Date => DamlDate.FromDaysSinceEpoch(value.Date),
             Value.SumOneofCase.Timestamp => DamlTimestamp.FromMicrosecondsSinceEpoch(value.Timestamp),
@@ -206,18 +208,18 @@ internal static class DamlValueConverter
                 RequireMessage(value.GenMap, Value.SumOneofCase.GenMap)),
             Value.SumOneofCase.Enum => FromProtoEnumValue(
                 RequireMessage(value.Enum, Value.SumOneofCase.Enum)),
-            _ => throw new NotSupportedException($"Proto Value case {value.SumCase} is not supported")
+            _ => throw MalformedResponse.WithDetail($"Proto Value case {value.SumCase} is not supported")
         };
     }
 
     private static T RequireMessage<T>(T? message, Value.SumOneofCase sumCase) where T : class =>
-        message ?? throw new InvalidOperationException(
+        message ?? throw MalformedResponse.WithDetail(
             $"Received a malformed proto Value: SumCase.{sumCase} is set but {sumCase} message is null.");
 
     private static DamlVariant FromProtoVariantValue(Variant variant)
     {
         var innerValue = variant.Value
-            ?? throw new InvalidOperationException(
+            ?? throw MalformedResponse.WithDetail(
                 $"Variant '{variant.Constructor}' has no Value set.");
         return new DamlVariant(
             variant.VariantId is not null ? FromProtoIdentifier(variant.VariantId) : null,
@@ -239,10 +241,10 @@ internal static class DamlValueConverter
         foreach (var entry in map.Entries)
         {
             var entryValue = entry.Value
-                ?? throw new InvalidOperationException(
+                ?? throw MalformedResponse.WithDetail(
                     $"TextMap entry '{entry.Key}' has no Value set.");
             if (!dict.TryAdd(entry.Key, FromProtoValue(entryValue)))
-                throw new InvalidOperationException(
+                throw MalformedResponse.WithDetail(
                     $"TextMap contains duplicate key '{entry.Key}'.");
         }
         return new DamlTextMap(dict);
@@ -254,9 +256,9 @@ internal static class DamlValueConverter
         foreach (var entry in map.Entries)
         {
             var entryKey = entry.Key
-                ?? throw new InvalidOperationException("GenMap entry has no Key set.");
+                ?? throw MalformedResponse.WithDetail("GenMap entry has no Key set.");
             var entryValue = entry.Value
-                ?? throw new InvalidOperationException("GenMap entry has no Value set.");
+                ?? throw MalformedResponse.WithDetail("GenMap entry has no Value set.");
             entries.Add((FromProtoValue(entryKey), FromProtoValue(entryValue)));
         }
         return new DamlGenMap(entries);

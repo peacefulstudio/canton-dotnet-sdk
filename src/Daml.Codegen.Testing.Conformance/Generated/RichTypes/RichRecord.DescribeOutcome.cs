@@ -14,6 +14,7 @@ public sealed partial record RichRecord
     /// <summary>
     /// Choice argument type for DescribeOutcome.
     /// </summary>
+    [global::Daml.Runtime.Data.DamlEntityAttribute(global::Daml.Codegen.Testing.Conformance.RichTypes.DamlPackage.Id, "RichTypes", "DescribeOutcome")]
     public sealed record DescribeOutcome(
         [property: global::Daml.Runtime.Data.DamlFieldAttribute("probe")] long? Probe
     ) : global::Daml.Runtime.Data.IDamlRecord<DescribeOutcome>

@@ -46,7 +46,6 @@ public static class StdlibRuntimeBindings
                     Interfaces = [],
                 },
             ],
-            DependencyReferences = [],
         };
         var dar = new DarModel { MainPackage = package, Dependencies = stablePackages };
         var options = new CodeGenOptions
@@ -54,6 +53,7 @@ public static class StdlibRuntimeBindings
             EnableNullableReferenceTypes = true,
             UseFileScopedNamespaces = true,
             IncludeDependencies = false,
+            EntityOrigins = OriginsOf(stablePackages),
         };
 
         var namespaceDirectory = StdlibNamespace.Replace('.', '/') + "/";
@@ -62,6 +62,13 @@ public static class StdlibRuntimeBindings
             .OrderBy(file => file.RelativePath, StringComparer.Ordinal)
             .ToList();
     }
+
+    private static Dictionary<string, DamlEntityOrigin> OriginsOf(IReadOnlyList<DamlPackage> stablePackages) =>
+        stablePackages
+            .SelectMany(package => package.Modules.SelectMany(module => module.DataTypes
+                .Where(dataType => StdlibRuntimeInventoryAccess.Generated.Contains((module.Name, dataType.Name)))
+                .Select(dataType => (dataType.Name, Origin: new DamlEntityOrigin(package.PackageId, module.Name, dataType.Name)))))
+            .ToDictionary(entry => $"{StdlibNamespace}:{entry.Name}", entry => entry.Origin, StringComparer.Ordinal);
 
     private static List<DamlDataType> SelectGeneratedDataTypes(IReadOnlyList<DamlPackage> stablePackages)
     {
@@ -79,7 +86,12 @@ public static class StdlibRuntimeBindings
 
         return StdlibRuntimeInventoryAccess.Generated
             .OrderBy(key => key, Comparer<(string Module, string Name)>.Default)
-            .Select(key => WithLocalReferencesInSyntheticModule(declared[key].Single()))
+            .Select(key => declared[key].Single())
+            .Select(dataType =>
+            {
+                StdlibNameValidation.Require(dataType);
+                return WithLocalReferencesInSyntheticModule(dataType);
+            })
             .ToList();
     }
 

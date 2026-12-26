@@ -12,6 +12,7 @@ namespace Daml.Codegen.Testing.Conformance.ContractKeys;
 /// <summary>
 /// Generated from Daml record StewardshipView
 /// </summary>
+[global::Daml.Runtime.Data.DamlEntityAttribute(global::Daml.Codegen.Testing.Conformance.ContractKeys.DamlPackage.Id, "ContractKeys", "StewardshipView")]
 public sealed record StewardshipView(
     [property: global::Daml.Runtime.Data.DamlFieldAttribute("charterSummary")] string CharterSummary
 ) : global::Daml.Codegen.Testing.Conformance.ContractKeys.IStewardship, global::Daml.Runtime.Data.IDamlRecord<StewardshipView>

@@ -14,6 +14,7 @@ public sealed partial record RichRecord
     /// <summary>
     /// Choice argument type for Relabel.
     /// </summary>
+    [global::Daml.Runtime.Data.DamlEntityAttribute(global::Daml.Codegen.Testing.Conformance.RichTypes.DamlPackage.Id, "RichTypes", "Relabel")]
     public sealed record Relabel(
         [property: global::Daml.Runtime.Data.DamlFieldAttribute("newLabel")] string NewLabel
     ) : global::Daml.Runtime.Data.IDamlRecord<Relabel>

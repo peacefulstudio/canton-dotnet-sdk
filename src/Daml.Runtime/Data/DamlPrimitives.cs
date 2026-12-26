@@ -494,10 +494,18 @@ public sealed record DamlTimestamp(DateTimeOffset Value) : DamlValue
             "Microseconds since epoch must resolve to a timestamp within the Daml-LF Timestamp range (0001-01-01T00:00:00Z to 9999-12-31T23:59:59.999999Z).");
 
     /// <summary>
-    /// Gets the microseconds since epoch.
+    /// Gets the microseconds since epoch, rounding a sub-microsecond tick count toward earlier time
+    /// (floor), so a timestamp before 1970 truncates to the same microsecond as the JSON encoding does.
     /// </summary>
-    public long MicrosecondsSinceEpoch =>
-        (Value - DateTimeOffset.UnixEpoch).Ticks / TicksPerMicrosecond;
+    public long MicrosecondsSinceEpoch
+    {
+        get
+        {
+            var (microseconds, remainderTicks) =
+                Math.DivRem((Value - DateTimeOffset.UnixEpoch).Ticks, TicksPerMicrosecond);
+            return remainderTicks < 0 ? microseconds - 1 : microseconds;
+        }
+    }
 
     /// <summary>Unwraps the underlying timestamp.</summary>
     public static implicit operator DateTimeOffset(DamlTimestamp value) => value.Value;

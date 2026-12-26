@@ -16,6 +16,7 @@ namespace Splice.Api.Token.AllocationInstructionV2;
 /// <summary>
 /// Generated from Daml record AllocationFactory_Allocate
 /// </summary>
+[global::Daml.Runtime.Data.DamlEntityAttribute(global::Splice.Api.Token.AllocationInstructionV2.DamlPackage.Id, "Splice.Api.Token.AllocationInstructionV2", "AllocationFactory_Allocate")]
 public sealed record AllocationFactory_Allocate(
     global::Splice.Api.Token.AllocationV2.SettlementInfo Settlement,
     global::Splice.Api.Token.AllocationV2.AllocationSpecification Allocation,

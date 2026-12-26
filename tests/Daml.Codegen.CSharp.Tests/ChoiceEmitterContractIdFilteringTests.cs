@@ -31,7 +31,6 @@ public class ChoiceEmitterContractIdFilteringTests
                     Interfaces = [],
                 },
             ],
-            DependencyReferences = [],
         };
 
     private static DamlChoice Choice(string name, DamlType returnType) =>

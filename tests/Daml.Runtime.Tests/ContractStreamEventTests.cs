@@ -393,6 +393,14 @@ public class ContractStreamEventTests
     }
 
     [Fact]
+    public void Unclassified_rejects_an_unknown_kind_with_a_blank_raw_descriptor()
+    {
+        var act = () => new ContractStreamEvent<TestTemplate>.Unclassified(null, UnclassifiedKind.Unknown, "   ");
+
+        act.Should().Throw<ArgumentException>().WithParameterName("RawKind");
+    }
+
+    [Fact]
     public void Unclassified_without_an_offset_still_rejects_an_unknown_kind_without_a_raw_descriptor()
     {
         var act = () => new ContractStreamEvent<TestTemplate>.Unclassified(null, UnclassifiedKind.Unknown, null);

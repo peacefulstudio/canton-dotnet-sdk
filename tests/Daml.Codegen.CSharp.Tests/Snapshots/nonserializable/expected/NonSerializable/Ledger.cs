@@ -22,6 +22,7 @@ namespace NonSerializable;
 /// <summary>
 /// Generated from Daml template NonSerializable:Ledger
 /// </summary>
+[global::Daml.Runtime.Data.DamlEntityAttribute(global::NonSerializable.DamlPackage.Id, "NonSerializable", "Ledger")]
 public sealed partial record Ledger(
     [property: global::Daml.Runtime.Data.DamlFieldAttribute("owner")] global::Daml.Runtime.Data.Party Owner,
     [property: global::Daml.Runtime.Data.DamlFieldAttribute("balance")] long Balance
@@ -37,13 +38,13 @@ public sealed partial record Ledger(
     }
 
     /// <summary>Gets the template identifier.</summary>
-    public static global::Daml.Runtime.Data.Identifier TemplateId { get; } = new("9945469c2677bb8ba341678233b394f3222cc1cf72687301cbff3a3aa5ad912b", "NonSerializable", "Ledger");
+    public static global::Daml.Runtime.Data.Identifier TemplateId { get; } = new(global::NonSerializable.DamlPackage.Id, "NonSerializable", "Ledger");
 
     /// <summary>Gets the package ID.</summary>
-    public static string PackageId => "9945469c2677bb8ba341678233b394f3222cc1cf72687301cbff3a3aa5ad912b";
+    public static string PackageId => global::NonSerializable.DamlPackage.Id;
 
     /// <summary>Gets the package name.</summary>
-    public static string PackageName => "nonserializable";
+    public static string PackageName => "nonserializable-h8a0b5ae43773";
 
     /// <summary>Gets the package version.</summary>
     public static global::System.Version PackageVersion { get; } = new(0, 0, 1);

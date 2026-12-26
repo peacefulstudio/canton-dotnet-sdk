@@ -15,6 +15,7 @@ public sealed partial record EphemeralFactory
     /// <summary>
     /// Choice argument type for Churn.
     /// </summary>
+    [global::Daml.Runtime.Data.DamlEntityAttribute(global::Daml.Codegen.Testing.Conformance.SubmitShapes.DamlPackage.Id, "SubmitShapes", "Churn")]
     public sealed record Churn(
         [property: global::Daml.Runtime.Data.DamlFieldAttribute("retiring")] global::Daml.Runtime.Contracts.ContractId<global::Daml.Codegen.Testing.Conformance.SubmitShapes.Ephemeral> Retiring
     ) : global::Daml.Runtime.Data.IDamlRecord<Churn>

@@ -84,4 +84,48 @@ public class CliOptionValidationTests : IDisposable
         File.Exists(Path.Combine(_workspace, interfacePath)).Should().BeTrue(
             "the --namespace value prefixes each module namespace and the --root value filters, never the other way round");
     }
+
+    [Theory]
+    [InlineData("0.8.0")]
+    [InlineData("0.8.3")]
+    [InlineData("0.8.3-preview.1")]
+    [InlineData("0.8")]
+    [InlineData("0.9.0")]
+    [InlineData("1.8.4")]
+    public async Task CliOptionValidation_runtime_version_the_bindings_cannot_compile_against_is_rejected(string runtimeVersion)
+    {
+        var originalError = Console.Error;
+        using var stderr = new StringWriter();
+        Console.SetError(stderr);
+        int exit;
+        try
+        {
+            exit = await Program.Main(
+                ["--intermediate", FixtureIntermediate(), "-o", _workspace, "--generate-project", "--runtime-version", runtimeVersion]);
+        }
+        finally
+        {
+            Console.SetError(originalError);
+        }
+
+        exit.Should().Be(1);
+        stderr.ToString().Should().Contain($"--runtime-version '{runtimeVersion}'").And.Contain("0.8.4 or later in the 0.8 line");
+        Directory.GetFileSystemEntries(_workspace).Should().BeEmpty("validation fails before anything is written");
+    }
+
+    [Theory]
+    [InlineData("0.8.4")]
+    [InlineData("0.8.4-preview.1")]
+    [InlineData("0.8.9")]
+    [InlineData("0.8.*")]
+    public async Task CliOptionValidation_runtime_version_the_floor_does_not_exclude_is_written_to_the_project(string runtimeVersion)
+    {
+        var exit = await Program.Main(
+            ["--intermediate", FixtureIntermediate(), "-o", _workspace, "--generate-project", "--runtime-version", runtimeVersion]);
+
+        exit.Should().Be(0);
+        var project = Directory.GetFiles(_workspace, "*.csproj").Should().ContainSingle().Which;
+        (await File.ReadAllTextAsync(project, TestContext.Current.CancellationToken)).Should().Contain(
+            $"<PackageReference Include=\"Daml.Runtime\" Version=\"{runtimeVersion}\"");
+    }
 }

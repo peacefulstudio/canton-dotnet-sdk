@@ -22,6 +22,7 @@ namespace CollisionA;
 /// <summary>
 /// Generated from Daml template CollisionA:Agreement
 /// </summary>
+[global::Daml.Runtime.Data.DamlEntityAttribute(global::CollisionA.DamlPackage.Id, "CollisionA", "Agreement")]
 public sealed partial record Agreement(
     [property: global::Daml.Runtime.Data.DamlFieldAttribute("operator")] global::Daml.Runtime.Data.Party Operator
 ) : global::Daml.Runtime.Contracts.ITemplate, global::Daml.Runtime.Contracts.IHasChoices<Agreement>, global::Daml.Runtime.Contracts.IArchivable<Agreement>, global::Daml.Runtime.Data.IDamlRecord<Agreement>
@@ -35,10 +36,10 @@ public sealed partial record Agreement(
     }
 
     /// <summary>Gets the template identifier.</summary>
-    public static global::Daml.Runtime.Data.Identifier TemplateId { get; } = new("674d886bc72e1fe8d4b9eb85203eb56ca29116dfc769eeeafc977c0e1a887c74", "CollisionA", "Agreement");
+    public static global::Daml.Runtime.Data.Identifier TemplateId { get; } = new(global::CollisionA.DamlPackage.Id, "CollisionA", "Agreement");
 
     /// <summary>Gets the package ID.</summary>
-    public static string PackageId => "674d886bc72e1fe8d4b9eb85203eb56ca29116dfc769eeeafc977c0e1a887c74";
+    public static string PackageId => global::CollisionA.DamlPackage.Id;
 
     /// <summary>Gets the package name.</summary>
     public static string PackageName => "crossmodulecollision";

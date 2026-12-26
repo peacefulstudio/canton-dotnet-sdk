@@ -1,6 +1,7 @@
 // Copyright 2026 Peaceful Studio OÜ
 // SPDX-License-Identifier: Apache-2.0
 
+using Daml.Codegen.Intermediate.Model;
 using Daml.Runtime.Serialization;
 using RuntimeNamespaces = Daml.Runtime.RuntimeNamespaces;
 
@@ -14,16 +15,76 @@ public sealed partial class CSharpCodeGenerator
 
     private const string RegisterMethodName = "Register";
 
-    private IEnumerable<GeneratedFile> GenerateRegistration(
+    private const string RuntimeFloorAttribute =
+        $"global::System.Reflection.AssemblyMetadata(\"{RuntimeCompatibility.AssemblyMetadataKey}\", \"{RuntimeCompatibility.MinimumRuntimeVersion}\")";
+
+    private const string RegistrationFileBaseName = "PackageRegistration";
+
+    private const string DamlPackageFileBaseName = "DamlPackage";
+
+    private sealed record EmittedRegistrationFile(string PackageName, string ModuleName, EmittedDeclarationFile Declaration);
+
+    private EmittedRegistrationFile? GenerateRegistration(
         DarCrossPackageResolver resolver,
-        IReadOnlyList<PackageEmitContext> moduleContexts)
+        IReadOnlyList<PackageEmitContext> moduleContexts,
+        IReadOnlyList<PackageEmitContext> emittingModules,
+        IReadOnlySet<string> packageFilePaths)
     {
-        if (moduleContexts.Count == 0 || moduleContexts[0].NameTable.Registration is not { } registration)
+        if (options.EntityOrigins is not null || emittingModules.Count == 0)
         {
-            yield break;
+            return null;
         }
 
-        var nameTable = moduleContexts[0].NameTable;
+        var nameTable = emittingModules[0].NameTable;
+        var homeModule = nameTable.PackageIdentityNamespace is { } typedHomeNamespace
+            ? moduleContexts.First(candidate => candidate.Namespace == typedHomeNamespace)
+            : emittingModules.MinBy(candidate => candidate.Module.Name, StringComparer.Ordinal)!;
+        var identityNamespace = homeModule.Namespace;
+        var assemblyAttributes = new[] { RuntimeFloorAttribute, DamlPackageAttributeOf(homeModule.Package) };
+
+        var code = nameTable.Registration is { } registration
+            ? EmitFile(identityNamespace, assemblyAttributes, indent => WriteRegistrationClass(indent, registration, RegistrationCallsOf(resolver, moduleContexts, nameTable, registration)))
+            : EmitAssemblyAttributesFile(assemblyAttributes);
+
+        var path = FreeFilePath(identityNamespace, RegistrationFileBaseName, packageFilePaths);
+        return new EmittedRegistrationFile(
+            homeModule.Package.Name,
+            homeModule.Module.Name,
+            new EmittedDeclarationFile("package registration", RegistrationFileBaseName, GeneratedFile.Text(path, code)));
+    }
+
+    private static string DamlPackageAttributeOf(DamlPackage package) =>
+        $"{TypeReferenceQualifier.Qualify(RuntimeTypeNames.DamlPackageAttribute)}" +
+        $"({ConstantsEmitter.TextLiteral(package.PackageId)}, {ConstantsEmitter.TextLiteral(package.Name)}, {ConstantsEmitter.TextLiteral(OriginalVersionOf(package))})";
+
+    private static string OriginalVersionOf(DamlPackage package) =>
+        package.RawVersion ?? $"{package.Version.Major}.{package.Version.Minor}.{Math.Max(package.Version.Build, 0)}";
+
+    private static void WriteRegistrationClass(IndentWriter indent, PackageRegistration registration, IReadOnlyList<string> calls)
+    {
+        indent.AppendLine($"internal static class {registration.ClassName}");
+        indent.AppendLine("{");
+        indent.Indent();
+        indent.AppendLine($"[{ModuleInitializerAttribute}]");
+        indent.AppendLine($"internal static void {RegisterMethodName}()");
+        indent.AppendLine("{");
+        indent.Indent();
+        foreach (var call in calls)
+        {
+            indent.AppendLine(call);
+        }
+        indent.Dedent();
+        indent.AppendLine("}");
+        indent.Dedent();
+        indent.AppendLine("}");
+    }
+
+    private IReadOnlyList<string> RegistrationCallsOf(
+        DarCrossPackageResolver resolver,
+        IReadOnlyList<PackageEmitContext> moduleContexts,
+        PackageNameTable nameTable,
+        PackageRegistration registration)
+    {
         var calls = new List<string>();
         foreach (var template in registration.Templates)
         {
@@ -35,27 +96,17 @@ public sealed partial class CSharpCodeGenerator
             var marker = QualifiedName(nameTable, iface.Module.Name, nameTable.InterfaceMarkerName(iface.Module.Name, iface.Interface.Name));
             calls.Add(RegistrationCall("ForChoices", marker));
         }
+        return calls;
+    }
 
-        var code = EmitFile(registration.Namespace, indent =>
+    private static string FreeFilePath(string moduleNamespace, string baseFileName, IReadOnlySet<string> takenPaths)
+    {
+        var fileBaseName = baseFileName;
+        while (takenPaths.Contains(RelativeFilePath(moduleNamespace, $"{fileBaseName}.cs")))
         {
-            indent.AppendLine($"internal static class {registration.ClassName}");
-            indent.AppendLine("{");
-            indent.Indent();
-            indent.AppendLine($"[{ModuleInitializerAttribute}]");
-            indent.AppendLine($"internal static void {RegisterMethodName}()");
-            indent.AppendLine("{");
-            indent.Indent();
-            foreach (var call in calls)
-            {
-                indent.AppendLine(call);
-            }
-            indent.Dedent();
-            indent.AppendLine("}");
-            indent.Dedent();
-            indent.AppendLine("}");
-        });
-
-        yield return GeneratedFile.Text(RelativeFilePath(registration.Namespace, $"{registration.ClassName}.cs"), code);
+            fileBaseName += "_";
+        }
+        return RelativeFilePath(moduleNamespace, $"{fileBaseName}.cs");
     }
 
     private static IEnumerable<string> RegistrationCallsOf(

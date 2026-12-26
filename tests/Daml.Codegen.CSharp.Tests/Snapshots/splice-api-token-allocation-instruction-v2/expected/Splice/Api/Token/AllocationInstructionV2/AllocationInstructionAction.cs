@@ -13,6 +13,7 @@ namespace Splice.Api.Token.AllocationInstructionV2;
 /// <summary>
 /// Generated from Daml variant AllocationInstructionAction
 /// </summary>
+[global::Daml.Runtime.Data.DamlEntityAttribute(global::Splice.Api.Token.AllocationInstructionV2.DamlPackage.Id, "Splice.Api.Token.AllocationInstructionV2", "AllocationInstructionAction")]
 [global::System.Text.Json.Serialization.JsonConverter(typeof(global::Daml.Runtime.Serialization.DamlVariantJsonConverterFactory))]
 public abstract record AllocationInstructionAction : global::Daml.Runtime.Data.IDamlVariant<AllocationInstructionAction>
 {

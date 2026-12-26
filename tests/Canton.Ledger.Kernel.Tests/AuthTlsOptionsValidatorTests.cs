@@ -26,7 +26,19 @@ public class AuthTlsOptionsValidatorTests
         result.FailureMessage.Should().Be(
             "SampleOptions.Tls is configured while client-credentials authentication "
             + "uses an unconfigured ClientCredentialsOptions.Tls. Configure TLS separately "
-            + "for the token endpoint.");
+            + "for the token endpoint, or set ClientCredentialsOptions.Tls.UseOperatingSystemTrust "
+            + "when the token endpoint presents a certificate the operating system trusts.");
+    }
+
+    [Fact]
+    public void Validate_succeeds_when_options_tls_is_configured_and_auth_tls_uses_operating_system_trust()
+    {
+        var validator = ValidatorFor(
+            registerClientCredentials: true, authTls: new TlsOptions { UseOperatingSystemTrust = true });
+
+        var result = validator.Validate(Options.DefaultName, new SampleOptions { Tls = ConfiguredTls });
+
+        result.Succeeded.Should().BeTrue();
     }
 
     [Fact]

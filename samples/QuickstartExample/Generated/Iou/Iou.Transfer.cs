@@ -14,6 +14,7 @@ public sealed partial record Iou
     /// <summary>
     /// Choice argument type for Transfer.
     /// </summary>
+    [global::Daml.Runtime.Data.DamlEntityAttribute(global::Iou.DamlPackage.Id, "Iou", "Transfer")]
     public sealed record Transfer(
         [property: global::Daml.Runtime.Data.DamlFieldAttribute("newOwner")] global::Daml.Runtime.Data.Party NewOwner
     ) : global::Daml.Runtime.Data.IDamlRecord<Transfer>

@@ -22,9 +22,10 @@ namespace Canton.Ledger.Abstractions;
 /// </para>
 /// <para>
 /// Each payload is decoded strictly through the generated Daml-LF JSON reader, which is why the
-/// payload-returning methods require <c>IDamlRecord&lt;T&gt;</c>. A payload that omits an optional
-/// field's key, or carries a bare JSON number for an <c>Int64</c> or <c>Numeric</c>, fails with a
-/// <see cref="System.Text.Json.JsonException"/>.
+/// payload-returning methods require <c>IDamlRecord&lt;T&gt;</c>. A payload that omits the key of an
+/// <c>Optional</c> field decodes that field as <c>None</c>, as PQS's <c>excludenulls</c> encoding
+/// produces. A payload that omits any other field's key, or carries a bare JSON number for an
+/// <c>Int64</c> or <c>Numeric</c>, fails with a <see cref="System.Text.Json.JsonException"/>.
 /// </para>
 /// </remarks>
 public interface IPqsClient
@@ -32,6 +33,10 @@ public interface IPqsClient
     /// <summary>
     /// Queries all active contracts of a given template type.
     /// </summary>
+    /// <exception cref="ResponseTooLargeException">
+    /// The result holds more than 64 × 1024 × 1024 characters of contract ids and payload text. No
+    /// partial result is returned; read a larger set in pages with <see cref="PqsPage"/>.
+    /// </exception>
     Task<IReadOnlyList<Contract<T>>> QueryAsync<T>(
         CancellationToken cancellationToken = default)
         where T : ITemplate, IDamlRecord<T>;
@@ -57,6 +62,10 @@ public interface IPqsClient
     /// </example>
     /// <typeparam name="TInterface">The generated Daml interface marker (e.g. <c>IHolding</c>).</typeparam>
     /// <typeparam name="TView">The interface's view record (e.g. <c>HoldingView</c>).</typeparam>
+    /// <exception cref="ResponseTooLargeException">
+    /// The result holds more than 64 × 1024 × 1024 characters of contract ids and payload text. No
+    /// partial result is returned; read a larger set in pages with <see cref="PqsPage"/>.
+    /// </exception>
     Task<IReadOnlyList<InterfaceContract<TInterface, TView>>> QueryAsync<TInterface, TView>(
         CancellationToken cancellationToken = default)
         where TInterface : IDamlInterface, IHasView<TView>
@@ -74,6 +83,10 @@ public interface IPqsClient
     ///     ct);
     /// </code>
     /// </example>
+    /// <exception cref="ResponseTooLargeException">
+    /// The result holds more than 64 × 1024 × 1024 characters of contract ids and payload text. No
+    /// partial result is returned; read a larger set in pages with <see cref="PqsPage"/>.
+    /// </exception>
     Task<IReadOnlyList<Contract<T>>> QueryAsync<T>(
         PqsFilter filter,
         CancellationToken cancellationToken = default)
@@ -90,6 +103,10 @@ public interface IPqsClient
     /// </remarks>
     /// <param name="page">The bounded page of results to fetch.</param>
     /// <param name="cancellationToken">Cancels the query.</param>
+    /// <exception cref="ResponseTooLargeException">
+    /// The result holds more than 64 × 1024 × 1024 characters of contract ids and payload text. No
+    /// partial result is returned; read a larger set in pages with <see cref="PqsPage"/>.
+    /// </exception>
     Task<IReadOnlyList<Contract<T>>> QueryAsync<T>(
         PqsPage page,
         CancellationToken cancellationToken = default)
@@ -110,6 +127,10 @@ public interface IPqsClient
     /// <param name="cancellationToken">Cancels the query.</param>
     /// <typeparam name="TInterface">The generated Daml interface marker (e.g. <c>IHolding</c>).</typeparam>
     /// <typeparam name="TView">The interface's view record (e.g. <c>HoldingView</c>).</typeparam>
+    /// <exception cref="ResponseTooLargeException">
+    /// The result holds more than 64 × 1024 × 1024 characters of contract ids and payload text. No
+    /// partial result is returned; read a larger set in pages with <see cref="PqsPage"/>.
+    /// </exception>
     Task<IReadOnlyList<InterfaceContract<TInterface, TView>>> QueryAsync<TInterface, TView>(
         PqsPage page,
         CancellationToken cancellationToken = default)
@@ -136,6 +157,10 @@ public interface IPqsClient
     /// <param name="filter">The filter matching contracts must satisfy.</param>
     /// <param name="page">The bounded page of results to fetch.</param>
     /// <param name="cancellationToken">Cancels the query.</param>
+    /// <exception cref="ResponseTooLargeException">
+    /// The result holds more than 64 × 1024 × 1024 characters of contract ids and payload text. No
+    /// partial result is returned; read a larger set in pages with <see cref="PqsPage"/>.
+    /// </exception>
     Task<IReadOnlyList<Contract<T>>> QueryAsync<T>(
         PqsFilter filter,
         PqsPage page,

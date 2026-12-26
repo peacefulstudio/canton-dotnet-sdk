@@ -13,6 +13,7 @@ namespace Splice.Api.Token.TransferInstructionV2;
 /// <summary>
 /// Generated from Daml variant TransferInstructionAction
 /// </summary>
+[global::Daml.Runtime.Data.DamlEntityAttribute(global::Splice.Api.Token.TransferInstructionV2.DamlPackage.Id, "Splice.Api.Token.TransferInstructionV2", "TransferInstructionAction")]
 [global::System.Text.Json.Serialization.JsonConverter(typeof(global::Daml.Runtime.Serialization.DamlVariantJsonConverterFactory))]
 public abstract record TransferInstructionAction : global::Daml.Runtime.Data.IDamlVariant<TransferInstructionAction>
 {

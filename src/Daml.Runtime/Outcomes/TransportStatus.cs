@@ -48,8 +48,11 @@ public abstract record TransportStatus
     /// a connection failure, or a deadline expiring, before the participant finished answering —
     /// including partway through reading the response body. On the gRPC transport it is a
     /// call that was never sent (the bearer token could not be acquired, so the request never
-    /// left the client) or a snapshot read whose client-side timeout expired; the commit state is
-    /// <c>NotCommitted</c> in both. Every other gRPC failure, a
+    /// left the client) or a snapshot read whose client-side timeout expired. A call that throws
+    /// reports <c>NotCommitted</c> in both. A call that returns it as an <c>InfraError</c> outcome does
+    /// not say whether it was sent, so <c>OneOrThrow</c> and <c>ThrowIfError</c> throw a
+    /// <c>LedgerOperationException</c> whose commit state is <c>Unknown</c>, even when the call was never
+    /// sent. Every other gRPC failure, a
     /// deadline overrun included, is <see cref="Grpc"/> with the status code, so branch on the
     /// error category and the commit state for an answer that holds on both transports.
     /// </summary>

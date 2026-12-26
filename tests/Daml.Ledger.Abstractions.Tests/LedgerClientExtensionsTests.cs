@@ -565,6 +565,57 @@ public class LedgerClientExtensionsTests
     }
 
     [Fact]
+    public async Task CreateOneByExerciseAsync_words_a_contract_level_None_without_claiming_where_it_arose()
+    {
+        ILedgerClient client = new StubLedgerClient(
+            new ExerciseOutcome<TransactionResult>.One(TransactionCreating()));
+
+        Func<Task> act = () => client.CreateOneByExerciseAsync<SampleTemplate>(
+            SampleCommand, new Party("alice"), cancellationToken: TestContext.Current.CancellationToken);
+
+        (await act.Should().ThrowAsync<LedgerOperationException>()).Which.Message.Should().Be(
+            "Exercising the choice yielded no result (None) for SampleTemplate; expected exactly one.");
+    }
+
+    [Fact]
+    public async Task CreateOneByExerciseAsync_words_a_writer_level_None_without_claiming_where_it_arose()
+    {
+        ILedgerClient client = new StubLedgerClient(new ExerciseOutcome<TransactionResult>.None());
+
+        Func<Task> act = () => client.CreateOneByExerciseAsync<SampleTemplate>(
+            SampleCommand, new Party("alice"), cancellationToken: TestContext.Current.CancellationToken);
+
+        (await act.Should().ThrowAsync<LedgerOperationException>()).Which.Message.Should().Be(
+            "Exercising the choice yielded no result (None) for SampleTemplate; expected exactly one.");
+    }
+
+    [Fact]
+    public async Task CreateOneByExerciseAsync_words_a_contract_level_Many_without_claiming_where_it_arose()
+    {
+        ILedgerClient client = new StubLedgerClient(
+            new ExerciseOutcome<TransactionResult>.One(TransactionCreating("cid-1", "cid-2")));
+
+        Func<Task> act = () => client.CreateOneByExerciseAsync<SampleTemplate>(
+            SampleCommand, new Party("alice"), cancellationToken: TestContext.Current.CancellationToken);
+
+        (await act.Should().ThrowAsync<LedgerOperationException>()).Which.Message.Should().Be(
+            "Exercising the choice yielded Many (2) for SampleTemplate; expected exactly one. Use CreateManyByExerciseAsync to collect them.");
+    }
+
+    [Fact]
+    public async Task CreateOneByExerciseAsync_words_a_writer_level_Many_without_claiming_where_it_arose()
+    {
+        ILedgerClient client = new StubLedgerClient(
+            new ExerciseOutcome<TransactionResult>.Many(["cid-1", "cid-2", "cid-3"]));
+
+        Func<Task> act = () => client.CreateOneByExerciseAsync<SampleTemplate>(
+            SampleCommand, new Party("alice"), cancellationToken: TestContext.Current.CancellationToken);
+
+        (await act.Should().ThrowAsync<LedgerOperationException>()).Which.Message.Should().Be(
+            "Exercising the choice yielded Many (3) for SampleTemplate; expected exactly one. Use CreateManyByExerciseAsync to collect them.");
+    }
+
+    [Fact]
     public async Task CreateOneByExerciseAsync_throws_LedgerOperationException_on_DamlError()
     {
         var outcome = new ExerciseOutcome<TransactionResult>.DamlError(

@@ -22,6 +22,7 @@ namespace Lf25Rc1;
 /// <summary>
 /// Generated from Daml template Lf25Rc1:Marker
 /// </summary>
+[global::Daml.Runtime.Data.DamlEntityAttribute(global::Lf25Rc1.DamlPackage.Id, "Lf25Rc1", "Marker")]
 public sealed partial record Marker(
     [property: global::Daml.Runtime.Data.DamlFieldAttribute("owner")] global::Daml.Runtime.Data.Party Owner,
     [property: global::Daml.Runtime.Data.DamlFieldAttribute("label")] string Label
@@ -37,10 +38,10 @@ public sealed partial record Marker(
     }
 
     /// <summary>Gets the template identifier.</summary>
-    public static global::Daml.Runtime.Data.Identifier TemplateId { get; } = new("708ff3391df8290ab903cb84c6ac119ccb84dce2bb96aa39e5438d19a45fce88", "Lf25Rc1", "Marker");
+    public static global::Daml.Runtime.Data.Identifier TemplateId { get; } = new(global::Lf25Rc1.DamlPackage.Id, "Lf25Rc1", "Marker");
 
     /// <summary>Gets the package ID.</summary>
-    public static string PackageId => "708ff3391df8290ab903cb84c6ac119ccb84dce2bb96aa39e5438d19a45fce88";
+    public static string PackageId => global::Lf25Rc1.DamlPackage.Id;
 
     /// <summary>Gets the package name.</summary>
     public static string PackageName => "lf25rc1";

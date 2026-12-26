@@ -15,6 +15,7 @@ public class MsBuildIntegrationCoverageTests
     private const int DamlGenerateBindingsFactCount = 25;
     private const int DamlCheckDpmAvailableFactCount = 12;
     private const int StandaloneDamlGenerateBindingsFactCount = 19;
+    private const int DamlCheckRuntimeCompatibilityFactCount = 9;
 
     [Fact]
     public void MsBuildIntegrationCoverage_no_test_in_this_project_skips_itself()
@@ -44,6 +45,9 @@ public class MsBuildIntegrationCoverageTests
             "the count is a ratchet against a platform being made green by deleting coverage rather than by fixing it — " +
             "raise it when you add a fact, never lower it");
         DeclaredFactCount(typeof(StandaloneDamlGenerateBindingsTests)).Should().Be(StandaloneDamlGenerateBindingsFactCount,
+            "the count is a ratchet against a platform being made green by deleting coverage rather than by fixing it — " +
+            "raise it when you add a fact, never lower it");
+        DeclaredFactCount(typeof(DamlCheckRuntimeCompatibilityTests)).Should().Be(DamlCheckRuntimeCompatibilityFactCount,
             "the count is a ratchet against a platform being made green by deleting coverage rather than by fixing it — " +
             "raise it when you add a fact, never lower it");
     }

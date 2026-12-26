@@ -87,6 +87,7 @@ internal sealed partial class TemplateEmitter(
         interfacesList.Add($"{TypeReferenceQualifier.Qualify(RuntimeTypeNames.IDamlRecord)}<{className}>");
         var interfaces = string.Join(", ", interfacesList);
 
+        DamlEntityAttributeWriter.Write(indent, context, options, module.Name, template.Name);
         if (fields.Count > 0)
         {
             indent.Append($"public sealed partial record {className}(");
@@ -180,6 +181,8 @@ internal sealed partial class TemplateEmitter(
             indent.AppendLine("/// </summary>");
         }
 
+        var argument = (DamlTypeRef)choice.ArgumentType;
+        DamlEntityAttributeWriter.Write(indent, context, options, argument.Module, argument.Name);
         if (record.Fields.Count > 0)
         {
             indent.Append($"public sealed record {choiceTypeName}(");
@@ -217,12 +220,12 @@ internal sealed partial class TemplateEmitter(
 
         if (options.GenerateXmlDocs)
             indent.AppendLine("/// <summary>Gets the template identifier.</summary>");
-        indent.AppendLine($"public static {TypeReferenceQualifier.Qualify(RuntimeTypeNames.Identifier)} TemplateId {{ get; }} = new(\"{package.PackageId}\", \"{module.Name}\", \"{template.Name}\");");
+        indent.AppendLine($"public static {TypeReferenceQualifier.Qualify(RuntimeTypeNames.Identifier)} TemplateId {{ get; }} = new({DamlPackageConstant.ReferenceFrom(context)}, \"{module.Name}\", \"{template.Name}\");");
         indent.AppendLine();
 
         if (options.GenerateXmlDocs)
             indent.AppendLine("/// <summary>Gets the package ID.</summary>");
-        indent.AppendLine($"public static string {nameof(Daml.Runtime.Contracts.ITemplate.PackageId)} => \"{package.PackageId}\";");
+        indent.AppendLine($"public static string {nameof(Daml.Runtime.Contracts.ITemplate.PackageId)} => {DamlPackageConstant.ReferenceFrom(context)};");
         indent.AppendLine();
 
         if (options.GenerateXmlDocs)

@@ -13,6 +13,10 @@
   </ItemGroup>
 
   <ItemGroup>
+    <AssemblyMetadata Include="DarParserCliOutputDirectory" Value="$([System.IO.Path]::GetFullPath('$(MSBuildThisFileDirectory)../../src/Daml.Codegen.DarParser.Cli/bin/$(Configuration)/net10.0/'))" />
+  </ItemGroup>
+
+  <ItemGroup>
     <Compile Include="..\Daml.Codegen.CSharp.Tests\UnifiedDiff.cs" Link="UnifiedDiff.cs" />
     <Content Include="..\Daml.Codegen.CSharp.Tests\Snapshots\*\intermediate.binpb" Link="Snapshots\%(RecursiveDir)%(Filename)%(Extension)">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>

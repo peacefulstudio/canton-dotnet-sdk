@@ -12,6 +12,7 @@ namespace Splice.Api.Token.AllocationV2;
 /// <summary>
 /// Generated from Daml record TransferLegSide
 /// </summary>
+[global::Daml.Runtime.Data.DamlEntityAttribute(global::Splice.Api.Token.AllocationV2.DamlPackage.Id, "Splice.Api.Token.AllocationV2", "TransferLegSide")]
 public sealed record TransferLegSide(
     [property: global::Daml.Runtime.Data.DamlFieldAttribute("transferLegId")] string TransferLegId,
     [property: global::Daml.Runtime.Data.DamlFieldAttribute("side")] global::Splice.Api.Token.AllocationV2.TransferSide Side,

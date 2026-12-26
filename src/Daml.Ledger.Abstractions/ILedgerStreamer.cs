@@ -49,6 +49,13 @@ public interface ILedgerStreamer
     /// observed offset — the documented cache/checkpoint pattern is sound on this
     /// shape. For an event boundary, <c>break</c> out of the enumeration; for an
     /// offset boundary, pass <paramref name="toOffset"/>.
+    /// <para>
+    /// A subscriber must be ready for the stream to end with a terminal
+    /// <see cref="ContractStreamEvent{T}.StreamError"/> at any point, and resumes by reopening from
+    /// its last persisted offset. An implementation may transparently re-send a request whose answer
+    /// never started, so such a failure may pass unnoticed; whether and when it does is up to the
+    /// implementation.
+    /// </para>
     /// </remarks>
     /// <typeparam name="T">The Daml template the stream is filtered to. Subscribing to a
     /// Daml interface goes through the witness overload of the same name, which yields the
@@ -184,6 +191,13 @@ public interface ILedgerStreamer
     /// <paramref name="cancellationToken"/> was cancelled. Cancellation is surfaced as an
     /// exception, never as a gracefully-completed stream and never as an in-band terminal
     /// error event, so a caller draining into a list never observes a silently partial result.
+    /// </exception>
+    /// <exception cref="LedgerOperationException">
+    /// <paramref name="activeAtOffset"/> is <c>null</c> and resolving the current ledger end failed.
+    /// That lookup runs before the snapshot begins, so its failure is thrown from the first
+    /// <c>MoveNextAsync</c> with <see cref="CommitState.NotCommitted"/> instead of arriving as a
+    /// terminal in-band error event. Pass an explicit <paramref name="activeAtOffset"/> to have every
+    /// transport fault surface in-band.
     /// </exception>
     IAsyncEnumerable<AcsSnapshotEntry<T>> SubscribeActiveAsync<T>(
         SubmitterInfo submitter,
@@ -419,6 +433,13 @@ public interface ILedgerStreamer
     /// <exception cref="ArgumentNullException">
     /// <paramref name="view"/> is <c>null</c>. Thrown at the call, before the stream is enumerated,
     /// so a missing descriptor fails fast instead of on the first <c>MoveNextAsync</c>.
+    /// </exception>
+    /// <exception cref="LedgerOperationException">
+    /// <paramref name="activeAtOffset"/> is <c>null</c> and resolving the current ledger end failed.
+    /// That lookup runs before the snapshot begins, so its failure is thrown from the first
+    /// <c>MoveNextAsync</c> with <see cref="CommitState.NotCommitted"/> instead of arriving as a
+    /// terminal in-band error event. Pass an explicit <paramref name="activeAtOffset"/> to have every
+    /// transport fault surface in-band.
     /// </exception>
     IAsyncEnumerable<InterfaceAcsSnapshotEntry<TInterface, TView>> SubscribeActiveAsync<TInterface, TView>(
         ViewDescriptor<TInterface, TView> view,

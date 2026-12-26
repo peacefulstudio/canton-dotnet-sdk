@@ -4,6 +4,7 @@
 using Daml.Runtime.Serialization;
 using System.Text.Json;
 using System.Net;
+using System.Text;
 using AwesomeAssertions;
 using Canton.Ledger.Abstractions;
 using Canton.Ledger.Testing.Helpers;
@@ -190,6 +191,64 @@ public sealed class RestLedgerClientWindowLoopTests : IDisposable
         var error = observed[1].Should().BeOfType<ContractStreamEvent<TestTemplate>.StreamError>().Subject;
         error.Status.Should().Be(new TransportStatus.Http(HttpStatusCode.RequestEntityTooLarge));
         error.Message.Should().Contain(nameof(RestLedgerClientOptions.StreamWindowLimit));
+    }
+
+    public static TheoryData<string, string> WindowCharsetsTheRuntimeReads() =>
+        new()
+        {
+            { "utf-8", "utf-8" },
+            { "UTF-8", "utf-8" },
+            { "\"utf-8\"", "utf-8" },
+            { "\"UTF-8\"", "utf-8" },
+            { "utf-16", "utf-16" },
+            { "\"utf-16\"", "utf-16" },
+        };
+
+    public static TheoryData<string> WindowCharsetsTheRuntimeRefuses() =>
+        ["bogus-charset", "\"bogus-charset\"", "\"\"", "'utf-8'", "\" utf-8\""];
+
+    [Theory]
+    [MemberData(nameof(WindowCharsetsTheRuntimeReads))]
+    public async Task SubscribeAsync_keeps_the_stream_open_when_a_window_declares_a_character_set_the_runtime_reads(
+        string declaredCharset, string encodingOfTheBody)
+    {
+        var transport = new RecordingHttpHandler().WithBinaryResponse(
+            HttpStatusCode.OK,
+            Encoding.GetEncoding(encodingOfTheBody).GetBytes(TransactionWindow("7")),
+            $"application/json; charset={declaredCharset}");
+        var client = ClientWith(transport);
+        using var cancellation = new CancellationTokenSource();
+
+        var observed = await DrainUntilAsync(
+            client.SubscribeAsync<TestTemplate>(Alice, LedgerOffset.At(5), toOffset: null, cancellation.Token),
+            cancellation,
+            stopAfter: 1);
+
+        observed.Should().ContainSingle().Which.Should().BeOfType<ContractStreamEvent<TestTemplate>.Created>();
+    }
+
+    [Theory]
+    [MemberData(nameof(WindowCharsetsTheRuntimeRefuses))]
+    public async Task SubscribeAsync_ends_with_a_terminal_StreamError_when_a_window_declares_a_character_set_the_runtime_refuses(
+        string declaredCharset)
+    {
+        var transport = new RecordingHttpHandler().WithBinaryResponse(
+            HttpStatusCode.OK, "[]"u8.ToArray(), $"application/json; charset={declaredCharset}");
+        var client = ClientWith(transport);
+
+        var observed = new List<ContractStreamEvent<TestTemplate>>();
+        await foreach (var streamEvent in client.SubscribeAsync<TestTemplate>(
+            Alice, LedgerOffset.At(5), toOffset: null, TestContext.Current.CancellationToken))
+        {
+            observed.Add(streamEvent);
+        }
+
+        var error = observed.Should().ContainSingle().Which
+            .Should().BeOfType<ContractStreamEvent<TestTemplate>.StreamError>().Subject;
+        error.Status.Should().Be(new TransportStatus.UndecodableBody());
+        error.Message.Should().Be(
+            "Could not read the stream window response body: Malformed response from ledger: "
+            + $"The response declares the character set '{declaredCharset}', which this runtime does not know.");
     }
 
     [Fact]
@@ -755,7 +814,7 @@ public sealed class RestLedgerClientWindowLoopTests : IDisposable
         var transport = new RecordingHttpHandler().WithResponse(
             HttpStatusCode.OK, CompletionCheckpointWindow("5"));
         using var logs = new CapturingLoggerFactory();
-        var timeProvider = new FakeTimeProvider();
+        var timeProvider = new DelayRecordingTimeProvider();
         var client = ClientWith(transport, logger: logs.CreateLogger<RestLedgerClient>(), timeProvider: timeProvider);
         using var cancellation = new CancellationTokenSource();
 
@@ -767,10 +826,119 @@ public sealed class RestLedgerClientWindowLoopTests : IDisposable
         warnings[1].Should().Contain("200 consecutive windows");
     }
 
+    [Fact]
+    public async Task SubscribeAsync_waits_the_idle_timeout_before_each_reopen_once_a_hundred_windows_came_back_unpaced()
+    {
+        var transport = new RecordingHttpHandler().WithResponse(HttpStatusCode.OK, CheckpointWindow("5"));
+        var timeProvider = new DelayRecordingTimeProvider();
+        var client = ClientWith(transport, windowIdleTimeout: TimeSpan.FromSeconds(2), timeProvider: timeProvider);
+        using var cancellation = new CancellationTokenSource();
+
+        await DrainUntilAsync(
+            client.SubscribeAsync<TestTemplate>(Alice, LedgerOffset.At(5), toOffset: null, cancellation.Token),
+            cancellation,
+            stopAfter: 105);
+
+        timeProvider.RequestedDelays.Should().Equal(Enumerable.Repeat(TimeSpan.FromSeconds(2), 5));
+        transport.Requests.Should().HaveCount(105);
+    }
+
+    [Fact]
+    public async Task CompletionStreamAsync_waits_the_idle_timeout_before_each_reopen_once_a_hundred_windows_came_back_unpaced()
+    {
+        var transport = new RecordingHttpHandler().WithResponse(HttpStatusCode.OK, CompletionCheckpointWindow("5"));
+        var timeProvider = new DelayRecordingTimeProvider();
+        var client = ClientWith(transport, windowIdleTimeout: TimeSpan.FromMilliseconds(750), timeProvider: timeProvider);
+        using var cancellation = new CancellationTokenSource();
+
+        await DrainUntilAsync(
+            client.CompletionStreamAsync(Alice, LedgerOffset.At(5), cancellation.Token), cancellation, stopAfter: 102);
+
+        timeProvider.RequestedDelays.Should().Equal(Enumerable.Repeat(TimeSpan.FromMilliseconds(750), 2));
+    }
+
+    [Fact]
+    public async Task SubscribeAsync_does_not_wait_below_a_hundred_consecutive_unpaced_windows()
+    {
+        var transport = new RecordingHttpHandler().WithResponse(HttpStatusCode.OK, CheckpointWindow("5"));
+        var timeProvider = new DelayRecordingTimeProvider();
+        var client = ClientWith(transport, timeProvider: timeProvider);
+        using var cancellation = new CancellationTokenSource();
+
+        await DrainUntilAsync(
+            client.SubscribeAsync<TestTemplate>(Alice, LedgerOffset.At(5), toOffset: null, cancellation.Token),
+            cancellation,
+            stopAfter: 99);
+
+        timeProvider.RequestedDelays.Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task SubscribeAsync_does_not_wait_between_windows_the_participant_holds()
+    {
+        var timeProvider = new DelayRecordingTimeProvider();
+        var transport = new RecordingHttpHandler()
+            .WithResponse(HttpStatusCode.OK, CheckpointWindow("5"))
+            .WithResponseDelay(TimeSpan.FromMilliseconds(15), timeProvider);
+        var client = ClientWith(transport, windowIdleTimeout: TimeSpan.FromMilliseconds(10), timeProvider: timeProvider);
+        using var cancellation = new CancellationTokenSource();
+
+        await DrainUntilAsync(
+            client.SubscribeAsync<TestTemplate>(Alice, LedgerOffset.At(5), toOffset: null, cancellation.Token),
+            cancellation,
+            stopAfter: 110);
+
+        timeProvider.RequestedDelays.Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task SubscribeAsync_does_not_wait_when_windows_advance_the_offset_after_a_run_of_unpaced_ones()
+    {
+        var transport = new RecordingHttpHandler().WithResponseSequence(
+            [
+                .. Enumerable.Repeat((HttpStatusCode.OK, CheckpointWindow("5")), 99),
+                (HttpStatusCode.OK, TransactionWindow("6")),
+                (HttpStatusCode.OK, CheckpointWindow("6")),
+            ]);
+        var timeProvider = new DelayRecordingTimeProvider();
+        var client = ClientWith(transport, timeProvider: timeProvider);
+        using var cancellation = new CancellationTokenSource();
+
+        await DrainUntilAsync(
+            client.SubscribeAsync<TestTemplate>(Alice, LedgerOffset.At(5), toOffset: null, cancellation.Token),
+            cancellation,
+            stopAfter: 150);
+
+        timeProvider.RequestedDelays.Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task SubscribeAsync_ends_promptly_when_the_caller_cancels_during_the_wait_before_a_reopen()
+    {
+        var transport = new RecordingHttpHandler().WithResponse(HttpStatusCode.OK, CheckpointWindow("5"));
+        var timeProvider = new DelayRecordingTimeProvider(elapseDelays: false);
+        var client = ClientWith(transport, timeProvider: timeProvider);
+        using var cancellation = new CancellationTokenSource();
+        var drain = Task.Run(async () =>
+        {
+            await foreach (var _ in client.SubscribeAsync<TestTemplate>(
+                Alice, LedgerOffset.At(5), toOffset: null, cancellation.Token))
+            {
+            }
+        }, TestContext.Current.CancellationToken);
+
+        await timeProvider.FirstDelayRequested.WaitAsync(TimeSpan.FromSeconds(30), TestContext.Current.CancellationToken);
+        await cancellation.CancelAsync();
+
+        await drain.Invoking(task => task.WaitAsync(TimeSpan.FromSeconds(30), TestContext.Current.CancellationToken))
+            .Should().ThrowAsync<OperationCanceledException>();
+        transport.Requests.Should().HaveCount(100);
+    }
+
     private const string RejectionNamingAParty =
         """{"code": "INVALID_ARGUMENT", "cause": "party carol::1220 is unknown"}""";
 
-    private async Task<List<string>> WarningsOfARejectedWindow(bool emitPartyAndContractSpanTags)
+    private async Task<(List<string> Warnings, List<string> Debugs)> WarningsOfARejectedWindow(bool emitPartyAndContractSpanTags)
     {
         var transport = new RecordingHttpHandler().WithResponse(HttpStatusCode.BadRequest, RejectionNamingAParty);
         using var logs = new CapturingLoggerFactory();
@@ -784,10 +952,10 @@ public sealed class RestLedgerClientWindowLoopTests : IDisposable
         {
         }
 
-        return WarningsFrom(logs);
+        return (WarningsFrom(logs), DebugsFrom(logs));
     }
 
-    private async Task<List<string>> WarningsOfAnUnansweredWindow(bool emitPartyAndContractSpanTags)
+    private async Task<(List<string> Warnings, List<string> Debugs)> WarningsOfAnUnansweredWindow(bool emitPartyAndContractSpanTags)
     {
         var transport = new RecordingHttpHandler().WithTransportException(new HttpRequestException("connection to carol::1220 refused"));
         using var logs = new CapturingLoggerFactory();
@@ -801,44 +969,249 @@ public sealed class RestLedgerClientWindowLoopTests : IDisposable
         {
         }
 
-        return WarningsFrom(logs);
+        return (WarningsFrom(logs), DebugsFrom(logs));
     }
 
     [Fact]
     public async Task SubscribeAsync_logs_a_rejected_window_with_its_status_but_not_the_server_message_by_default()
     {
-        var warnings = await WarningsOfARejectedWindow(emitPartyAndContractSpanTags: false);
+        var (warnings, debugs) = await WarningsOfARejectedWindow(emitPartyAndContractSpanTags: false);
 
         warnings.Should().Equal(
             "Stream window request failed with status Http { StatusCode = BadRequest } — surfaced in-band as a terminal StreamError");
+        debugs.Should().NotContain(message => message.Contains("carol::1220", StringComparison.Ordinal));
     }
 
     [Fact]
-    public async Task SubscribeAsync_logs_the_server_message_of_a_rejected_window_when_opted_in()
+    public async Task SubscribeAsync_logs_the_server_message_of_a_rejected_window_only_at_Debug_when_opted_in()
     {
-        var warnings = await WarningsOfARejectedWindow(emitPartyAndContractSpanTags: true);
+        var (warnings, debugs) = await WarningsOfARejectedWindow(emitPartyAndContractSpanTags: true);
 
         warnings.Should().Equal(
-            "Stream window request failed with status Http { StatusCode = BadRequest } — surfaced in-band as a terminal StreamError: party carol::1220 is unknown");
+            "Stream window request failed with status Http { StatusCode = BadRequest } — surfaced in-band as a terminal StreamError");
+        debugs.Should().Contain(
+            "Stream window failure detail for status Http { StatusCode = BadRequest }: party carol::1220 is unknown");
     }
 
     [Fact]
     public async Task SubscribeAsync_logs_an_unanswered_window_with_its_status_but_not_the_transport_message_by_default()
     {
-        var warnings = await WarningsOfAnUnansweredWindow(emitPartyAndContractSpanTags: false);
+        var (warnings, _) = await WarningsOfAnUnansweredWindow(emitPartyAndContractSpanTags: false);
 
         warnings.Should().Equal(
             "Stream window request failed with status NoResponse { } — surfaced in-band as a terminal StreamError");
     }
 
     [Fact]
-    public async Task SubscribeAsync_logs_the_transport_message_of_an_unanswered_window_when_opted_in()
+    public async Task SubscribeAsync_logs_the_transport_message_of_an_unanswered_window_only_at_Debug_when_opted_in()
     {
-        var warnings = await WarningsOfAnUnansweredWindow(emitPartyAndContractSpanTags: true);
+        var (warnings, debugs) = await WarningsOfAnUnansweredWindow(emitPartyAndContractSpanTags: true);
 
         warnings.Should().Equal(
-            "Stream window request failed with status NoResponse { } — surfaced in-band as a terminal StreamError: connection to carol::1220 refused");
+            "Stream window request failed with status NoResponse { } — surfaced in-band as a terminal StreamError");
+        debugs.Should().Contain(
+            "Stream window failure detail for status NoResponse { }: connection to carol::1220 refused");
     }
+
+    private const string RegressedWindowMessage = "behind an offset it already delivered";
+
+    private const string NoProgressWindowMessage = "at or before the offset it was opened from";
+
+    private async Task<(List<ContractStreamEvent<TestTemplate>> Events, RecordingHttpHandler Transport)> DrainUpdatesAsync(
+        long? toOffset, params string[] windows)
+    {
+        var transport = new RecordingHttpHandler().WithResponseSequence(
+            [.. windows.Select(window => (HttpStatusCode.OK, window))]);
+        var client = ClientWith(transport);
+        var observed = new List<ContractStreamEvent<TestTemplate>>();
+        await foreach (var streamEvent in client.SubscribeAsync<TestTemplate>(
+            Alice,
+            LedgerOffset.At(5),
+            toOffset is { } end ? LedgerOffset.At(end) : null,
+            TestContext.Current.CancellationToken))
+        {
+            observed.Add(streamEvent);
+        }
+
+        return (observed, transport);
+    }
+
+    [Fact]
+    public async Task SubscribeAsync_ends_with_a_StreamError_when_a_window_steps_back_to_an_earlier_offset()
+    {
+        var (observed, transport) = await DrainUpdatesAsync(null, TransactionWindow("7", "6"));
+
+        observed.Should().HaveCount(2);
+        observed[0].Should().BeOfType<ContractStreamEvent<TestTemplate>.Created>();
+        observed[1].Should().BeOfType<ContractStreamEvent<TestTemplate>.StreamError>()
+            .Which.Message.Should().Contain(RegressedWindowMessage);
+        transport.Requests.Should().ContainSingle();
+    }
+
+    [Fact]
+    public async Task SubscribeAsync_ends_with_a_StreamError_when_a_checkpoint_steps_back_behind_a_delivered_transaction()
+    {
+        var window = "[" + TransactionEntry.Replace(OffsetPlaceholder, "7", StringComparison.Ordinal) + "," +
+            CheckpointEntry.Replace(OffsetPlaceholder, "6", StringComparison.Ordinal) + "]";
+
+        var (observed, transport) = await DrainUpdatesAsync(null, window);
+
+        observed.Should().HaveCount(2);
+        observed[1].Should().BeOfType<ContractStreamEvent<TestTemplate>.StreamError>()
+            .Which.Message.Should().Contain(RegressedWindowMessage);
+        transport.Requests.Should().ContainSingle();
+    }
+
+    [Fact]
+    public async Task SubscribeAsync_stops_at_the_first_regressed_entry_and_delivers_nothing_after_it()
+    {
+        var (observed, transport) = await DrainUpdatesAsync(
+            null, TransactionWindow("7", "6", "9"), TransactionWindow("10"));
+
+        observed.OfType<ContractStreamEvent<TestTemplate>.Created>().Should().ContainSingle();
+        observed[^1].Should().BeOfType<ContractStreamEvent<TestTemplate>.StreamError>();
+        transport.Requests.Should().ContainSingle();
+    }
+
+    [Fact]
+    public async Task SubscribeAsync_ends_with_a_StreamError_when_the_next_window_answers_at_or_before_its_opening_offset()
+    {
+        var (observed, transport) = await DrainUpdatesAsync(
+            null, TransactionWindow("11"), TransactionWindow("8"));
+
+        observed.Should().HaveCount(2);
+        observed[0].Should().BeOfType<ContractStreamEvent<TestTemplate>.Created>();
+        observed[1].Should().BeOfType<ContractStreamEvent<TestTemplate>.StreamError>()
+            .Which.Message.Should().Contain(NoProgressWindowMessage);
+        transport.Requests.Should().HaveCount(2);
+        transport.Requests[1].Body.Should().Contain("\"beginExclusive\":\"11\"");
+    }
+
+    [Fact]
+    public async Task SubscribeAsync_ends_with_a_StreamError_instead_of_replaying_a_transaction_at_the_opening_offset()
+    {
+        var (observed, transport) = await DrainUpdatesAsync(null, TransactionWindow("5"));
+
+        observed.Should().ContainSingle()
+            .Which.Should().BeOfType<ContractStreamEvent<TestTemplate>.StreamError>()
+            .Which.Message.Should().Contain(NoProgressWindowMessage);
+        transport.Requests.Should().ContainSingle();
+    }
+
+    [Fact]
+    public async Task SubscribeAsync_ends_a_bounded_range_with_a_StreamError_when_a_window_steps_back()
+    {
+        var (observed, transport) = await DrainUpdatesAsync(20, TransactionWindow("8", "7"));
+
+        observed[^1].Should().BeOfType<ContractStreamEvent<TestTemplate>.StreamError>()
+            .Which.Message.Should().Contain(RegressedWindowMessage);
+        transport.Requests.Should().ContainSingle();
+    }
+
+    [Fact]
+    public async Task SubscribeAsync_accepts_several_entries_at_one_offset_inside_a_progressing_window()
+    {
+        var transport = new RecordingHttpHandler().WithResponseSequence(
+            (HttpStatusCode.OK, TransactionWindow("6", "6")),
+            (HttpStatusCode.OK, CheckpointWindow("6")),
+            (HttpStatusCode.OK, TransactionWindow("7")));
+        var client = ClientWith(transport);
+        using var cancellation = new CancellationTokenSource();
+
+        var observed = await DrainUntilAsync(
+            client.SubscribeAsync<TestTemplate>(Alice, LedgerOffset.At(5), toOffset: null, cancellation.Token),
+            cancellation,
+            stopAfter: 4);
+
+        observed.OfType<ContractStreamEvent<TestTemplate>.StreamError>().Should().BeEmpty();
+        transport.Requests.Should().HaveCount(3);
+        transport.Requests[1].Body.Should().Contain("\"beginExclusive\":\"6\"");
+        transport.Requests[2].Body.Should().Contain("\"beginExclusive\":\"6\"");
+    }
+
+    [Fact]
+    public async Task SubscribeAsync_ends_with_a_StreamError_for_the_interface_typed_overload_when_a_window_steps_back()
+    {
+        var transport = new RecordingHttpHandler().WithResponse(HttpStatusCode.OK, TransactionWindow("7", "6"));
+        var client = ClientWith(transport);
+
+        var observed = new List<InterfaceStreamEvent<IViewedInterfaceMarker, ViewedInterfaceView>>();
+        await foreach (var streamEvent in client.SubscribeAsync<IViewedInterfaceMarker, ViewedInterfaceView>(
+            new ViewDescriptor<IViewedInterfaceMarker, ViewedInterfaceView>(),
+            Alice,
+            LedgerOffset.At(5),
+            toOffset: null,
+            TestContext.Current.CancellationToken))
+        {
+            observed.Add(streamEvent);
+        }
+
+        observed[^1].Should().BeOfType<InterfaceStreamEvent<IViewedInterfaceMarker, ViewedInterfaceView>.StreamError>()
+            .Which.Message.Should().Contain(RegressedWindowMessage);
+        transport.Requests.Should().ContainSingle();
+    }
+
+    [Fact]
+    public async Task CompletionStreamAsync_ends_with_a_StreamError_when_a_window_steps_back_to_an_earlier_offset()
+    {
+        var transport = new RecordingHttpHandler().WithResponse(HttpStatusCode.OK, CompletionWindow("7", "6"));
+        var client = ClientWith(transport);
+
+        var observed = new List<CompletionStreamEvent>();
+        await foreach (var completionEvent in client.CompletionStreamAsync(
+            Alice, LedgerOffset.At(5), TestContext.Current.CancellationToken))
+        {
+            observed.Add(completionEvent);
+        }
+
+        observed.Should().HaveCount(2);
+        observed[0].Should().BeOfType<CompletionStreamEvent.CommandAccepted>();
+        observed[1].Should().BeOfType<CompletionStreamEvent.StreamError>()
+            .Which.Message.Should().Contain(RegressedWindowMessage);
+        transport.Requests.Should().ContainSingle();
+    }
+
+    [Fact]
+    public async Task CompletionStreamAsync_ends_with_a_StreamError_instead_of_replaying_a_completion_at_the_opening_offset()
+    {
+        var transport = new RecordingHttpHandler().WithResponse(HttpStatusCode.OK, CompletionWindow("5"));
+        var client = ClientWith(transport);
+
+        var observed = new List<CompletionStreamEvent>();
+        await foreach (var completionEvent in client.CompletionStreamAsync(
+            Alice, LedgerOffset.At(5), TestContext.Current.CancellationToken))
+        {
+            observed.Add(completionEvent);
+        }
+
+        observed.Should().ContainSingle()
+            .Which.Should().BeOfType<CompletionStreamEvent.StreamError>()
+            .Which.Message.Should().Contain(NoProgressWindowMessage);
+        transport.Requests.Should().ContainSingle();
+    }
+
+    [Fact]
+    public async Task CompletionStreamAsync_ends_with_a_StreamError_when_a_checkpoint_steps_back_behind_a_completion()
+    {
+        var window = "[" + CompletionEntry.Replace(OffsetPlaceholder, "7", StringComparison.Ordinal) + "," +
+            CompletionCheckpointEntry.Replace(OffsetPlaceholder, "6", StringComparison.Ordinal) + "]";
+        var transport = new RecordingHttpHandler().WithResponse(HttpStatusCode.OK, window);
+        var client = ClientWith(transport);
+
+        var observed = new List<CompletionStreamEvent>();
+        await foreach (var completionEvent in client.CompletionStreamAsync(
+            Alice, LedgerOffset.At(5), TestContext.Current.CancellationToken))
+        {
+            observed.Add(completionEvent);
+        }
+
+        observed[^1].Should().BeOfType<CompletionStreamEvent.StreamError>()
+            .Which.Message.Should().Contain(RegressedWindowMessage);
+        transport.Requests.Should().ContainSingle();
+    }
+
+    private static List<string> DebugsFrom(CapturingLoggerFactory logs) =>
+        [.. logs.Records.Where(record => record.Level == LogLevel.Debug).Select(record => record.Message)];
 
     private static List<string> WarningsFrom(CapturingLoggerFactory logs) =>
         [.. logs.Records.Where(record => record.Level == LogLevel.Warning).Select(record => record.Message)];

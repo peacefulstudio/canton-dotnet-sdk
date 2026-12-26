@@ -33,14 +33,6 @@ public class GrpcCommandBuilderPartyListTests
     }
 
     [Fact]
-    public void BuildCommands_leaves_act_as_empty_for_an_explicitly_empty_party_list()
-    {
-        var commands = Builder().BuildCommands(Submission().WithActAs());
-
-        commands.ActAs.Should().BeEmpty();
-    }
-
-    [Fact]
     public void BuildCommands_forwards_duplicate_act_as_parties_unchanged_and_in_order()
     {
         var commands = Builder().BuildCommands(Submission().WithActAs(Alice, Bob, Alice));

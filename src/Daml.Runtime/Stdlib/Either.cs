@@ -3,6 +3,7 @@
 
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using Daml.Runtime.Contracts;
 using Daml.Runtime.Data;
 using Daml.Runtime.Serialization;
 
@@ -42,6 +43,18 @@ public abstract record Either<TL, TR>
     /// <param name="Value">The carried left value.</param>
     public sealed record Left(TL Value) : Either<TL, TR>
     {
+        private readonly TL _value = EventCollections.RejectNull(Value, nameof(Value), nameof(Either<TL, TR>));
+
+        /// <summary>
+        /// The carried left value. Guarded at construction and on <c>init</c> against a
+        /// <see langword="null"/> of a reference type.
+        /// </summary>
+        public TL Value
+        {
+            get => _value;
+            init => _value = EventCollections.RejectNull(value, nameof(Value), nameof(Either<TL, TR>));
+        }
+
         /// <summary>
         /// Compares the carried values by content: a list or dictionary value is compared by its
         /// entries, not by reference.
@@ -62,6 +75,18 @@ public abstract record Either<TL, TR>
     /// <param name="Value">The carried right value.</param>
     public sealed record Right(TR Value) : Either<TL, TR>
     {
+        private readonly TR _value = EventCollections.RejectNull(Value, nameof(Value), nameof(Either<TL, TR>));
+
+        /// <summary>
+        /// The carried right value. Guarded at construction and on <c>init</c> against a
+        /// <see langword="null"/> of a reference type.
+        /// </summary>
+        public TR Value
+        {
+            get => _value;
+            init => _value = EventCollections.RejectNull(value, nameof(Value), nameof(Either<TL, TR>));
+        }
+
         /// <summary>
         /// Compares the carried values by content: a list or dictionary value is compared by its
         /// entries, not by reference.

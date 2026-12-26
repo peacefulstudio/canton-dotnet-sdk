@@ -22,8 +22,9 @@ public sealed partial class FakeLedgerClient
         where T : ITemplate, IDamlRecord<T>
     {
         PerCallTimeoutRule.ThrowIfInvalid(timeout);
+        cancellationToken.ThrowIfCancellationRequested();
 
-        return Answering(() => TypedReads.Contracts.TryGetValue((typeof(T), contractId.Value), out var contract)
+        return Answering(nameof(GetContractAsync), [contractId, submitter, timeout], () => TypedReads.Contracts.TryGetValue((typeof(T), contractId.Value), out var contract)
             ? (CreatedContract<T>)contract
             : throw StagingMissing($"contract '{contractId.Value}'", nameof(GetContractAsync), $"WithContract<{typeof(T).Name}>"));
     }
@@ -34,8 +35,9 @@ public sealed partial class FakeLedgerClient
         where T : ITemplate, IDamlRecord<T>
     {
         PerCallTimeoutRule.ThrowIfInvalid(timeout);
+        cancellationToken.ThrowIfCancellationRequested();
 
-        return Answering(() => TypedReads.ContractLifecycles.TryGetValue((typeof(T), contractId.Value), out var lifecycle)
+        return Answering(nameof(GetEventsByContractIdAsync), [contractId, submitter, timeout], () => TypedReads.ContractLifecycles.TryGetValue((typeof(T), contractId.Value), out var lifecycle)
             ? (ContractLifecycle<T>)lifecycle
             : throw StagingMissing(
                 $"events for contract '{contractId.Value}'", nameof(GetEventsByContractIdAsync), $"WithContractLifecycle<{typeof(T).Name}>"));
@@ -48,8 +50,9 @@ public sealed partial class FakeLedgerClient
         where TView : IDamlRecord<TView>
     {
         PerCallTimeoutRule.ThrowIfInvalid(timeout);
+        cancellationToken.ThrowIfCancellationRequested();
 
-        return Answering(() => TypedReads.ContractLifecycles.TryGetValue((typeof(TInterface), contractId.Value), out var lifecycle)
+        return Answering(nameof(GetEventsByContractIdAsync), [contractId, submitter, timeout], () => TypedReads.ContractLifecycles.TryGetValue((typeof(TInterface), contractId.Value), out var lifecycle)
             ? (InterfaceContractLifecycle<TInterface, TView>)lifecycle
             : throw StagingMissing(
                 $"events for contract '{contractId.Value}'",
@@ -63,8 +66,9 @@ public sealed partial class FakeLedgerClient
         where T : IDamlType
     {
         PerCallTimeoutRule.ThrowIfInvalid(timeout);
+        cancellationToken.ThrowIfCancellationRequested();
 
-        return Answering(() => TypedReads.Disclosures.GetValueOrDefault(contractId.Value));
+        return Answering(nameof(GetDisclosureAsync), [contractId, submitter, timeout], () => TypedReads.Disclosures.GetValueOrDefault(contractId.Value));
     }
 
     /// <inheritdoc />
@@ -74,8 +78,9 @@ public sealed partial class FakeLedgerClient
         where T : ITemplate, IDamlRecord<T>
     {
         PerCallTimeoutRule.ThrowIfInvalid(timeout);
+        cancellationToken.ThrowIfCancellationRequested();
 
-        return Answering(() =>
+        return Answering(nameof(GetActiveContractsPageAsync), [submitter, activeAtOffset, maxPageSize, pageToken, includeDisclosure, timeout], () =>
         {
             if (activeAtOffset == LedgerOffset.Begin)
             {
@@ -94,8 +99,9 @@ public sealed partial class FakeLedgerClient
     public Task<PrunedOffsets> GetLatestPrunedOffsetsAsync(TimeSpan? timeout = null, CancellationToken cancellationToken = default)
     {
         PerCallTimeoutRule.ThrowIfInvalid(timeout);
+        cancellationToken.ThrowIfCancellationRequested();
 
-        return Answering(() => TypedReads.PrunedOffsets ?? throw StagingMissing(
+        return Answering(nameof(GetLatestPrunedOffsetsAsync), [timeout], () => TypedReads.PrunedOffsets ?? throw StagingMissing(
             "pruned offsets", nameof(GetLatestPrunedOffsetsAsync), "WithPrunedOffsets"));
     }
 
@@ -104,9 +110,10 @@ public sealed partial class FakeLedgerClient
         DateTimeOffset recordTime, SynchronizerId synchronizerId, TimeSpan? timeout = null, CancellationToken cancellationToken = default)
     {
         PerCallTimeoutRule.ThrowIfInvalid(timeout);
+        cancellationToken.ThrowIfCancellationRequested();
         var synchronizer = synchronizerId.Value;
 
-        return Answering(() => TypedReads.RecordTimeOffsets.TryGetValue((synchronizerId, recordTime), out var offset)
+        return Answering(nameof(ConvertRecordTimeToOffsetAsync), [recordTime, synchronizerId, timeout], () => TypedReads.RecordTimeOffsets.TryGetValue((synchronizerId, recordTime), out var offset)
             ? offset
             : throw StagingMissing(
                 $"offset for record time {recordTime:O} on synchronizer '{synchronizer}'",
@@ -119,10 +126,11 @@ public sealed partial class FakeLedgerClient
         SynchronizerId synchronizerId, Party party, TimeSpan? timeout = null, CancellationToken cancellationToken = default)
     {
         PerCallTimeoutRule.ThrowIfInvalid(timeout);
+        cancellationToken.ThrowIfCancellationRequested();
         var synchronizer = synchronizerId.Value;
         var partyId = party.Value;
 
-        return Answering<IReadOnlyList<string>>(() => TypedReads.Jwks.TryGetValue((synchronizerId, party), out var keys)
+        return Answering<IReadOnlyList<string>>(nameof(GetJwksAsync), [synchronizerId, party, timeout], () => TypedReads.Jwks.TryGetValue((synchronizerId, party), out var keys)
             ? keys
             : throw StagingMissing(
                 $"keys for party '{partyId}' on synchronizer '{synchronizer}'", nameof(GetJwksAsync), "WithJwks"));
@@ -133,10 +141,11 @@ public sealed partial class FakeLedgerClient
         ReadOnlyMemory<byte> transactionHash, RuntimeCommands.SubmitterInfo submitter, TimeSpan? timeout = null, CancellationToken cancellationToken = default)
     {
         PerCallTimeoutRule.ThrowIfInvalid(timeout);
+        cancellationToken.ThrowIfCancellationRequested();
         TransactionHashArgument.ThrowIfEmpty(transactionHash, nameof(transactionHash));
         var hash = Convert.ToHexString(transactionHash.Span);
 
-        return Answering(() => TypedReads.UpdatesByHash.TryGetValue(hash, out var result)
+        return Answering(nameof(GetUpdateByHashAsync), [transactionHash, submitter, timeout], () => TypedReads.UpdatesByHash.TryGetValue(hash, out var result)
             ? result
             : throw StagingMissing($"update with hash '{hash}'", nameof(GetUpdateByHashAsync), "WithUpdateByHash"));
     }
@@ -146,10 +155,11 @@ public sealed partial class FakeLedgerClient
         ReadOnlyMemory<byte> transactionHash, TimeSpan? timeout = null, CancellationToken cancellationToken = default)
     {
         PerCallTimeoutRule.ThrowIfInvalid(timeout);
+        cancellationToken.ThrowIfCancellationRequested();
         TransactionHashArgument.ThrowIfEmpty(transactionHash, nameof(transactionHash));
         var hash = Convert.ToHexString(transactionHash.Span);
 
-        return Answering(() => TypedReads.CompletionsByHash.TryGetValue(hash, out var result)
+        return Answering(nameof(GetCompletionByHashAsync), [transactionHash, timeout], () => TypedReads.CompletionsByHash.TryGetValue(hash, out var result)
             ? result
             : throw StagingMissing($"completion with hash '{hash}'", nameof(GetCompletionByHashAsync), "WithCompletionByHash"));
     }
@@ -160,8 +170,9 @@ public sealed partial class FakeLedgerClient
         bool descendingOrder = false, LedgerPageToken? pageToken = null, TimeSpan? timeout = null, CancellationToken cancellationToken = default)
     {
         PerCallTimeoutRule.ThrowIfInvalid(timeout);
+        cancellationToken.ThrowIfCancellationRequested();
 
-        return Answering(() =>
+        return Answering(nameof(GetUpdatesPageAsync), [submitter, beginExclusive, endInclusive, maxPageSize, descendingOrder, pageToken, timeout], () =>
         {
             var pages = TypedReads.UpdatesPages ?? throw StagingMissing(
                 "updates pages", nameof(GetUpdatesPageAsync), "WithUpdatesPages");

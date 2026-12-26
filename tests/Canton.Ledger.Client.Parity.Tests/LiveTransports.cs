@@ -58,6 +58,13 @@ internal static class LiveTransports
         (services, cancellationToken) => LedgerApiVersionSkewGuard.AssertConformableAsync(
             services.GetRequiredService<IVersionServiceApi>(), cancellationToken));
 
+    internal static LiveTransport ByName(string name) => name switch
+    {
+        "gRPC" => Grpc,
+        "JSON" => Rest,
+        _ => throw new ArgumentOutOfRangeException(nameof(name), name, "Unknown transport."),
+    };
+
     internal static Task<CapabilityLane<PreferredPackagesCapability>> OpenPreferredPackagesAsync(
         LiveTransport transport, string partyHint, CancellationToken cancellationToken) =>
         LiveLane.OpenAsync(

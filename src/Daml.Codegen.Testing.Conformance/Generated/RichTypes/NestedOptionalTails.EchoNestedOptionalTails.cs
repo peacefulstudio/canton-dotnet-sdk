@@ -14,6 +14,7 @@ public sealed partial record NestedOptionalTails
     /// <summary>
     /// Choice argument type for EchoNestedOptionalTails.
     /// </summary>
+    [global::Daml.Runtime.Data.DamlEntityAttribute(global::Daml.Codegen.Testing.Conformance.RichTypes.DamlPackage.Id, "RichTypes", "EchoNestedOptionalTails")]
     public sealed record EchoNestedOptionalTails : global::Daml.Runtime.Data.IDamlRecord<EchoNestedOptionalTails>
     {
         /// <summary>Converts this value to a DamlRecord.</summary>

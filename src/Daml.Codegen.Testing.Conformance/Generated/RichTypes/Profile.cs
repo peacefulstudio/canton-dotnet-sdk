@@ -12,6 +12,7 @@ namespace Daml.Codegen.Testing.Conformance.RichTypes;
 /// <summary>
 /// Generated from Daml record Profile
 /// </summary>
+[global::Daml.Runtime.Data.DamlEntityAttribute(global::Daml.Codegen.Testing.Conformance.RichTypes.DamlPackage.Id, "RichTypes", "Profile")]
 public sealed record Profile(
     [property: global::Daml.Runtime.Data.DamlFieldAttribute("nickname")] string Nickname,
     [property: global::Daml.Runtime.Data.DamlFieldAttribute("level")] long Level

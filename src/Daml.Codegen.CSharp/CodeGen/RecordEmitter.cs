@@ -48,6 +48,8 @@ internal sealed class RecordEmitter(
 
         var recordInterface = InterfaceDeclaration(module, dataType, className);
 
+        DamlEntityAttributeWriter.Write(indent, context, options, module.Name, dataType.Name);
+
         if (record.Fields.Count > 0)
         {
             indent.Append($"public sealed record {fullClassName}(");

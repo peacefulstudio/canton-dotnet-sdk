@@ -29,16 +29,17 @@ namespace Daml.Codegen.Testing.Conformance.ContractKeys;
 /// materialize as concrete <see cref="global::Daml.Codegen.Testing.Conformance.ContractKeys.StewardshipView"/> values, whose record value equality
 /// applies once concretely typed.
 /// </remarks>
+[global::Daml.Runtime.Data.DamlEntityAttribute(global::Daml.Codegen.Testing.Conformance.ContractKeys.DamlPackage.Id, "ContractKeys", "Stewardship")]
 public interface IStewardship : global::Daml.Runtime.Contracts.IDamlInterface, global::Daml.Runtime.Contracts.IHasView<global::Daml.Codegen.Testing.Conformance.ContractKeys.StewardshipView>, global::Daml.Runtime.Contracts.IHasChoices<IStewardship>, global::Daml.Runtime.Contracts.IArchivable<IStewardship>
 {
     /// <summary>Gets the interface identifier.</summary>
     static global::Daml.Runtime.Data.Identifier global::Daml.Runtime.Contracts.IDamlInterface.InterfaceId => InterfaceId;
 
     /// <summary>Gets the interface identifier.</summary>
-    public static new global::Daml.Runtime.Data.Identifier InterfaceId { get; } = new("111f6672984fc59edda613fad3fab08a4c25815181d6843312a5c5b46225c337", "ContractKeys", "Stewardship");
+    public static new global::Daml.Runtime.Data.Identifier InterfaceId { get; } = new(global::Daml.Codegen.Testing.Conformance.ContractKeys.DamlPackage.Id, "ContractKeys", "Stewardship");
 
     /// <summary>Gets the package ID.</summary>
-    static string global::Daml.Runtime.Contracts.IDamlInterface.PackageId => "111f6672984fc59edda613fad3fab08a4c25815181d6843312a5c5b46225c337";
+    static string global::Daml.Runtime.Contracts.IDamlInterface.PackageId => global::Daml.Codegen.Testing.Conformance.ContractKeys.DamlPackage.Id;
 
     /// <summary>Gets the package name.</summary>
     static string global::Daml.Runtime.Contracts.IDamlInterface.PackageName => "contractkeys-h5e25b75e405b";
@@ -47,7 +48,7 @@ public interface IStewardship : global::Daml.Runtime.Contracts.IDamlInterface, g
     static global::System.Version global::Daml.Runtime.Contracts.IDamlInterface.PackageVersion => new(0, 0, 1);
 
     /// <summary>Gets the compile-time Daml type descriptor.</summary>
-    static global::Daml.Runtime.Contracts.DamlTypeDescriptor global::Daml.Runtime.IDamlType.DamlTypeId => new(new global::Daml.Runtime.Data.Identifier("111f6672984fc59edda613fad3fab08a4c25815181d6843312a5c5b46225c337", "ContractKeys", "Stewardship"), global::Daml.Runtime.Contracts.DamlTypeKind.Interface, "contractkeys-h5e25b75e405b");
+    static global::Daml.Runtime.Contracts.DamlTypeDescriptor global::Daml.Runtime.IDamlType.DamlTypeId => new(new global::Daml.Runtime.Data.Identifier(global::Daml.Codegen.Testing.Conformance.ContractKeys.DamlPackage.Id, "ContractKeys", "Stewardship"), global::Daml.Runtime.Contracts.DamlTypeKind.Interface, "contractkeys-h5e25b75e405b");
 
     /// <summary>Gets the pure type witness pairing this marker with its view record <see cref="global::Daml.Codegen.Testing.Conformance.ContractKeys.StewardshipView"/>; passing it to a generic method infers both type parameters from one argument.</summary>
     public static global::Daml.Runtime.Contracts.ViewDescriptor<IStewardship, global::Daml.Codegen.Testing.Conformance.ContractKeys.StewardshipView> View { get; } = new();

@@ -1,0 +1,16 @@
+{
+  "version": 2,
+  "dependencies": {
+    "net11.0": {
+      "daml.ledger.abstractions": {
+        "type": "Project",
+        "dependencies": {
+          "Daml.Runtime": "[0.8.4, )"
+        }
+      },
+      "daml.runtime": {
+        "type": "Project"
+      }
+    }
+  }
+}

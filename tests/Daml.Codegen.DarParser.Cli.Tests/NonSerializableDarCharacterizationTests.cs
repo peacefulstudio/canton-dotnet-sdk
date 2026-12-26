@@ -19,7 +19,7 @@ public sealed class NonSerializableDarCharacterizationTests
 
         var archive = await DarArchive.ReadAsync(path, TestContext.Current.CancellationToken);
 
-        archive.MainPackage.Name.Should().Be("nonserializable");
+        archive.MainPackage.Name.Should().Be("nonserializable-h8a0b5ae43773");
         archive.MainPackage.LfVersion.Should().Be(
             "2.2",
             "conformance/nonserializable/daml.yaml pins --target=2.2, the only fixture that keeps Daml-LF 2.2 "

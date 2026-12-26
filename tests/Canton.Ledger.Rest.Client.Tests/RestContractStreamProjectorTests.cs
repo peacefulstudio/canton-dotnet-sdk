@@ -336,6 +336,34 @@ public class RestContractStreamProjectorTests
     }
 
     [Fact]
+    public async Task DisclosureOf_an_active_contract_with_a_blank_template_package_id_does_not_throw_so_the_stream_carries_on()
+    {
+        var response = await ActiveContractsResponseFrom(
+            """
+            {
+              "contractEntry": {
+                "JsActiveContract": {
+                  "createdEvent": {
+                    "offset": "42",
+                    "contractId": "00holding",
+                    "packageName": "token-impl",
+                    "templateId": {"packageId": " ", "moduleName": "Sample.Token", "entityName": "StreamHolding"},
+                    "createArgument": {},
+                    "createdEventBlob": "CgsM"
+                  },
+                  "synchronizerId": "sync-1"
+                }
+              }
+            }
+            """);
+
+        RestContractStreamProjector.DisclosureOf(response).Should().Be(new RuntimeDisclosedContract(
+            "00holding",
+            new RuntimeIdentifier(" ", "Sample.Token", "StreamHolding"),
+            new byte[] { 0x0A, 0x0B, 0x0C }) { SynchronizerId = new SynchronizerId("sync-1") });
+    }
+
+    [Fact]
     public async Task DisclosureOf_an_incomplete_assigned_entry_reads_the_blob_off_its_assigned_created_event()
     {
         var response = await ActiveContractsResponseFrom(

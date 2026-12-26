@@ -267,26 +267,16 @@ applies — so reading one is evaluation, not field access.
 _Avoid_: "key projection" unqualified, "the key function", "a record of field projections"
 
 **Supported input**:
-The set of Daml-LF versions a released codegen accepts. Supported means
-**proven by a fixture exercised in CI** — not merely claimed, and not merely emittable by
-some compiler. A fixture proves more than one thing and they are counted separately. The
-version its target names is proven on the **emit** path *and* on the **read** path, because
-the main package is decoded at that version — so 2.3 is read-proven by the main
-packages of `defaulttarget` and `contractkeys`, and 2.2 by the main package of
-`nonserializable`, which pins `--target=2.2` because the default is 2.3. 2.4 and 2.5-rc1 are
-proven the same way by the main packages of `lf24` and `lf25rc1`, each the smallest template
-that builds at `--target=2.4` and `--target=2.5-rc1`. The released range is therefore Daml-LF 2.1
-through 2.5-rc1, each version named by the fixture behind it in the table of
-`docs/public/cross-version-matrix.md`. Each would move with its fixture if retargeted, and
-`lf25rc1` retargets with the allow-list when a Daml SDK bump drops `2.5-rc1` from the targets
-`damlc` accepts. The versions its dependency packages carry are proven on the **read** path only.
-At the pinned SDK the per-module component packages behind `daml-prim` and `daml-stdlib` are
-Daml-LF 2.1 and travel unchanged inside every DAR that toolchain builds whatever its target,
-so 2.1 alone is read-proven by every fixture in the tree and no retarget can remove it. A
-version covered on neither path is a gap, and is named as one.
-_Avoid_: "the supported envelope" (jargon; say what it is), "supported SDK version" (the SDK
-range and the Daml-LF range no longer coincide and must be stated separately), reading a
-fixture's target as the whole of what that fixture proves
+The set of Daml-LF versions a released SDK accepts and stands behind end to end. A version is
+supported only when a fixture built at that version is proven on three paths in CI: the
+**emit** path (the codegen turns it into C#), the **read** path (its main package decodes at
+that version) and the **live** path (the LocalNet lane uploads it, creates and exercises a
+contract, and reads it back over both gRPC and REST). Daml-LF 2.1, 2.2, 2.3 and 2.4 are
+supported, each named by its fixture in the table of `docs/public/cross-version-matrix.md`.
+A version proven only on the emit and read paths is **preview input**: accepted, not
+supported. Daml-LF 2.5-rc1 is preview input, a release candidate the network does not run.
+The versions a DAR's dependency packages carry are proven on the read path only.
+_Avoid_: "supported" for a version proven only by a codegen snapshot
 
 **Default Daml-LF version**:
 Daml-LF **2.3** — what the compiler emits when a project sets no target on the Daml SDK 3.6
@@ -416,6 +406,13 @@ by-key exercise's outcome because keys are not unique and the caller cannot pred
 **returned contract**: a choice may return the resolved contract's id, another id, or none.
 _Avoid_: Matched contract, keyed contract, target
 
+**By-key exercise** (`ByKeyExercise<TTemplate, TResult>`):
+The success payload of a by-key command: the choice's decoded `Result` together with the
+`ResolvedContractId` of the **resolved contract** the ledger exercised. Contract keys are not
+unique, so the caller learns which active contract was exercised from this record, and
+`ResolvedContractId` is never read from `Result`.
+_Avoid_: Keyed exercise result
+
 **Generated type registry**:
 The process-wide table (`GeneratedTypeReaders`) that maps a Daml identifier to the generated
 code that decodes it — a template's create-argument reader, its key descriptor, and the choice
@@ -466,11 +463,28 @@ Caller cancellation is not a failure; it stays a cancellation. A caller error (a
 value that cannot be encoded) is outside the contract.
 _Avoid_: "error mode", "exception contract"
 
+**Ledger problem** (`Canton.Ledger.AspNetCore`):
+The RFC 9457 `ProblemDetails` response a `LedgerOperationException` becomes at an HTTP endpoint.
+The **Commit state** and the Daml error category decide the status and the fixed wording:
+committed becomes `202` and carries the command id and update id; an unknown outcome becomes `502`;
+a refusal becomes `409`, `404`, `400`, `403` or `502` by category, so contention and an
+already-consumed contract are `409` and a transient failure is `502`. The body never carries Daml error
+metadata or the participant's message, which can name parties and contracts; `400` includes the
+message only when `IncludeLedgerErrorMessages` is on.
+_Avoid_: Error response, exception mapping
+
 **Disclosed contract**:
 A contract attached to a submission as its created-event blob, so a party that does not see it
 natively can still use it. The blob comes from a created event read by a party that does see it: by contract id with
 `GetDisclosureAsync`, or from an active-contract snapshot opened to include it.
 _Avoid_: Shared contract, attached contract
+
+**Created-event blob** (`CreatedEventBlob`):
+The opaque bytes a participant returns as `created_event_blob` on a created event it was asked to
+include them for. A `DisclosedContract` carries them verbatim, and the record owns a copy, so the
+caller keeping its array cannot change the disclosed payload, the record's equality or its hash
+afterwards. The SDK imposes no encoding on them and never interprets them.
+_Avoid_: Disclosure payload, contract blob
 
 **Interactive submission**:
 Submitting in three steps: the participant prepares the commands (interprets and hashes them
@@ -492,7 +506,7 @@ _Avoid_: Package approval, package upload
 
 **Participant Query Store** (PQS):
 A PostgreSQL projection of a participant's ledger that `IPqsClient` queries for active
-contracts. It is fed from the participant's update stream, so it trails the ledger.
+contracts and, within its history window, their history. It is fed from the participant's update stream, so it trails the ledger.
 _Avoid_: Read replica, ACS database, query store unqualified
 
 **Unclassified event**:
@@ -517,10 +531,76 @@ _Avoid_: Transfer, migration, move
 
 ### Ledger client streams
 
+**Update**:
+One commit to the participant's ledger at one offset: either a transaction or a reassignment.
+A transaction is one kind of update, never the general word for one.
+_Avoid_: Transaction unqualified, commit
+
+**Update ID**:
+The ledger-assigned identifier of one update (`UpdateId`), the same value whichever reader
+reports it.
+_Avoid_: Transaction ID
+
+**Created event**:
+The event in an update that brings a contract into existence. A contract that moves onto a
+synchronizer by reassignment was not created there: that is a reassignment, a different event.
+_Avoid_: Activation, assign, create event in the reassignment sense
+
+**Archived event**:
+The event in an update that ends a contract's life, caused by a consuming exercise. A contract
+that leaves a synchronizer by reassignment was not archived.
+_Avoid_: Deactivation, consumption, unassign
+
+**Exercised event**:
+The event recording one choice exercised on a contract: its acting parties, the argument, and
+what it returned. A consuming one also archives the contract.
+_Avoid_: Choice event, action
+
+**Acting parties**:
+The parties who exercised a choice in one exercised event — a fact about that event. A choice's
+controllers are what its template declares may exercise it; the acting parties are who did.
+_Avoid_: Actor, controllers (for the event's parties)
+
+**Active as of an offset**:
+A contract is active as of offset O when its created event sits in an update at or before O and
+no archived event of it does: the state once the update at O has committed, the same reading
+the ledger gives an active-contract-set snapshot at O. An O that falls between updates reads as
+the last update before it.
+_Avoid_: "At offset" unqualified, point-in-time, snapshot
+
+**History window**:
+The offsets the Participant Query Store can answer history for, from the oldest update it holds
+to the latest it has read. Both ends move: the oldest with its pruning or where its ingestion
+started, the latest as ingestion catches up. A read naming an offset outside it has no answer,
+never an empty one; a read asking for the oldest or latest bound takes the window's edge as it
+stands, and learns which offsets it covered.
+_Avoid_: Retention, pruned offset (the participant's own boundary), range
+
+**Seeded contract**:
+A contract the Participant Query Store took from the participant's active-contract set when its
+ingestion started, so it holds no created event for it. It is active as of the history window's
+oldest offset and appears in no read of created events; its later archived and exercised events
+are ordinary.
+_Avoid_: Created at ingestion, initial create, bootstrap contract
+
+**Ledger effective time**:
+The time an update's transaction claims to take effect — the time Daml's `getTime` returns. Every
+transaction carries one, but it is not monotonic in offset order, so a range of it never stands
+in for a range of offsets. The Canton docs also call it ledger time (LT).
+_Avoid_: "Ledger time" alone, effective time, timestamp
+
+**Record time**:
+The time a synchronizer assigned to an update when it sequenced it. Ordered on that
+synchronizer, but each synchronizer keeps its own clock, so record times from two synchronizers
+do not compare: a record-time range means a range on one synchronizer's clock. The Participant
+Query Store holds it only for updates it ingested from PQS 3.8.
+_Avoid_: Commit time, ingestion time, record time without its synchronizer
+
 **Ledger offset**:
 A position in the participant's update stream (`LedgerOffset`); `LedgerOffset.Begin` precedes
 every update. A subscription starts strictly after its start offset and, when given an end
-offset, delivers the update at it and completes.
+offset, delivers the update at it and completes. The Participant Query Store reports the same
+positions, so an offset read from it names the same update a subscription would.
 _Avoid_: Sequence number, raw offset
 
 **Active-contract-set snapshot**:
@@ -640,6 +720,14 @@ from a transport fault, which delivered nothing, and from a participant error, w
 participant chose to send. A throwing call reports it with the `UndecodableBody` status, and a
 `Try*` write the participant applied reports it as `CommittedUndecodable`.
 _Avoid_: Parse error, deserialization error, bad response
+
+**Listing budget**:
+The most response data one administrative listing may hold across all its pages: the same cap the transport sets on a single response. A listing that crosses it fails; it is never cut short.
+_Avoid_: Page limit, item cap, max results
+
+**Query budget**:
+The most text one PQS query may read: the contract ids and payloads of all its rows together. A query that crosses it fails; it is never cut short. A larger set is read in pages, each page a query of its own.
+_Avoid_: Row limit, page limit, max rows
 
 **Typed decode**:
 Reading a wire value with the Daml type in scope, so the value is resolved against what the

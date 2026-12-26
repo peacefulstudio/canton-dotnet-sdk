@@ -58,7 +58,6 @@ public class EmittedJvmStdlibBindingsCompileTests
                 Version = new Version(1, 0, 0),
                 LfVersion = "2.1",
                 Modules = [module],
-                DependencyReferences = [],
             },
             Dependencies = jvmDar.Dependencies,
         };
@@ -123,7 +122,6 @@ public class EmittedJvmStdlibBindingsCompileTests
                 Version = new Version(1, 0, 0),
                 LfVersion = "2.1",
                 Modules = [holder],
-                DependencyReferences = [],
             },
             Dependencies = jvmDar.Dependencies,
         };

@@ -27,6 +27,21 @@ public abstract partial class MalformedResponseSweepTests
 {
     private static readonly Regex IssueReference = IssueReferencePattern();
 
+    private static readonly MalformedField[] TreeEventIdentifierBlanks =
+    [
+        MalformedField.InterfaceViewPackageIdBlank,
+        MalformedField.ExercisedTemplatePackageIdBlank,
+        MalformedField.ExercisedInterfacePackageIdBlank,
+        MalformedField.ExercisedImplementedInterfacePackageIdBlank,
+    ];
+
+    private static readonly MalformedField[] TransactionEventIdentifierBlanks =
+    [
+        .. TreeEventIdentifierBlanks,
+        MalformedField.ArchivedTemplatePackageIdBlank,
+        MalformedField.ArchivedImplementedInterfacePackageIdBlank,
+    ];
+
     private static readonly MalformedRow[] Table =
     [
         .. Rows("SubmitAndWaitAsync(4)", CommitState.Committed, MalformedField.OffsetNegative, MalformedField.BodyUnreadable),
@@ -35,25 +50,25 @@ public abstract partial class MalformedResponseSweepTests
         .. Rows("SubmitReassignmentAsync(3)", CommitState.Unknown, MalformedField.BodyUnreadable),
         .. Rows("GetConnectedSynchronizersAsync(4)", CommitState.NotCommitted, MalformedField.BodyUnreadable),
         .. Rows("GetLedgerApiVersionAsync(2)", CommitState.NotCommitted, MalformedField.BodyUnreadable),
-        .. Rows("GetUpdateByOffsetAsync(4)", CommitState.NotCommitted, MalformedField.OffsetNegative, MalformedField.OffsetNonNumeric, MalformedField.ActingPartyEmpty, MalformedField.ChoiceBlank, MalformedField.CommandIdWhitespace, MalformedField.BodyUnreadable),
-        .. Rows("GetUpdateByIdAsync(4)", CommitState.NotCommitted, MalformedField.OffsetNegative, MalformedField.OffsetNonNumeric, MalformedField.ActingPartyEmpty, MalformedField.ChoiceBlank, MalformedField.CommandIdWhitespace, MalformedField.BodyUnreadable),
-        .. Rows("GetUpdateByHashAsync(4)", CommitState.NotCommitted, MalformedField.OffsetNegative, MalformedField.OffsetNonNumeric, MalformedField.ActingPartyEmpty, MalformedField.ChoiceBlank, MalformedField.CommandIdWhitespace, MalformedField.BodyUnreadable),
+        .. Rows("GetUpdateByOffsetAsync(4)", CommitState.NotCommitted, [MalformedField.OffsetNegative, MalformedField.OffsetNonNumeric, MalformedField.ActingPartyEmpty, MalformedField.ChoiceBlank, MalformedField.CommandIdWhitespace, MalformedField.BodyUnreadable, MalformedField.TemplatePackageIdBlank, MalformedField.NodeIdNegative, MalformedField.ExercisedNodeIdNegative, MalformedField.LastDescendantNodeIdNegative, .. TransactionEventIdentifierBlanks]),
+        .. Rows("GetUpdateByIdAsync(4)", CommitState.NotCommitted, [MalformedField.OffsetNegative, MalformedField.OffsetNonNumeric, MalformedField.ActingPartyEmpty, MalformedField.ChoiceBlank, MalformedField.CommandIdWhitespace, MalformedField.BodyUnreadable, MalformedField.TemplatePackageIdBlank, MalformedField.NodeIdNegative, MalformedField.ExercisedNodeIdNegative, MalformedField.LastDescendantNodeIdNegative, .. TransactionEventIdentifierBlanks]),
+        .. Rows("GetUpdateByHashAsync(4)", CommitState.NotCommitted, [MalformedField.OffsetNegative, MalformedField.OffsetNonNumeric, MalformedField.ActingPartyEmpty, MalformedField.ChoiceBlank, MalformedField.CommandIdWhitespace, MalformedField.BodyUnreadable, MalformedField.TemplatePackageIdBlank, MalformedField.NodeIdNegative, MalformedField.ExercisedNodeIdNegative, MalformedField.LastDescendantNodeIdNegative, .. TransactionEventIdentifierBlanks]),
         .. Rows("GetCompletionByHashAsync(3)", CommitState.NotCommitted, MalformedField.OffsetNegative, MalformedField.ResultMissing, MalformedField.BodyUnreadable),
         .. Rows("GetJwksAsync(4)", CommitState.NotCommitted, MalformedField.BodyUnreadable),
-        .. Rows("GetUpdateTreeByOffsetAsync(4)", CommitState.NotCommitted, MalformedField.OffsetNegative, MalformedField.OffsetNonNumeric, MalformedField.BodyUnreadable),
+        .. Rows("GetUpdateTreeByOffsetAsync(4)", CommitState.NotCommitted, [MalformedField.OffsetNegative, MalformedField.OffsetNonNumeric, MalformedField.BodyUnreadable, MalformedField.TemplatePackageIdBlank, MalformedField.NodeIdNegative, MalformedField.ExercisedNodeIdNegative, MalformedField.LastDescendantNodeIdNegative, .. TreeEventIdentifierBlanks]),
         .. Rows("EstimateTrafficCostAsync(3)", CommitState.NotCommitted, MalformedField.CostOutOfRange, MalformedField.TimestampOutOfRange, MalformedField.BodyUnreadable),
-        .. Rows("GetContractAsync(4)", CommitState.NotCommitted, MalformedField.ContractIdEmpty, MalformedField.ContractIdWhitespace, MalformedField.ContractIdMissing, MalformedField.TemplateIdMissing, MalformedField.ResultMissing, MalformedField.CreateArgumentFieldMissing, MalformedField.CreateArgumentWrongShape, MalformedField.BodyUnreadable),
-        .. Rows("GetEventsByContractIdAsync(4)", CommitState.NotCommitted, MalformedField.ContractIdEmpty, MalformedField.ContractIdWhitespace, MalformedField.ContractIdMissing, MalformedField.TemplateIdMissing, MalformedField.ArchivedContractIdEmpty, MalformedField.OffsetNegative, MalformedField.ArchivedOffsetNegative, MalformedField.CreateArgumentFieldMissing, MalformedField.CreateArgumentWrongShape, MalformedField.BodyUnreadable),
-        .. Rows("GetDisclosureAsync(4)", CommitState.NotCommitted, MalformedField.BodyUnreadable),
-        .. Rows("GetActiveContractsPageAsync(7)", CommitState.NotCommitted, MalformedField.OffsetNegative, MalformedField.BodyUnreadable),
+        .. Rows("GetContractAsync(4)", CommitState.NotCommitted, MalformedField.ContractIdEmpty, MalformedField.ContractIdWhitespace, MalformedField.ContractIdMissing, MalformedField.TemplateIdMissing, MalformedField.ResultMissing, MalformedField.CreateArgumentFieldMissing, MalformedField.CreateArgumentWrongShape, MalformedField.BodyUnreadable, MalformedField.TemplatePackageIdBlank, MalformedField.InterfaceViewPackageIdBlank),
+        .. Rows("GetEventsByContractIdAsync(4)", CommitState.NotCommitted, MalformedField.ContractIdEmpty, MalformedField.ContractIdWhitespace, MalformedField.ContractIdMissing, MalformedField.TemplateIdMissing, MalformedField.ArchivedContractIdEmpty, MalformedField.OffsetNegative, MalformedField.ArchivedOffsetNegative, MalformedField.CreateArgumentFieldMissing, MalformedField.CreateArgumentWrongShape, MalformedField.BodyUnreadable, MalformedField.TemplatePackageIdBlank, MalformedField.InterfaceViewPackageIdBlank, MalformedField.ArchivedTemplatePackageIdBlank, MalformedField.ArchivedImplementedInterfacePackageIdBlank),
+        .. Rows("GetDisclosureAsync(4)", CommitState.NotCommitted, MalformedField.BodyUnreadable, MalformedField.TemplatePackageIdBlank, MalformedField.InterfaceViewPackageIdBlank),
+        .. Rows("GetActiveContractsPageAsync(7)", CommitState.NotCommitted, MalformedField.OffsetNegative, MalformedField.PageTokenWhitespace, MalformedField.BodyUnreadable),
         .. Rows("GetLatestPrunedOffsetsAsync(2)", CommitState.NotCommitted, MalformedField.OffsetNegative, MalformedField.OffsetNonNumeric, MalformedField.BodyUnreadable),
         .. Rows("ConvertRecordTimeToOffsetAsync(4)", CommitState.NotCommitted, MalformedField.OffsetNegative, MalformedField.OffsetNonNumeric, MalformedField.BodyUnreadable),
-        .. Rows("GetUpdatesPageAsync(8)", CommitState.NotCommitted, MalformedField.BodyUnreadable),
+        .. Rows("GetUpdatesPageAsync(8)", CommitState.NotCommitted, MalformedField.PageTokenWhitespace, MalformedField.BodyUnreadable),
         .. Rows("PrepareSubmissionAsync(4)", CommitState.NotCommitted, MalformedField.ResultMissing, MalformedField.TimestampOutOfRange, MalformedField.EnumValueUnknown, MalformedField.BodyUnreadable),
         .. Rows("ExecuteSubmissionAsync(3)", CommitState.Unknown, MalformedField.BodyUnreadable),
         .. Rows("ExecuteSubmissionAndWaitAsync(3)", CommitState.Committed, MalformedField.OffsetNegative, MalformedField.BodyUnreadable),
-        .. Rows("ExecuteSubmissionAndWaitForTransactionAsync(4)", CommitState.Committed, MalformedField.ResultMissing, MalformedField.OffsetNegative, MalformedField.ActingPartyEmpty, MalformedField.ChoiceBlank, MalformedField.CommandIdWhitespace, MalformedField.BodyUnreadable),
-        .. Rows("GetPreferredPackagesAsync(5)", CommitState.NotCommitted, MalformedField.SynchronizerIdMissing, MalformedField.BodyUnreadable),
+        .. Rows("ExecuteSubmissionAndWaitForTransactionAsync(4)", CommitState.Committed, [MalformedField.ResultMissing, MalformedField.OffsetNegative, MalformedField.ActingPartyEmpty, MalformedField.ChoiceBlank, MalformedField.CommandIdWhitespace, MalformedField.BodyUnreadable, MalformedField.TemplatePackageIdBlank, MalformedField.NodeIdNegative, MalformedField.ExercisedNodeIdNegative, MalformedField.LastDescendantNodeIdNegative, .. TransactionEventIdentifierBlanks]),
+        .. Rows("GetPreferredPackagesAsync(5)", CommitState.NotCommitted, MalformedField.SynchronizerIdMissing, MalformedField.SynchronizerIdWhitespace, MalformedField.BodyUnreadable),
         .. Rows("GetParticipantIdAsync(1)", CommitState.NotCommitted, MalformedField.BodyUnreadable),
         .. Rows("AllocatePartyAsync(3)", CommitState.Committed, MalformedField.BodyUnreadable),
         .. Rows("GenerateExternalPartyTopologyAsync(2)", CommitState.NotCommitted, MalformedField.BodyUnreadable),
@@ -65,12 +80,12 @@ public abstract partial class MalformedResponseSweepTests
         .. Rows("GrantUserRightsAsync(3)", CommitState.Committed, MalformedField.BodyUnreadable),
         .. Rows("RevokeUserRightsAsync(3)", CommitState.Committed, MalformedField.BodyUnreadable),
         .. Rows("ListUserRightsAsync(2)", CommitState.NotCommitted, MalformedField.BodyUnreadable, MalformedField.UnknownOneofArm),
-        .. Rows("ListUsersAsync(1)", CommitState.NotCommitted, MalformedField.BodyUnreadable, MalformedField.PrimaryPartyWhitespace),
-        .. Rows("ListKnownPackagesAsync(1)", CommitState.NotCommitted, MalformedField.BodyUnreadable),
-        .. Rows("ListPackagesAsync(1)", CommitState.NotCommitted, MalformedField.BodyUnreadable),
+        .. Rows("ListUsersAsync(1)", CommitState.NotCommitted, MalformedField.BodyUnreadable, MalformedField.PrimaryPartyWhitespace, MalformedField.UserIdBlank),
+        .. Rows("ListKnownPackagesAsync(1)", CommitState.NotCommitted, MalformedField.BodyUnreadable, MalformedField.PackageIdBlank),
+        .. Rows("ListPackagesAsync(1)", CommitState.NotCommitted, MalformedField.BodyUnreadable, MalformedField.PackageIdBlank),
         .. Rows("GetPackageStatusAsync(2)", CommitState.NotCommitted, MalformedField.BodyUnreadable),
         .. Rows("GetPackageAsync(2)", CommitState.NotCommitted, MalformedField.BodyUnreadable),
-        .. Rows("ListVettedPackagesAsync(2)", CommitState.NotCommitted, MalformedField.BodyUnreadable, MalformedField.SynchronizerIdEmpty),
+        .. Rows("ListVettedPackagesAsync(2)", CommitState.NotCommitted, MalformedField.BodyUnreadable, MalformedField.SynchronizerIdEmpty, MalformedField.PackageIdBlank),
         .. Rows("UploadDarAsync(3)", CommitState.Committed, MalformedField.BodyUnreadable),
         .. Rows("UploadDarAsync(4)", CommitState.Committed, MalformedField.BodyUnreadable),
         .. Rows("ValidateDarAsync(2)", CommitState.NotCommitted, MalformedField.BodyUnreadable),
@@ -86,7 +101,7 @@ public abstract partial class MalformedResponseSweepTests
         .. Rows("ListIdentityProviderConfigsAsync(1)", CommitState.NotCommitted, MalformedField.BodyUnreadable),
         .. Rows("UpdateIdentityProviderConfigAsync(3)", CommitState.Committed, MalformedField.BodyUnreadable),
         .. Rows("DeleteIdentityProviderConfigAsync(2)", CommitState.Committed, MalformedField.BodyUnreadable),
-        .. Rows("UpdateVettedPackagesAsync(6)", CommitState.Committed, MalformedField.BodyUnreadable),
+        .. Rows("UpdateVettedPackagesAsync(6)", CommitState.Committed, MalformedField.BodyUnreadable, MalformedField.TopologySerialNegative, MalformedField.PackageIdBlank),
         .. Rows("PruneAsync(4)", CommitState.Committed, MalformedField.BodyUnreadable),
         .. Rows("GetTimeAsync(1)", CommitState.NotCommitted, MalformedField.BodyUnreadable),
         .. Rows("SetTimeAsync(3)", CommitState.Committed, MalformedField.BodyUnreadable),
@@ -236,6 +251,10 @@ public abstract partial class MalformedResponseSweepTests
     [InlineData(MalformedField.ActingPartyEmpty)]
     [InlineData(MalformedField.ChoiceBlank)]
     [InlineData(MalformedField.CommandIdWhitespace)]
+    [InlineData(MalformedField.TemplatePackageIdBlank)]
+    [InlineData(MalformedField.NodeIdNegative)]
+    [InlineData(MalformedField.ExercisedNodeIdNegative)]
+    [InlineData(MalformedField.LastDescendantNodeIdNegative)]
     public async Task A_committed_transaction_with_a_value_the_Ledger_API_could_not_have_meant_is_reported_as_CommittedUndecodable(
         MalformedField field)
     {

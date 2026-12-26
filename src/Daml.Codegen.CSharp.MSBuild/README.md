@@ -2,13 +2,14 @@
 
 Generates C# bindings for Daml templates and data types at `dotnet build` time, part of the
 [Canton .NET SDK](https://github.com/peacefulstudio/canton-dotnet-sdk). The generated code
-compiles against `Daml.Runtime`, so reference that package too.
+compiles against `Daml.Runtime` and `Daml.Ledger.Abstractions`, so reference both packages too.
 
 ## Installation
 
 ```bash
 dotnet add package Daml.Codegen.CSharp.MSBuild
 dotnet add package Daml.Runtime
+dotnet add package Daml.Ledger.Abstractions
 ```
 
 ## Usage
@@ -28,16 +29,19 @@ Daml project's `daml.yaml` (the package builds it with `dpm build` first):
 </ItemGroup>
 ```
 
-The bindings land under `obj/` and compile into the project.
+The bindings land under `obj/` and compile into the project. The folder holds a `.codegen-manifest`
+besides the `.cs` files; the
+[output folder contract](https://github.com/peacefulstudio/canton-dotnet-sdk/blob/main/docs/public/cli-reference.md#output-folder-contract)
+lists the layout and what a regeneration overwrites and deletes.
 
 ## Modes
 
 | `DamlCodegenMode` | Runs | Needs |
 |---|---|---|
 | `Standalone` (default) | the .NET DAR decoder and emitter bundled in this package | the .NET runtime only |
-| `Dpm` | `dpm codegen-cs`, pinned to this package's version and bundle digest | dpm 1.0.20 or later and a JDK on `PATH` |
+| `Dpm` | `dpm codegen-cs`, pinned to this package's version and bundle digest | dpm 1.0.20 or later and a JDK 17 or later, found through `JAVA_HOME` or `PATH` |
 
-Standalone reads Daml-LF 2.1 to 2.4 and 2.5-rc1. A DAR built for Daml-LF 1.x (Daml Finance, for
+Standalone reads Daml-LF 2.1 to 2.4 (supported) and 2.5-rc1 (preview). A DAR built for Daml-LF 1.x (Daml Finance, for
 example) or for another 2.x minor fails the build with a message pointing at `Dpm`, which decodes
 them.
 
@@ -70,11 +74,33 @@ A `<DamlProject>` item needs dpm in both modes, to build the DAR.
 
 | Property | Default | Effect |
 |---|---|---|
-| `DamlNamespace` | none | namespace prefix for the main package's modules |
+| `DamlNamespace` | none | namespace prefix for the main package's modules; dot-separated identifiers, otherwise the build fails with `DAML0008` |
 | `DamlIncludeDependencies` | `false` | also generate the DAR's dependency packages |
 | `DamlNullable` | `true` | emit nullable reference type annotations |
+| `DamlVerbosity` | `1` | verbosity of the generators: `0` errors only, `1` warnings, `2` info, `3` debug. `Standalone` passes it to the decoder and the emitter, `Dpm` to the emitter |
 | `DamlGeneratedDir` | `$(IntermediateOutputPath)DamlGenerated/` | where the bindings are written |
+
+## Custom tools
+
+`DamlCodegenTool` (and, in Standalone mode, `DamlCodegenEmitterTool`) replace the command the
+package runs. The value is the executable followed by any leading arguments, split at white
+space; double quotes group a word. It is not run through a shell, and the DAR path, output
+directory and the properties above reach the tool as arguments, whatever characters they hold.
+On Windows the executable is found on `PATH` without `PATHEXT`. A tool whose name ends in `.cmd`
+or `.bat` is refused with `DAML0009` on every platform: Windows runs a batch file through
+`cmd.exe`, which re-parses the arguments, so point the property at an executable. The defaults,
+`dpm` (shipped as `dpm.exe`) and `dotnet`, are executables.
+
+```xml
+<PropertyGroup>
+  <DamlCodegenTool>dotnet "C:\tools\codegen tools\Daml.Codegen.DarParser.Cli.dll"</DamlCodegenTool>
+</PropertyGroup>
+```
 
 ## License
 
 Apache-2.0. See the repository's LICENSE file.
+
+## Trademarks
+
+Canton and Daml are registered trademarks of Digital Asset (Switzerland) GmbH. Digital Asset is not affiliated with, and has not sponsored or endorsed, this SDK.

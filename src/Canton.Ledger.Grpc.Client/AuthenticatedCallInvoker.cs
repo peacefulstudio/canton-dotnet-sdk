@@ -22,6 +22,7 @@ namespace Canton.Ledger.Grpc.Client;
 /// </summary>
 internal sealed partial class AuthenticatedCallInvoker : CallInvoker
 {
+    private const string DisposedDetail = "gRPC call disposed.";
     private const string StartFailedMessage = "Unable to read the call result before the call has started.";
 
     private readonly CallInvoker _inner;
@@ -47,23 +48,52 @@ internal sealed partial class AuthenticatedCallInvoker : CallInvoker
     {
         AsyncUnaryCall<TResponse>? lastAttempt = null;
         var replayable = RawCallReplay.IsAllowed;
-        var responseTask = _context.InvokeAsync(
-            (headers, deadline, token) =>
-            {
-                var attempt = _inner.AsyncUnaryCall(
-                    method, host, WithCallContext(options, headers, deadline, token), request);
-                lastAttempt = attempt;
-                return attempt;
-            },
-            options.CancellationToken,
-            replayable: replayable).AsTask();
+        var disposal = CancellationTokenSource.CreateLinkedTokenSource(options.CancellationToken);
+        var disposed = false;
+        var responseTask = ResponseAsync();
+        _ = responseTask.ContinueWith(
+            static (_, state) => ((CancellationTokenSource)state!).Dispose(),
+            disposal,
+            CancellationToken.None,
+            TaskContinuationOptions.ExecuteSynchronously,
+            TaskScheduler.Default);
 
         return new AsyncUnaryCall<TResponse>(
             responseTask,
-            ResponseHeadersAsync(),
+            ObservedFault(ResponseHeadersAsync()),
             () => Started(lastAttempt).GetStatus(),
             () => Started(lastAttempt).GetTrailers(),
-            () => lastAttempt?.Dispose());
+            () =>
+            {
+                disposed = true;
+                lastAttempt?.Dispose();
+                CancelRetries(disposal);
+            });
+
+        async Task<TResponse> ResponseAsync()
+        {
+            try
+            {
+                return await _context.InvokeAsync(
+                    (headers, deadline, token) =>
+                    {
+                        var attempt = _inner.AsyncUnaryCall(
+                            method, host, WithCallContext(options, headers, deadline, token), request);
+                        lastAttempt = attempt;
+                        return attempt;
+                    },
+                    disposal.Token,
+                    replayable: replayable).ConfigureAwait(false);
+            }
+            catch (OperationCanceledException cancellation) when (options.CancellationToken.IsCancellationRequested)
+            {
+                throw CarryingToken(cancellation, options.CancellationToken);
+            }
+            catch (OperationCanceledException) when (Volatile.Read(ref disposed))
+            {
+                throw new RpcException(new Status(StatusCode.Cancelled, DisposedDetail));
+            }
+        }
 
         async Task<Metadata> ResponseHeadersAsync()
         {
@@ -77,8 +107,8 @@ internal sealed partial class AuthenticatedCallInvoker : CallInvoker
     {
         var callTask = StartAsync();
         return new AsyncServerStreamingCall<TResponse>(
-            new DeferredStreamReader<TResponse>(ReaderAsync()),
-            ResponseHeadersAsync(),
+            new DeferredStreamReader<TResponse>(ObservedFault(ReaderAsync())),
+            ObservedFault(ResponseHeadersAsync()),
             () => Started(callTask).GetStatus(),
             () => Started(callTask).GetTrailers(),
             () => DisposeWhenStarted(callTask));
@@ -99,9 +129,9 @@ internal sealed partial class AuthenticatedCallInvoker : CallInvoker
     {
         var callTask = StartAsync();
         return new AsyncClientStreamingCall<TRequest, TResponse>(
-            new DeferredClientStreamWriter<TRequest>(WriterAsync()),
-            ResponseAsync(),
-            ResponseHeadersAsync(),
+            new DeferredClientStreamWriter<TRequest>(ObservedFault(WriterAsync())),
+            ObservedFault(ResponseAsync()),
+            ObservedFault(ResponseHeadersAsync()),
             () => Started(callTask).GetStatus(),
             () => Started(callTask).GetTrailers(),
             () => DisposeWhenStarted(callTask));
@@ -125,9 +155,9 @@ internal sealed partial class AuthenticatedCallInvoker : CallInvoker
     {
         var callTask = StartAsync();
         return new AsyncDuplexStreamingCall<TRequest, TResponse>(
-            new DeferredClientStreamWriter<TRequest>(WriterAsync()),
-            new DeferredStreamReader<TResponse>(ReaderAsync()),
-            ResponseHeadersAsync(),
+            new DeferredClientStreamWriter<TRequest>(ObservedFault(WriterAsync())),
+            new DeferredStreamReader<TResponse>(ObservedFault(ReaderAsync())),
+            ObservedFault(ResponseHeadersAsync()),
             () => Started(callTask).GetStatus(),
             () => Started(callTask).GetTrailers(),
             () => DisposeWhenStarted(callTask));
@@ -182,6 +212,33 @@ internal sealed partial class AuthenticatedCallInvoker : CallInvoker
 
     private static bool ContainsKey(Metadata headers, string key) =>
         headers.Any(entry => string.Equals(entry.Key, key, StringComparison.OrdinalIgnoreCase));
+
+    private static OperationCanceledException CarryingToken(
+        OperationCanceledException cancellation, CancellationToken callerToken) =>
+        cancellation is TaskCanceledException
+            ? new TaskCanceledException(cancellation.Message, cancellation, callerToken)
+            : new OperationCanceledException(cancellation.Message, cancellation, callerToken);
+
+    private static void CancelRetries(CancellationTokenSource disposal)
+    {
+        try
+        {
+            disposal.Cancel();
+        }
+        catch (ObjectDisposedException)
+        {
+        }
+    }
+
+    private static Task<T> ObservedFault<T>(Task<T> task)
+    {
+        _ = task.ContinueWith(
+            static failed => _ = failed.Exception,
+            CancellationToken.None,
+            TaskContinuationOptions.OnlyOnFaulted | TaskContinuationOptions.ExecuteSynchronously,
+            TaskScheduler.Default);
+        return task;
+    }
 
     private static T Started<T>(Task<T> callTask) where T : class =>
         callTask.IsCompletedSuccessfully

@@ -30,7 +30,6 @@ public class EnumEmitterTests
                     Interfaces = [],
                 },
             ],
-            DependencyReferences = [],
         };
 
     private static CodeGenOptions Options(bool generateXmlDocs) =>

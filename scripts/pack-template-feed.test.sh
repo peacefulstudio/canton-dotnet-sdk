@@ -17,7 +17,9 @@ throwaway trees with a stub dotnet that records each call, and asserts it:
   3. resolves relative feed and artifacts directories against the caller's
      working directory and creates them;
   4. stops at the first failed pack and names the package;
-  5. fails with exit 2 when a directory argument is missing.
+  5. fails with exit 2 when a directory argument is missing;
+  6. publishes the bundled codegen tools under <artifacts-directory>/tools/
+     instead of the in-tree tools directory.
 EOF
 }
 
@@ -70,9 +72,9 @@ tree="$(new_tree default)"
 log="${tmp_root}/default.log"
 : >"${log}"
 if run_packer "${tree}" "${log}" "${tree}/feed" "${tree}/artifacts" >/dev/null 2>&1; then
-  expected="${tree}|pack ${tree}/src/Daml.Runtime/Daml.Runtime.csproj -c Release --artifacts-path ${tree}/artifacts -o ${tree}/feed
-${tree}|pack ${tree}/src/Canton.Ledger.Grpc.Client/Canton.Ledger.Grpc.Client.csproj -c Release --artifacts-path ${tree}/artifacts -o ${tree}/feed
-${tree}|pack ${tree}/src/Canton.ProjectTemplates/Canton.ProjectTemplates.csproj -c Release --artifacts-path ${tree}/artifacts -o ${tree}/feed"
+  expected="${tree}|pack ${tree}/src/Daml.Runtime/Daml.Runtime.csproj -c Release --artifacts-path ${tree}/artifacts -p:ToolPublishDir=${tree}/artifacts/tools/ -o ${tree}/feed
+${tree}|pack ${tree}/src/Canton.Ledger.Grpc.Client/Canton.Ledger.Grpc.Client.csproj -c Release --artifacts-path ${tree}/artifacts -p:ToolPublishDir=${tree}/artifacts/tools/ -o ${tree}/feed
+${tree}|pack ${tree}/src/Canton.ProjectTemplates/Canton.ProjectTemplates.csproj -c Release --artifacts-path ${tree}/artifacts -p:ToolPublishDir=${tree}/artifacts/tools/ -o ${tree}/feed"
   if [ "$(cat "${log}")" = "${expected}" ]; then
     pass "one Release pack per manifest id, in order, from the tree root"
   else
@@ -88,7 +90,7 @@ tree="$(new_tree named)"
 log="${tmp_root}/named.log"
 : >"${log}"
 if run_packer "${tree}" "${log}" "${tree}/feed" "${tree}/artifacts" Canton.ProjectTemplates >/dev/null 2>&1; then
-  expected="${tree}|pack ${tree}/src/Canton.ProjectTemplates/Canton.ProjectTemplates.csproj -c Release --artifacts-path ${tree}/artifacts -o ${tree}/feed"
+  expected="${tree}|pack ${tree}/src/Canton.ProjectTemplates/Canton.ProjectTemplates.csproj -c Release --artifacts-path ${tree}/artifacts -p:ToolPublishDir=${tree}/artifacts/tools/ -o ${tree}/feed"
   if [ "$(cat "${log}")" = "${expected}" ]; then
     pass "packs the one named id"
   else
@@ -107,7 +109,7 @@ caller="$(cd "${caller}" && pwd)"
 log="${tmp_root}/relative.log"
 : >"${log}"
 if (cd "${caller}" && run_packer "${tree}" "${log}" out/feed out/artifacts Daml.Runtime >/dev/null 2>&1); then
-  expected="${tree}|pack ${tree}/src/Daml.Runtime/Daml.Runtime.csproj -c Release --artifacts-path ${caller}/out/artifacts -o ${caller}/out/feed"
+  expected="${tree}|pack ${tree}/src/Daml.Runtime/Daml.Runtime.csproj -c Release --artifacts-path ${caller}/out/artifacts -p:ToolPublishDir=${caller}/out/artifacts/tools/ -o ${caller}/out/feed"
   if [ "$(cat "${log}")" = "${expected}" ] && [ -d "${caller}/out/feed" ] && [ -d "${caller}/out/artifacts" ]; then
     pass "absolute paths under the caller's directory, both created"
   else

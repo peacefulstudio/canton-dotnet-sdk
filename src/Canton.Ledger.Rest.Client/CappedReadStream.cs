@@ -1,11 +1,15 @@
 // Copyright 2026 Peaceful Studio OÜ
 // SPDX-License-Identifier: Apache-2.0
 
+using Canton.Ledger.Kernel.Wire;
+
 namespace Canton.Ledger.Rest.Client;
 
 internal sealed class CappedReadStream(Stream inner, long maxBytes) : Stream
 {
     private long _bytesRead;
+
+    public long BytesRead => _bytesRead;
 
     public override bool CanRead => true;
 
@@ -57,6 +61,6 @@ internal sealed class CappedReadStream(Stream inner, long maxBytes) : Stream
     private int Count(int bytesJustRead)
     {
         _bytesRead += bytesJustRead;
-        return _bytesRead > maxBytes ? throw new ResponseBodyTooLargeException(maxBytes) : bytesJustRead;
+        return _bytesRead > maxBytes ? throw ResponseTooLarge.Body(nameof(RestLedgerClientOptions.MaxResponseBodyBytes), maxBytes) : bytesJustRead;
     }
 }

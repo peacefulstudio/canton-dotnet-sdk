@@ -16,6 +16,7 @@ namespace Daml.Codegen.Testing.Conformance.RichTypes;
 /// Type parameters: a
 /// </summary>
 /// <typeparam name="TA">Type parameter a</typeparam>
+[global::Daml.Runtime.Data.DamlEntityAttribute(global::Daml.Codegen.Testing.Conformance.RichTypes.DamlPackage.Id, "RichTypes", "Box")]
 public sealed record Box<TA>(
     [property: global::Daml.Runtime.Data.DamlFieldAttribute("item")] TA Item
 ) where TA : notnull

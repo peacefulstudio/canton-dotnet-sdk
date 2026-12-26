@@ -42,7 +42,6 @@ public class EmittedRecordFieldCompilesTests
             Version = new Version(1, 0, 0),
             LfVersion = "2.1",
             Modules = [module],
-            DependencyReferences = [],
         };
 
         var dar = new DarModel { MainPackage = package, Dependencies = [] };
@@ -96,7 +95,6 @@ public class EmittedRecordFieldCompilesTests
             Version = new Version(1, 0, 0),
             LfVersion = "2.1",
             Modules = [module],
-            DependencyReferences = [],
         };
 
         var dar = new DarModel { MainPackage = package, Dependencies = [] };
@@ -140,7 +138,6 @@ public class EmittedRecordFieldCompilesTests
             Version = new Version(1, 0, 0),
             LfVersion = "2.1",
             Modules = [stdlibModule],
-            DependencyReferences = [],
         };
 
         var mainModule = new DamlModule
@@ -167,7 +164,6 @@ public class EmittedRecordFieldCompilesTests
             Version = new Version(1, 0, 0),
             LfVersion = "2.1",
             Modules = [mainModule],
-            DependencyReferences = [],
         };
 
         var dar = new DarModel { MainPackage = mainPackage, Dependencies = [stdlibPackage] };
@@ -215,7 +211,6 @@ public class EmittedRecordFieldCompilesTests
             Version = new Version(1, 0, 0),
             LfVersion = "2.1",
             Modules = [stdlibModule],
-            DependencyReferences = [],
         };
 
         var mainModule = new DamlModule
@@ -242,7 +237,6 @@ public class EmittedRecordFieldCompilesTests
             Version = new Version(1, 0, 0),
             LfVersion = "2.1",
             Modules = [mainModule],
-            DependencyReferences = [],
         };
 
         var dar = new DarModel { MainPackage = mainPackage, Dependencies = [stdlibPackage] };
@@ -323,7 +317,6 @@ public class EmittedRecordFieldCompilesTests
             Version = new Version(1, 0, 0),
             LfVersion = "2.1",
             Modules = [module],
-            DependencyReferences = [],
         };
 
         var dar = new DarModel { MainPackage = package, Dependencies = [] };
@@ -386,7 +379,6 @@ public class EmittedRecordFieldCompilesTests
             Version = new Version(1, 0, 0),
             LfVersion = "2.1",
             Modules = [module],
-            DependencyReferences = [],
         };
 
         var dar = new DarModel { MainPackage = package, Dependencies = [] };
@@ -426,7 +418,6 @@ public class EmittedRecordFieldCompilesTests
                     Interfaces = [],
                 },
             ],
-            DependencyReferences = [],
         };
 
         var eitherTextInt = new DamlTypeApp(
@@ -456,7 +447,6 @@ public class EmittedRecordFieldCompilesTests
             Version = new Version(1, 0, 0),
             LfVersion = "2.1",
             Modules = [module],
-            DependencyReferences = [],
         };
 
         var dar = new DarModel { MainPackage = package, Dependencies = [stdlibPackage] };
@@ -504,7 +494,6 @@ public class EmittedRecordFieldCompilesTests
                     Interfaces = [],
                 },
             ],
-            DependencyReferences = [],
         };
 
         var eitherTextOptionalText = new DamlTypeApp(
@@ -539,7 +528,6 @@ public class EmittedRecordFieldCompilesTests
             Version = new Version(1, 0, 0),
             LfVersion = "2.1",
             Modules = [module],
-            DependencyReferences = [],
         };
 
         var dar = new DarModel { MainPackage = package, Dependencies = [stdlibPackage] };
@@ -592,7 +580,6 @@ public class EmittedRecordFieldCompilesTests
             Version = new Version(1, 0, 0),
             LfVersion = "2.1",
             Modules = [module],
-            DependencyReferences = [],
         };
 
         var dar = new DarModel { MainPackage = package, Dependencies = [] };

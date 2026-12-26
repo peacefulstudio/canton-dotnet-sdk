@@ -29,16 +29,17 @@ namespace Daml.Codegen.Testing.Conformance.RichTypes;
 /// materialize as concrete <see cref="global::Daml.Codegen.Testing.Conformance.RichTypes.AnnotationView"/> values, whose record value equality
 /// applies once concretely typed.
 /// </remarks>
+[global::Daml.Runtime.Data.DamlEntityAttribute(global::Daml.Codegen.Testing.Conformance.RichTypes.DamlPackage.Id, "RichTypes", "Annotated")]
 public interface IAnnotated : global::Daml.Runtime.Contracts.IDamlInterface, global::Daml.Runtime.Contracts.IHasView<global::Daml.Codegen.Testing.Conformance.RichTypes.AnnotationView>, global::Daml.Runtime.Contracts.IHasChoices<IAnnotated>, global::Daml.Runtime.Contracts.IArchivable<IAnnotated>
 {
     /// <summary>Gets the interface identifier.</summary>
     static global::Daml.Runtime.Data.Identifier global::Daml.Runtime.Contracts.IDamlInterface.InterfaceId => InterfaceId;
 
     /// <summary>Gets the interface identifier.</summary>
-    public static new global::Daml.Runtime.Data.Identifier InterfaceId { get; } = new("3acb9f11503a1c56db40eb057c7f630247329f66bde28d381d31955a1b334a2c", "RichTypes", "Annotated");
+    public static new global::Daml.Runtime.Data.Identifier InterfaceId { get; } = new(global::Daml.Codegen.Testing.Conformance.RichTypes.DamlPackage.Id, "RichTypes", "Annotated");
 
     /// <summary>Gets the package ID.</summary>
-    static string global::Daml.Runtime.Contracts.IDamlInterface.PackageId => "3acb9f11503a1c56db40eb057c7f630247329f66bde28d381d31955a1b334a2c";
+    static string global::Daml.Runtime.Contracts.IDamlInterface.PackageId => global::Daml.Codegen.Testing.Conformance.RichTypes.DamlPackage.Id;
 
     /// <summary>Gets the package name.</summary>
     static string global::Daml.Runtime.Contracts.IDamlInterface.PackageName => "richtypes-h07285b495f9e";
@@ -47,7 +48,7 @@ public interface IAnnotated : global::Daml.Runtime.Contracts.IDamlInterface, glo
     static global::System.Version global::Daml.Runtime.Contracts.IDamlInterface.PackageVersion => new(0, 0, 1);
 
     /// <summary>Gets the compile-time Daml type descriptor.</summary>
-    static global::Daml.Runtime.Contracts.DamlTypeDescriptor global::Daml.Runtime.IDamlType.DamlTypeId => new(new global::Daml.Runtime.Data.Identifier("3acb9f11503a1c56db40eb057c7f630247329f66bde28d381d31955a1b334a2c", "RichTypes", "Annotated"), global::Daml.Runtime.Contracts.DamlTypeKind.Interface, "richtypes-h07285b495f9e");
+    static global::Daml.Runtime.Contracts.DamlTypeDescriptor global::Daml.Runtime.IDamlType.DamlTypeId => new(new global::Daml.Runtime.Data.Identifier(global::Daml.Codegen.Testing.Conformance.RichTypes.DamlPackage.Id, "RichTypes", "Annotated"), global::Daml.Runtime.Contracts.DamlTypeKind.Interface, "richtypes-h07285b495f9e");
 
     /// <summary>Gets the pure type witness pairing this marker with its view record <see cref="global::Daml.Codegen.Testing.Conformance.RichTypes.AnnotationView"/>; passing it to a generic method infers both type parameters from one argument.</summary>
     public static global::Daml.Runtime.Contracts.ViewDescriptor<IAnnotated, global::Daml.Codegen.Testing.Conformance.RichTypes.AnnotationView> View { get; } = new();

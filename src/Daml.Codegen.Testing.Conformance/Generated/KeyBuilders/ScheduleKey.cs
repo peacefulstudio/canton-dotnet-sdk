@@ -12,6 +12,7 @@ namespace Daml.Codegen.Testing.Conformance.KeyBuilders;
 /// <summary>
 /// Generated from Daml record ScheduleKey
 /// </summary>
+[global::Daml.Runtime.Data.DamlEntityAttribute(global::Daml.Codegen.Testing.Conformance.KeyBuilders.DamlPackage.Id, "KeyBuilders", "ScheduleKey")]
 public sealed record ScheduleKey(
     [property: global::Daml.Runtime.Data.DamlFieldAttribute("custodian")] global::Daml.Runtime.Data.Party Custodian,
     [property: global::Daml.Runtime.Data.DamlFieldAttribute("id")] string Id

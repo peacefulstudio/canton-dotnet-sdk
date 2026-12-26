@@ -105,9 +105,9 @@ public class LedgerClientPointReadDecodeTests
         thrown.Message.Should().Be(
             $"{MalformedResponsePrefix}the transaction at {LookupDescription} could not be decoded: "
             + "Record field 'amount' has no Value set.");
-        thrown.InnerException!.InnerException.Should()
-            .BeOfType<InvalidOperationException>()
-            .Which.Message.Should().Be("Record field 'amount' has no Value set.");
+        thrown.InnerException.Should()
+            .BeOfType<MalformedResponseException>()
+            .Which.Detail.Should().Be("Record field 'amount' has no Value set.");
     }
 
     [Fact]

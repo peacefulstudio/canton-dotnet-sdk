@@ -176,6 +176,84 @@ public class FakeLedgerClientSubmissionsTests
             .Should().BeOfType<RecordedSubmission.Reassignment>().Which.Submission.Submitter.Should().Be(Alice);
     }
 
+    [Fact]
+    public async Task SubmittedCommandIds_lists_the_id_of_every_submit_and_wait_for_transaction_write()
+    {
+        var client = FakeLedgerClient.Create()
+            .WithSubmissionOutcome(LedgerOutcomes.One(
+                LedgerResults.Transaction("update-1", LedgerOffset.At(1), [], [], new CommandId("staged"))))
+            .Build();
+
+        await client.TrySubmitAndWaitForTransactionAsync(
+            CommandsSubmission.Single(Transfer()).WithActAs(Alice).WithCommandId(new CommandId("cmd-tx")),
+            cancellationToken: TestContext.Current.CancellationToken);
+
+        client.SubmittedCommandIds.Should().Equal(new CommandId("cmd-tx"));
+        client.LastSubmittedCommandId.Should().Be(new CommandId("cmd-tx"));
+    }
+
+    [Fact]
+    public async Task SubmittedCommandIds_lists_the_id_minted_for_a_submit_and_wait_for_transaction_write_without_one()
+    {
+        var client = FakeLedgerClient.Create()
+            .WithSubmissionOutcome(LedgerOutcomes.One(
+                LedgerResults.Transaction("update-1", LedgerOffset.At(1), [], [], new CommandId("staged"))))
+            .Build();
+
+        var outcome = await client.TrySubmitAndWaitForTransactionAsync(
+            CommandsSubmission.Single(Transfer()).WithActAs(Alice),
+            cancellationToken: TestContext.Current.CancellationToken);
+
+        client.SubmittedCommandIds.Should().ContainSingle().Which.Value.Should().Be(outcome.CommandId);
+    }
+
+    [Fact]
+    public async Task SubmittedCommandIds_lists_the_id_of_a_transaction_tree_write()
+    {
+        var client = FakeLedgerClient.Create()
+            .WithTransactionTree(LedgerOutcomes.None<TransactionTree>())
+            .Build();
+
+        await client.TrySubmitAndWaitForTransactionTreeAsync(
+            CommandsSubmission.Single(Transfer()).WithCommandId(new CommandId("cmd-tree")),
+            Alice,
+            cancellationToken: TestContext.Current.CancellationToken);
+
+        client.SubmittedCommandIds.Should().Equal(new CommandId("cmd-tree"));
+    }
+
+    [Fact]
+    public async Task SubmittedCommandIds_lists_the_id_of_every_reassignment_write()
+    {
+        var client = FakeLedgerClient.Create()
+            .WithReassignmentResult(LedgerOutcomes.None<ContractStreamEvent<DemoAsset>>())
+            .Build();
+
+        await client.SubmitReassignmentAsync(
+            Reassignment().WithCommandId(new CommandId("cmd-r1")), cancellationToken: TestContext.Current.CancellationToken);
+        await client.TrySubmitAndWaitForReassignmentAsync<DemoAsset>(
+            Reassignment().WithCommandId(new CommandId("cmd-r2")), cancellationToken: TestContext.Current.CancellationToken);
+
+        client.SubmittedCommandIds.Should().Equal(new CommandId("cmd-r1"), new CommandId("cmd-r2"));
+    }
+
+    [Fact]
+    public async Task SubmittedCommandIds_lists_the_id_of_plain_submit_and_wait_and_fire_and_forget_writes()
+    {
+        var client = FakeLedgerClient.Create()
+            .WithSubmitAndWaitResult(LedgerResults.SubmitAndWait(new CommandId("staged"), "update-1", LedgerOffset.At(1)))
+            .Build();
+
+        await client.SubmitAndWaitAsync(
+            CommandsSubmission.Single(Transfer()).WithActAs(Alice).WithCommandId(new CommandId("cmd-w")),
+            cancellationToken: TestContext.Current.CancellationToken);
+        await client.SubmitAsync(
+            CommandsSubmission.Single(Transfer()).WithActAs(Alice).WithCommandId(new CommandId("cmd-f")),
+            cancellationToken: TestContext.Current.CancellationToken);
+
+        client.SubmittedCommandIds.Should().Equal(new CommandId("cmd-w"), new CommandId("cmd-f"));
+    }
+
     private static SignedSubmission Signed(string submissionId) => new(
         new PreparedSubmission(new byte[] { 1, 2 }, new byte[] { 3, 4 }, HashingSchemeVersion.V2, null, null),
         [new PartySignatures(Alice, [new LedgerSignature(SignatureFormat.Der, new byte[] { 9 }, "fp", SigningAlgorithm.EcDsaSha256)])],

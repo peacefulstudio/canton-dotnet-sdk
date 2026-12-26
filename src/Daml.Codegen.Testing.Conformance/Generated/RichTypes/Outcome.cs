@@ -13,6 +13,7 @@ namespace Daml.Codegen.Testing.Conformance.RichTypes;
 /// <summary>
 /// Generated from Daml variant Outcome
 /// </summary>
+[global::Daml.Runtime.Data.DamlEntityAttribute(global::Daml.Codegen.Testing.Conformance.RichTypes.DamlPackage.Id, "RichTypes", "Outcome")]
 [global::System.Text.Json.Serialization.JsonConverter(typeof(global::Daml.Runtime.Serialization.DamlVariantJsonConverterFactory))]
 public abstract record Outcome : global::Daml.Runtime.Data.IDamlVariant<Outcome>
 {

@@ -69,9 +69,9 @@ internal sealed class TreeEventJsonConverter : JsonConverter<TreeEvent>
         {
             var name = reader.GetString()!;
             Advance(ref reader);
-            if (NameMatches(name, DiscriminatedUnionJson.CaseProperty, options))
+            if (string.Equals(name, DiscriminatedUnionJson.CaseProperty, StringComparison.Ordinal))
             {
-                RefuseDuplicate(caseSeen, DiscriminatedUnionJson.CaseProperty, arm, options);
+                RefuseDuplicateDiscriminator(caseSeen, arm);
                 caseSeen = true;
                 reader.Skip();
             }
@@ -158,9 +158,20 @@ internal sealed class TreeEventJsonConverter : JsonConverter<TreeEvent>
     {
         if (alreadySeen && !options.AllowDuplicateProperties)
         {
-            throw new JsonException($"{TypeName} case \"{arm.Name}\" has a duplicate member \"{name}\".");
+            throw DuplicateMember(name, arm);
         }
     }
+
+    private static void RefuseDuplicateDiscriminator(bool alreadySeen, Type arm)
+    {
+        if (alreadySeen)
+        {
+            throw DuplicateMember(DiscriminatedUnionJson.CaseProperty, arm);
+        }
+    }
+
+    private static JsonException DuplicateMember(string name, Type arm) =>
+        new($"{TypeName} case \"{arm.Name}\" has a duplicate member \"{name}\".");
 
     private static JsonTokenType Advance(ref Utf8JsonReader reader) =>
         reader.Read() ? reader.TokenType : throw new JsonException($"{TypeName} ended before the value closed.");

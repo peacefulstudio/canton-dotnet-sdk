@@ -109,6 +109,32 @@ public sealed class LedgerClientTokenFailureTests : IDisposable
     }
 
     [Fact]
+    public async Task OneOrThrow_on_the_InfraError_of_a_never_sent_Try_call_reports_the_commit_state_as_Unknown()
+    {
+        var outcome = await CreateClient().TrySubmitAndWaitForTransactionAsync(
+            Submission(), Submitter, cancellationToken: TestContext.Current.CancellationToken);
+
+        var act = () => outcome.OneOrThrow();
+
+        var thrown = act.Should().ThrowExactly<LedgerOperationException>().Which;
+        thrown.Status.Should().Be(new TransportStatus.NoResponse());
+        thrown.CommitState.Should().Be(CommitState.Unknown);
+    }
+
+    [Fact]
+    public async Task ThrowIfError_on_the_InfraError_of_a_never_sent_Try_call_reports_the_commit_state_as_Unknown()
+    {
+        var outcome = await CreateClient().TrySubmitAndWaitForTransactionAsync(
+            Submission(), Submitter, cancellationToken: TestContext.Current.CancellationToken);
+
+        var act = () => outcome.ThrowIfError();
+
+        var thrown = act.Should().ThrowExactly<LedgerOperationException>().Which;
+        thrown.Status.Should().Be(new TransportStatus.NoResponse());
+        thrown.CommitState.Should().Be(CommitState.Unknown);
+    }
+
+    [Fact]
     public async Task CompletionStreamAsync_ends_with_a_terminal_StreamError_when_the_token_cannot_be_acquired()
     {
         var events = await CreateClient()

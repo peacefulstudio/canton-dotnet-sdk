@@ -15,6 +15,7 @@ namespace Splice.Api.Token.AllocationInstructionV2;
 /// <summary>
 /// Generated from Daml record AllocationInstruction_Accept
 /// </summary>
+[global::Daml.Runtime.Data.DamlEntityAttribute(global::Splice.Api.Token.AllocationInstructionV2.DamlPackage.Id, "Splice.Api.Token.AllocationInstructionV2", "AllocationInstruction_Accept")]
 public sealed record AllocationInstruction_Accept(
     global::System.Collections.Generic.IReadOnlyList<global::Daml.Runtime.Data.Party> Actors,
     global::Splice.Api.Token.MetadataV1.ExtraArgs ExtraArgs

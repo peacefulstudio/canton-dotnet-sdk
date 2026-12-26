@@ -90,7 +90,6 @@ public class ContractIdChoiceProjectorTests
                     Interfaces = [],
                 },
             ],
-            DependencyReferences = [],
         };
 
         var module = new DamlModule
@@ -131,7 +130,6 @@ public class ContractIdChoiceProjectorTests
             Version = new Version(1, 0, 0),
             LfVersion = "2.1",
             Modules = [module],
-            DependencyReferences = [],
         };
 
         var generator = new CSharpCodeGenerator(new CodeGenOptions
@@ -190,8 +188,10 @@ public class ContractIdChoiceProjectorTests
 
     private static string CaseOf(object outcome) => outcome.GetType().Name;
 
-    private static object? NullableResultOf(object outcome) =>
-        outcome.GetType().GetProperty("Result")!.GetValue(outcome);
+    private static object? NullableResultOf(object outcome) => PropertyOf(outcome, "Result");
+
+    private static object? PropertyOf(object outcome, string name) =>
+        outcome.GetType().GetProperty(name)!.GetValue(outcome);
 
     private static object ResultOf(object outcome) => NullableResultOf(outcome)!;
 
@@ -293,14 +293,16 @@ public class ContractIdChoiceProjectorTests
     }
 
     [Fact]
-    public void Split_throws_when_the_transaction_carries_no_Split_exercise_even_though_halves_were_created()
+    public void Split_reports_CommittedUndecodable_when_the_transaction_carries_no_Split_exercise_even_though_halves_were_created()
     {
         var tx = Transaction([Created("half-a", "Half"), Created("half-b", "Half")]);
 
-        var act = () => Project("Split", tx);
+        var outcome = Project("Split", tx);
 
-        act.Should().Throw<InvalidOperationException>()
-            .WithMessage("Submission succeeded but no 'Split' exercise on contract 'desk-cid' was recorded on transaction update-desk. *");
+        CaseOf(outcome).Should().Be("CommittedUndecodable");
+        PropertyOf(outcome, "UpdateId").Should().Be("update-desk");
+        ((string)PropertyOf(outcome, "Message")!).Should().StartWith(
+            "Submission succeeded but no 'Split' exercise on contract 'desk-cid' was recorded on transaction update-desk. ");
     }
 
     [Fact]

@@ -16,6 +16,7 @@ namespace Splice.Api.Token.TransferEventsV2;
 /// <summary>
 /// Generated from Daml record EventLog_HoldingsChange
 /// </summary>
+[global::Daml.Runtime.Data.DamlEntityAttribute(global::Splice.Api.Token.TransferEventsV2.DamlPackage.Id, "Splice.Api.Token.TransferEventsV2", "EventLog_HoldingsChange")]
 public sealed record EventLog_HoldingsChange(
     global::Daml.Runtime.Data.Party Admin,
     global::Splice.Api.Token.HoldingV2.Account Account,

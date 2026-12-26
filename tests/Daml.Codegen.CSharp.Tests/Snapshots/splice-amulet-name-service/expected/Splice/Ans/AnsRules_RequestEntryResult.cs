@@ -13,6 +13,7 @@ namespace Splice.Ans;
 /// <summary>
 /// Generated from Daml record AnsRules_RequestEntryResult
 /// </summary>
+[global::Daml.Runtime.Data.DamlEntityAttribute(global::Splice.Ans.DamlPackage.Id, "Splice.Ans", "AnsRules_RequestEntryResult")]
 public sealed record AnsRules_RequestEntryResult(
     [property: global::Daml.Runtime.Data.DamlFieldAttribute("entryCid")] global::Daml.Runtime.Contracts.ContractId<global::Splice.Ans.AnsEntryContext> EntryCid,
     [property: global::Daml.Runtime.Data.DamlFieldAttribute("requestCid")] global::Daml.Runtime.Contracts.ContractId<global::Splice.Wallet.Subscriptions.SubscriptionRequest> RequestCid

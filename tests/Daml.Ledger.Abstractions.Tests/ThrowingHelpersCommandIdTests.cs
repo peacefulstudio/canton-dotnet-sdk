@@ -68,6 +68,20 @@ public class ThrowingHelpersCommandIdTests
     }
 
     [Fact]
+    public async Task ExerciseAsync_with_a_result_throws_a_bare_cancellation_without_the_command_id_when_the_token_is_cancelled_over_an_infrastructure_error()
+    {
+        using var cancelled = new CancellationTokenSource();
+        await cancelled.CancelAsync();
+
+        var act = () => new FailingWriter().ExerciseAsync<int>(Choice, Alice, commandId: Explicit, cancellationToken: cancelled.Token);
+
+        var thrown = (await act.Should().ThrowExactlyAsync<OperationCanceledException>()).Which;
+        thrown.CancellationToken.Should().Be(cancelled.Token);
+        thrown.InnerException.Should().BeNull();
+        thrown.Data.Count.Should().Be(0);
+    }
+
+    [Fact]
     public async Task ExerciseAsync_with_a_result_reports_the_command_id_it_generated_on_failure()
     {
         var writer = new FailingWriter();

@@ -19,9 +19,8 @@ public sealed class RestChoiceResultProjectionParityTests : ChoiceResultProjecti
 {
     private static readonly Party Alice = new("party::alice");
 
-    private const string UnflattenedChainMessage =
-        "Cannot convert Daml.Runtime.Data.DamlOptionalChain to Daml.Runtime.Data.DamlOptional. "
-        + "Use a DamlValue-derived type as TResult for direct access.";
+    private const string UnflattenedChainMessagePrefix =
+        "Cannot convert Daml.Runtime.Data.DamlOptionalChain to Daml.Runtime.Data.DamlOptional. ";
 
     private readonly List<StubHttpClientFactory> _factories = [];
 
@@ -97,7 +96,7 @@ public sealed class RestChoiceResultProjectionParityTests : ChoiceResultProjecti
                 "[]"));
 
         outcome.Should().BeOfType<ExerciseOutcome<DamlOptional>.CommittedUndecodable>()
-            .Subject.Message.Should().Be(UnflattenedChainMessage);
+            .Subject.Message.Should().StartWith(UnflattenedChainMessagePrefix).And.Contain(".AsOptional()");
     }
 
     [Fact]
@@ -111,7 +110,7 @@ public sealed class RestChoiceResultProjectionParityTests : ChoiceResultProjecti
                 "[[]]"));
 
         outcome.Should().BeOfType<ExerciseOutcome<DamlOptional>.CommittedUndecodable>()
-            .Subject.Message.Should().Be(UnflattenedChainMessage);
+            .Subject.Message.Should().StartWith(UnflattenedChainMessagePrefix).And.Contain(".AsOptional()");
     }
 
     private static string ExercisedTransaction(WireExercise exercise) =>

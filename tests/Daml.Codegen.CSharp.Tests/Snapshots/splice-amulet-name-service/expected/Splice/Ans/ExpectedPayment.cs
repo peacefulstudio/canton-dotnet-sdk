@@ -12,6 +12,7 @@ namespace Splice.Ans;
 /// <summary>
 /// Generated from Daml record ExpectedPayment
 /// </summary>
+[global::Daml.Runtime.Data.DamlEntityAttribute(global::Splice.Ans.DamlPackage.Id, "Splice.Ans", "ExpectedPayment")]
 public sealed record ExpectedPayment(
     [property: global::Daml.Runtime.Data.DamlFieldAttribute("dso")] global::Daml.Runtime.Data.Party Dso,
     [property: global::Daml.Runtime.Data.DamlFieldAttribute("sender")] global::Daml.Runtime.Data.Party Sender

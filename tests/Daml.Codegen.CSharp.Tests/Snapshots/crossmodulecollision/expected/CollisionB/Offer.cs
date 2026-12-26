@@ -22,6 +22,7 @@ namespace CollisionB;
 /// <summary>
 /// Generated from Daml template CollisionB:Offer
 /// </summary>
+[global::Daml.Runtime.Data.DamlEntityAttribute(global::CollisionB.DamlPackage.Id, "CollisionB", "Offer")]
 public sealed partial record Offer(
     [property: global::Daml.Runtime.Data.DamlFieldAttribute("owner")] global::Daml.Runtime.Data.Party Owner,
     [property: global::Daml.Runtime.Data.DamlFieldAttribute("memo")] string Memo
@@ -37,10 +38,10 @@ public sealed partial record Offer(
     }
 
     /// <summary>Gets the template identifier.</summary>
-    public static global::Daml.Runtime.Data.Identifier TemplateId { get; } = new("674d886bc72e1fe8d4b9eb85203eb56ca29116dfc769eeeafc977c0e1a887c74", "CollisionB", "Offer");
+    public static global::Daml.Runtime.Data.Identifier TemplateId { get; } = new(global::CollisionB.DamlPackage.Id, "CollisionB", "Offer");
 
     /// <summary>Gets the package ID.</summary>
-    public static string PackageId => "674d886bc72e1fe8d4b9eb85203eb56ca29116dfc769eeeafc977c0e1a887c74";
+    public static string PackageId => global::CollisionB.DamlPackage.Id;
 
     /// <summary>Gets the package name.</summary>
     public static string PackageName => "crossmodulecollision";

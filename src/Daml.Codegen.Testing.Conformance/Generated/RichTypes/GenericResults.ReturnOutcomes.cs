@@ -14,6 +14,7 @@ public sealed partial record GenericResults
     /// <summary>
     /// Choice argument type for ReturnOutcomes.
     /// </summary>
+    [global::Daml.Runtime.Data.DamlEntityAttribute(global::Daml.Codegen.Testing.Conformance.RichTypes.DamlPackage.Id, "RichTypes", "ReturnOutcomes")]
     public sealed record ReturnOutcomes : global::Daml.Runtime.Data.IDamlRecord<ReturnOutcomes>
     {
         /// <summary>Converts this value to a DamlRecord.</summary>

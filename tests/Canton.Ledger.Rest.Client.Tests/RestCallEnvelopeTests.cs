@@ -308,17 +308,14 @@ public sealed class RestCallEnvelopeTests : IDisposable
             { new TypeInitializationException("Some.Type", new InvalidOperationException("boom")), "malformed prefix: " },
         };
 
-    [Theory]
-    [InlineData("Read", CommitState.NotCommitted)]
-    [InlineData("EffectAppliedWrite", CommitState.Committed)]
-    public async Task SendAsync_reports_a_success_body_the_projection_cannot_read_with_the_commit_state_of_the_calls_kind(
-        string kindName, CommitState expected)
+    [Fact]
+    public async Task SendAsync_reports_a_success_body_the_write_projection_cannot_read_with_the_commit_state_of_the_calls_kind()
     {
         var raised = new System.Text.Json.JsonException("not a json shape");
 
-        var thrown = await ThrownBySendAsync(kindName, _ => throw raised);
+        var thrown = await ThrownBySendAsync("EffectAppliedWrite", _ => throw raised);
 
-        thrown.CommitState.Should().Be(expected);
+        thrown.CommitState.Should().Be(CommitState.Committed);
         thrown.Status.Should().Be(new TransportStatus.UndecodableBody());
         thrown.Message.Should().Be("malformed prefix: not a json shape");
         thrown.InnerException.Should().BeSameAs(raised);
@@ -372,16 +369,13 @@ public sealed class RestCallEnvelopeTests : IDisposable
     public static TheoryData<Exception> ReadProjectionExceptionsTheDecoderContractClassifiesAsUndecodable() =>
         new()
         {
-            new InvalidCastException("boom"),
-            new NotSupportedException("Unknown right kind served by the participant."),
-            new ArgumentException("boom"),
-            new ArgumentOutOfRangeException("boom"),
-            new InvalidOperationException("boom"),
+            MalformedResponse.WithDetail("a value is undecodable"),
+            new MalformedTransactionTreeException("Cannot reconstruct the transaction tree: ."),
         };
 
     [Theory]
     [MemberData(nameof(ReadProjectionExceptionsTheDecoderContractClassifiesAsUndecodable))]
-    public async Task SendAsync_reports_a_read_projection_exception_the_gRPC_decoder_contract_wraps_as_UndecodableBody_that_did_not_commit(
+    public async Task SendAsync_reports_a_read_projection_exception_the_decoder_contract_names_as_UndecodableBody_that_did_not_commit(
         Exception raised)
     {
         var thrown = await ThrownBySendAsync("Read", _ => throw raised);
@@ -398,6 +392,12 @@ public sealed class RestCallEnvelopeTests : IDisposable
             new KeyNotFoundException("boom"),
             NullDereference(),
             new ProjectionRefusalException("the caller asked for a template this contract is not"),
+            new InvalidCastException("boom"),
+            new NotSupportedException("Unknown right kind served by the participant."),
+            new ArgumentException("boom"),
+            new ArgumentOutOfRangeException("boom"),
+            new InvalidOperationException("boom"),
+            new System.Text.Json.JsonException("not a json shape"),
         };
 
     [Theory]

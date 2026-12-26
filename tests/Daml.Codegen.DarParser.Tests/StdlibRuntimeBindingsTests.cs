@@ -81,7 +81,6 @@ public sealed class StdlibRuntimeBindingsTests
                 Version = new Version(1, 0, 0),
                 LfVersion = "2.1",
                 Modules = [module],
-                DependencyReferences = [],
             },
             Dependencies = StablePackages.Value,
         };
@@ -142,6 +141,53 @@ public sealed class StdlibRuntimeBindingsTests
         files.Should().HaveCount(35);
         files.Select(file => file.RelativePath).Should().Contain(["Ordering.cs", "Unit.cs", "Minstd.cs", "SrcLoc.cs", "Tuple20.cs", "Archive.cs"]);
         files.Should().OnlyContain(file => file.Content.Contains("namespace Daml.Runtime.Stdlib;", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void Generate_states_the_real_package_and_module_of_every_type_as_literals()
+    {
+        var files = StdlibRuntimeBindings.Generate(StablePackages.Value).ToDictionary(file => file.RelativePath, file => file.Content);
+
+        foreach (var key in StdlibRuntimeInventoryAccess.Generated)
+        {
+            var expected =
+                $"[global::Daml.Runtime.Data.DamlEntityAttribute(\"{ReferenceTo(key).PackageId}\", \"{key.Module}\", \"{key.Name}\")]";
+            files[$"{key.Name}.cs"].Should().Contain(expected, key.Name);
+        }
+    }
+
+    [Fact]
+    public void Generate_states_no_synthetic_identity_and_emits_no_package_holder_or_registration()
+    {
+        var files = StdlibRuntimeBindings.Generate(StablePackages.Value);
+
+        files.Select(file => file.RelativePath).Should().OnlyContain(path => !path.StartsWith("DamlPackage", StringComparison.Ordinal) && !path.StartsWith("PackageRegistration", StringComparison.Ordinal));
+        files.Should().OnlyContain(file =>
+            !file.Content.Contains(new string('0', 64), StringComparison.Ordinal)
+            && !file.Content.Contains("DamlPackage.Id", StringComparison.Ordinal)
+            && !file.Content.Contains("DamlPackageAttribute", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void Generate_states_the_identity_once_per_file_on_the_top_level_type_and_never_on_a_variant_case()
+    {
+        var files = StdlibRuntimeBindings.Generate(StablePackages.Value)
+            .ToDictionary(file => file.RelativePath, file => file.Content.ReplaceLineEndings("\n"));
+
+        files.Should().AllSatisfy(file =>
+            file.Value.Split('\n').Count(line => line.Contains("DamlEntityAttribute", StringComparison.Ordinal)).Should().Be(1, file.Key));
+        files["Validation.cs"].Should().Contain(
+            "\n[global::Daml.Runtime.Data.DamlEntityAttribute(\"3cde94fe9be5c700fc1d9a8ad2277e2c1214609f8c52a5b4db77e466875b8cb7\", \"DA.Validation.Types\", \"Validation\")]\n" +
+            "[global::System.Text.Json.Serialization.JsonConverter(typeof(global::Daml.Runtime.Serialization.DamlVariantJsonConverterFactory))]\n" +
+            "public abstract record Validation<TErrs, TA>");
+    }
+
+    [Fact]
+    public void Generate_pins_the_identity_of_minstd_to_the_package_that_declares_it()
+    {
+        var minstd = StdlibRuntimeBindings.Generate(StablePackages.Value).Single(file => file.RelativePath == "Minstd.cs");
+
+        minstd.Content.Should().Contain("[global::Daml.Runtime.Data.DamlEntityAttribute(\"bfda48f9aa2c89c895cde538ec4b4946c7085959e031ad61bde616b9849155d7\", \"DA.Random.Types\", \"Minstd\")]");
     }
 
     [Fact]
@@ -236,11 +282,102 @@ public sealed class StdlibRuntimeBindingsTests
         var files = new CSharpCodeGenerator(new CodeGenOptions { IncludeDependencies = true })
             .Generate(UserDarHoldingEveryGeneratedType());
 
-        files.Select(file => file.RelativePath).Should().Equal("User/Holder/Holder.cs");
-        files.Single().Content.Should()
+        files.Select(file => file.RelativePath).Should().BeEquivalentTo("User/Holder/Holder.cs", "User/Holder/DamlPackage.cs", "User/Holder/PackageRegistration.cs");
+        files.Single(file => file.RelativePath == "User/Holder/Holder.cs").Content.Should()
             .Contain("global::Daml.Runtime.Stdlib.Tuple5<long, string, bool, global::Daml.Runtime.Data.Party, global::System.DateOnly> FieldTuple5")
             .And.Contain("global::Daml.Runtime.Stdlib.Validation<long, string> FieldValidation")
             .And.Contain("global::Daml.Runtime.Stdlib.Unit<long> FieldUnit");
+    }
+
+    private const string HostileName = "x\"; System.Environment.Exit(1); //";
+
+    private static IReadOnlyList<DamlPackage> StablePackagesWithRewritten(
+        (string Module, string Name) key, Func<DamlDataType, DamlDataType> rewrite) =>
+        StablePackages.Value.Select(package => new DamlPackage
+        {
+            PackageId = package.PackageId,
+            Name = package.Name,
+            Version = package.Version,
+            RawVersion = package.RawVersion,
+            LfVersion = package.LfVersion,
+            UpgradedPackageId = package.UpgradedPackageId,
+            Modules = package.Modules.Select(module => new DamlModule
+            {
+                Name = module.Name,
+                Templates = module.Templates,
+                Interfaces = module.Interfaces,
+                Constants = module.Constants,
+                DataTypes = module.DataTypes
+                    .Select(dataType => module.Name == key.Module && dataType.Name == key.Name ? rewrite(dataType) : dataType)
+                    .ToList(),
+            }).ToList(),
+        }).ToList();
+
+    private static DamlDataType WithDefinition(DamlDataType dataType, DamlDataTypeDefinition definition) =>
+        new() { Name = dataType.Name, TypeParams = dataType.TypeParams, Serializable = dataType.Serializable, Definition = definition };
+
+    private static DamlDataType WithFieldType(DamlDataType dataType, DamlType type)
+    {
+        var record = (DamlRecordDefinition)dataType.Definition;
+        return WithDefinition(dataType, new DamlRecordDefinition(
+            record.Fields.Select((field, index) => index == 0 ? field with { Type = type } : field).ToList()));
+    }
+
+    public static TheoryData<string, (string Module, string Name), Func<DamlDataType, DamlDataType>> HostileRewrites() =>
+        new()
+        {
+            {
+                "record field name", ("DA.Types", "Tuple4"),
+                dataType => WithDefinition(dataType, new DamlRecordDefinition(
+                    ((DamlRecordDefinition)dataType.Definition).Fields
+                        .Select((field, index) => index == 0 ? field with { Name = HostileName } : field).ToList()))
+            },
+            {
+                "variant constructor name", ("DA.Random.Types", "Minstd"),
+                dataType => WithDefinition(dataType, new DamlVariantDefinition(
+                    ((DamlVariantDefinition)dataType.Definition).Constructors
+                        .Select(constructor => constructor with { Name = HostileName }).ToList()))
+            },
+            {
+                "enum constructor name", ("GHC.Types", "Ordering"),
+                dataType => WithDefinition(dataType, new DamlEnumDefinition(
+                    ((DamlEnumDefinition)dataType.Definition).Constructors.Select(_ => HostileName).ToList()))
+            },
+            {
+                "type parameter name", ("DA.Types", "Tuple4"),
+                dataType => new DamlDataType
+                {
+                    Name = dataType.Name,
+                    TypeParams = dataType.TypeParams.Select(_ => HostileName).ToList(),
+                    Serializable = dataType.Serializable,
+                    Definition = dataType.Definition,
+                }
+            },
+            {
+                "type variable name", ("DA.Types", "Tuple4"),
+                dataType => WithFieldType(dataType, new DamlTypeVar(HostileName))
+            },
+            {
+                "type reference name", ("DA.Types", "Tuple4"),
+                dataType => WithFieldType(dataType, new DamlTypeRef(string.Empty, "DA.Types", HostileName))
+            },
+            {
+                "type reference module", ("DA.Types", "Tuple4"),
+                dataType => WithFieldType(dataType, new DamlTypeRef(string.Empty, HostileName, "Tuple4"))
+            },
+        };
+
+    [Theory]
+    [MemberData(nameof(HostileRewrites))]
+    public void Generate_rejects_a_hostile_name_before_emitting_anything(
+        string kind, (string Module, string Name) key, Func<DamlDataType, DamlDataType> rewrite)
+    {
+        var hostile = StablePackagesWithRewritten(key, rewrite);
+
+        var generate = () => StdlibRuntimeBindings.Generate(hostile);
+
+        generate.Should().Throw<InvalidDataException>(kind)
+            .Which.Message.Should().Contain("System.Environment.Exit");
     }
 
     private static string RepositoryRoot()

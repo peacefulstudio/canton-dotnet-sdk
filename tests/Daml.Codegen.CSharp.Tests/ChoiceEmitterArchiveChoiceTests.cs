@@ -23,7 +23,6 @@ public class ChoiceEmitterArchiveChoiceTests
         Version = new Version(1, 0, 0),
         LfVersion = "2.1",
         Modules = [],
-        DependencyReferences = [],
     };
 
     private static readonly DamlPackage UserPackage = new()
@@ -33,7 +32,6 @@ public class ChoiceEmitterArchiveChoiceTests
         Version = new Version(1, 0, 0),
         LfVersion = "2.1",
         Modules = [TestPackages.ModuleOf("DA.Internal.Template", TestPackages.Record("Archive"))],
-        DependencyReferences = [],
     };
 
     private static DamlPackage Package(DamlModule module) =>
@@ -44,7 +42,6 @@ public class ChoiceEmitterArchiveChoiceTests
             Version = new Version(1, 0, 0),
             LfVersion = "2.1",
             Modules = [module],
-            DependencyReferences = [],
         };
 
     private static ChoiceEmitter Emitter(RealResolution resolution) =>

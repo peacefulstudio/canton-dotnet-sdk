@@ -26,7 +26,8 @@ public class PqsClientPagingTests
 
         public int RowsServed { get; private set; }
 
-        public Task<DbDataReader> ExecuteAsync(NpgsqlCommand command, CancellationToken cancellationToken)
+        public Task<DbDataReader> ExecuteAsync(
+            NpgsqlCommand command, CommandBehavior behavior, CancellationToken cancellationToken)
         {
             var parameters = command.Parameters
                 .Cast<NpgsqlParameter>()

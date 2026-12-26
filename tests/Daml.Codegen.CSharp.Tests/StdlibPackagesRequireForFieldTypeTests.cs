@@ -23,7 +23,6 @@ public class StdlibPackagesRequireForFieldTypeTests
             Version = new Version(1, 0, 0),
             LfVersion = "2.1",
             Modules = [],
-            DependencyReferences = []
         };
 
     private static DarCrossPackageResolver Resolver(params DamlPackage[] packages) =>

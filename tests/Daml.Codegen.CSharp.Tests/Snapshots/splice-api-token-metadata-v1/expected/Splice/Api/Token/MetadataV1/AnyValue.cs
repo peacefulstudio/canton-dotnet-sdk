@@ -17,6 +17,7 @@ namespace Splice.Api.Token.MetadataV1;
 /// <summary>
 /// Generated from Daml variant AnyValue
 /// </summary>
+[global::Daml.Runtime.Data.DamlEntityAttribute(global::Splice.Api.Token.MetadataV1.DamlPackage.Id, "Splice.Api.Token.MetadataV1", "AnyValue")]
 [global::System.Text.Json.Serialization.JsonConverter(typeof(global::Daml.Runtime.Serialization.DamlVariantJsonConverterFactory))]
 public abstract record AnyValue : global::Daml.Runtime.Data.IDamlVariant<AnyValue>
 {

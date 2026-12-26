@@ -18,19 +18,24 @@ internal static class IntermediateDarFile
         await using (stream.ConfigureAwait(false))
         {
             await RejectDarArchive(file, stream, cancellationToken).ConfigureAwait(false);
-            try
-            {
-                var input = CodedInputStream.CreateWithLimits(stream, int.MaxValue, MaximumProtobufNestingLevels);
-                return IntermediateDar.Parser.ParseFrom(input);
-            }
-            catch (InvalidProtocolBufferException ex)
-            {
-                throw new InvalidDataException(
-                    $"{file.Name} is not a valid intermediate DAR: {ex.Message} "
-                    + "Expected the protobuf written by `dar2intermediate` or `dpm codegen-cs`; "
-                    + $"nesting is capped at {MaximumProtobufNestingLevels} protobuf levels.",
-                    ex);
-            }
+            return Parse(stream, file.Name);
+        }
+    }
+
+    internal static IntermediateDar Parse(Stream stream, string sourceName)
+    {
+        try
+        {
+            var input = CodedInputStream.CreateWithLimits(stream, int.MaxValue, MaximumProtobufNestingLevels);
+            return IntermediateDar.Parser.ParseFrom(input);
+        }
+        catch (InvalidProtocolBufferException ex)
+        {
+            throw new InvalidDataException(
+                $"{sourceName} is not a valid intermediate DAR: {ex.Message} "
+                + "Expected the protobuf written by `dar2intermediate` or `dpm codegen-cs`; "
+                + $"nesting is capped at {MaximumProtobufNestingLevels} protobuf levels.",
+                ex);
         }
     }
 

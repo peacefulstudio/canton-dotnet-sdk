@@ -16,12 +16,19 @@ lazy val jvmHelper = (project in file("."))
       IO.write(versionFile, version.value)
       Seq(versionFile)
     }.taskValue,
+    Test / resourceGenerators += Def.task {
+      val classpathFile = (Test / resourceManaged).value / "helper-runtime-classpath.txt"
+      IO.write(classpathFile, (Runtime / fullClasspath).value.files.map(_.getAbsolutePath).mkString(java.io.File.pathSeparator))
+      Seq(classpathFile)
+    }.taskValue,
     Compile / PB.protoSources := Seq((ThisBuild / baseDirectory).value / ".." / "proto"),
     Compile / PB.targets := Seq(
       scalapb.gen() -> (Compile / sourceManaged).value / "scalapb"
     ),
     libraryDependencies ++= Seq(
       "com.daml" %% "daml-lf-archive" % damlLfArchiveVersion,
+      "com.google.protobuf" % "protobuf-java" % "4.37.0",
+      "org.slf4j" % "slf4j-nop" % "2.0.6",
       "com.thesamet.scalapb" %% "scalapb-runtime" % scalapb.compiler.Version.scalapbVersion % "protobuf",
       "org.scalatest" %% "scalatest" % "3.2.20" % Test
     ),

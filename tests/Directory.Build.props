@@ -2,7 +2,9 @@
   <Import Project="$([MSBuild]::GetPathOfFileAbove('Directory.Build.props', '$(MSBuildThisFileDirectory)../'))" />
   <PropertyGroup>
     <TestTargetFrameworks>net10.0;net11.0</TestTargetFrameworks>
-    <TestTargetFrameworks Condition="'$(GITHUB_ACTIONS)' == 'true' And '$(SDK_TEST_ALL_TARGET_FRAMEWORKS)' != 'true'">net11.0</TestTargetFrameworks>
+    <!-- Workaround for NuGet rejecting a packages.lock.json whose target frameworks differ from the
+         project's (NU1004): restore always resolves both targets, and only the build narrows. -->
+    <TestTargetFrameworks Condition="'$(GITHUB_ACTIONS)' == 'true' And '$(SDK_TEST_ALL_TARGET_FRAMEWORKS)' != 'true' And '$(MSBuildRestoreSessionId)' == ''">net11.0</TestTargetFrameworks>
     <TargetFrameworks>$(TestTargetFrameworks)</TargetFrameworks>
     <OutputType>Exe</OutputType>
     <RollForward>Major</RollForward>

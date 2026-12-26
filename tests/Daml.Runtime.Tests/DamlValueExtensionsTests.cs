@@ -422,8 +422,8 @@ public class DamlValueExtensionsTests
         var action = () => DamlOptionalChain.None.FromDamlValue<DamlOptional>();
 
         action.Should().Throw<NotSupportedException>().WithMessage(
-            "Cannot convert Daml.Runtime.Data.DamlOptionalChain to Daml.Runtime.Data.DamlOptional. "
-            + "Use a DamlValue-derived type as TResult for direct access.");
+            "Cannot convert Daml.Runtime.Data.DamlOptionalChain to Daml.Runtime.Data.DamlOptional*"
+            + ".AsOptional()*Optional<T>*T?*");
     }
 
     [Fact]
@@ -432,8 +432,8 @@ public class DamlValueExtensionsTests
         var action = () => DamlOptionalChain.Some(DamlOptionalChain.None).FromDamlValue<DamlOptional>();
 
         action.Should().Throw<NotSupportedException>().WithMessage(
-            "Cannot convert Daml.Runtime.Data.DamlOptionalChain to Daml.Runtime.Data.DamlOptional. "
-            + "Use a DamlValue-derived type as TResult for direct access.");
+            "Cannot convert Daml.Runtime.Data.DamlOptionalChain to Daml.Runtime.Data.DamlOptional*"
+            + ".AsOptional()*Optional<T>*T?*");
     }
 
     [Fact]
@@ -545,6 +545,38 @@ public class DamlValueExtensionsTests
 
         action.Should().Throw<NotSupportedException>()
             .WithMessage("Cannot decode carried Daml-LF JSON to System.Collections.Generic.List`1[System.String].*");
+    }
+
+    [Fact]
+    public void FromDamlValue_should_decode_carried_json_to_Some_for_an_Optional_long_target()
+    {
+        var optional = new DamlUndecodedJson("\"5\"").FromDamlValue<Optional<long>>();
+
+        optional.Should().Be(new Optional<long>.Some(5L));
+    }
+
+    [Fact]
+    public void FromDamlValue_should_decode_carried_json_to_Some_for_an_Optional_string_target()
+    {
+        var optional = new DamlUndecodedJson("\"hello\"").FromDamlValue<Optional<string>>();
+
+        optional.Should().Be(new Optional<string>.Some("hello"));
+    }
+
+    [Fact]
+    public void FromDamlValue_should_decode_a_carried_json_null_to_None_for_an_Optional_long_target()
+    {
+        var optional = new DamlUndecodedJson("null").FromDamlValue<Optional<long>>();
+
+        optional.Should().Be(new Optional<long>.None());
+    }
+
+    [Fact]
+    public void FromDamlValue_should_still_refuse_carried_scalar_json_for_a_nested_Optional_target()
+    {
+        var action = () => new DamlUndecodedJson("\"5\"").FromDamlValue<Optional<Optional<long>>>();
+
+        action.Should().Throw<NotSupportedException>();
     }
 
     [Fact]

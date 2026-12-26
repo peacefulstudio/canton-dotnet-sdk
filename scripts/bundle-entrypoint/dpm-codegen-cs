@@ -7,9 +7,10 @@ usage() {
   cat <<EOF
 Usage: dpm-codegen-cs --dar <path-to-dar> --out <output-dir> [--publish-nuget --nuget-config <path> --nuget-source <name>] [--] [emitter-args...]
 
-Runs the bundled JVM helper to decode the DAR into an Intermediate DAR proto,
-then runs the bundled C# emitter to write .cs files. Any arguments after
-'--' (or remaining after --dar/--out) are forwarded to the emitter.
+Runs the bundled C# emitter, which decodes the DAR with the bundled JVM helper
+on the Java of JAVA_HOME (or PATH) and writes .cs files. The proto travels over
+a pipe: no intermediate file is written. Any arguments after '--' (or remaining
+after --dar/--out) are forwarded to the emitter.
 
 Options:
   --publish-nuget          Pack and push generated NuGet package after emission.
@@ -86,27 +87,15 @@ if [[ ! -x "${EMITTER}" ]]; then
   echo "dpm-codegen-cs: bundled emitter missing or not executable: ${EMITTER}" >&2
   exit 1
 fi
-if ! command -v java >/dev/null 2>&1; then
-  echo "dpm-codegen-cs: 'java' not found on PATH (dpm install precondition: JDK 17+)" >&2
-  exit 1
-fi
-
 if [[ -n "${PUBLISH_NUGET}" ]]; then
   if ! grep -qz -- '--generate-project' < <(printf '%s\0' ${EMITTER_ARGS[@]+"${EMITTER_ARGS[@]}"}); then
     EMITTER_ARGS+=("--generate-project")
   fi
-  if [[ ! " ${EMITTER_ARGS[*]} " =~ [[:space:]]--runtime-version([[:space:]]|=) ]]; then
-    echo "dpm-codegen-cs: warning: --runtime-version not set; generated .csproj will reference Daml.Runtime with wildcard version (*)" >&2
-  fi
 fi
 
 mkdir -p "${OUT}"
-TMP="$(mktemp -d)"
-trap 'rm -rf "${TMP}"' EXIT
-INTERMEDIATE="${TMP}/intermediate.binpb"
 
-java -jar "${HELPER_JAR}" --dar "${DAR}" --out "${INTERMEDIATE}"
-"${EMITTER}" --intermediate "${INTERMEDIATE}" -o "${OUT}" ${EMITTER_ARGS[@]+"${EMITTER_ARGS[@]}"}
+"${EMITTER}" --dar "${DAR}" --jvm-helper "${HELPER_JAR}" -o "${OUT}" ${EMITTER_ARGS[@]+"${EMITTER_ARGS[@]}"}
 
 if [[ -n "${PUBLISH_NUGET}" ]]; then
   dotnet pack "${OUT}" -c Release

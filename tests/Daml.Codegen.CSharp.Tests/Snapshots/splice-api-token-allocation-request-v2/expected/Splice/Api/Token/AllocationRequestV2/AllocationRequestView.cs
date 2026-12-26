@@ -16,6 +16,7 @@ namespace Splice.Api.Token.AllocationRequestV2;
 /// <summary>
 /// Generated from Daml record AllocationRequestView
 /// </summary>
+[global::Daml.Runtime.Data.DamlEntityAttribute(global::Splice.Api.Token.AllocationRequestV2.DamlPackage.Id, "Splice.Api.Token.AllocationRequestV2", "AllocationRequestView")]
 public sealed record AllocationRequestView(
     global::Daml.Runtime.Contracts.ContractId<global::Splice.Api.Token.AllocationRequestV2.IAllocationRequest>? OriginalRequestCid,
     global::Splice.Api.Token.AllocationV2.SettlementInfo Settlement,

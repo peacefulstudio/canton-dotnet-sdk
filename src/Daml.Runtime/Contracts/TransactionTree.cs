@@ -51,7 +51,11 @@ public sealed record TransactionTree(
 /// <c>"$case"</c> discriminator naming the arm, e.g. <c>{"$case":"Created","EventId":"1:0",…}</c>,
 /// and an <see cref="Exercised"/> arm's <see cref="Exercised.ChildEvents"/> are written the same
 /// way, so a whole tree reads back as itself. <see cref="System.Text.Json.JsonSerializerOptions.MaxDepth"/>
-/// bounds how deep a tree may nest.
+/// bounds how deep a tree may nest, on write as on read. Each level of exercise adds two to the JSON depth,
+/// the node's object and its <see cref="Exercised.ChildEvents"/> array, so the default of 64 carries a chain
+/// of 32 nested exercises, or 30 when the innermost event is a created contract whose argument record has no
+/// fields. Arguments and results nested inside the tree lower that figure, and a deeper tree is refused with a
+/// <see cref="System.Text.Json.JsonException"/> until <c>MaxDepth</c> is raised.
 /// </remarks>
 [JsonConverter(typeof(TreeEventJsonConverter))]
 public abstract record TreeEvent
@@ -103,7 +107,8 @@ public abstract record TreeEvent
     /// <param name="EventId">The ledger-assigned event identifier.</param>
     /// <param name="ContractId">The on-ledger contract ID of the created contract. Must not be null,
     /// empty or whitespace; the record throws <see cref="ArgumentException"/> otherwise, at
-    /// construction and through a <c>with</c> expression.</param>
+    /// construction and through a <c>with</c> expression. A <c>System.Text.Json</c> read with a blank
+    /// id throws the same <see cref="ArgumentException"/>, not a <see cref="System.Text.Json.JsonException"/>.</param>
     /// <param name="TemplateId">The template identifier (package + module + entity).</param>
     /// <param name="CreateArguments">Wire-level create-argument payload.</param>
     /// <param name="WitnessParties">Parties notified of this event.</param>
@@ -182,7 +187,8 @@ public abstract record TreeEvent
     /// <param name="EventId">The ledger-assigned event identifier.</param>
     /// <param name="ContractId">The on-ledger contract ID the choice was exercised on. Must not be null,
     /// empty or whitespace; the record throws <see cref="ArgumentException"/> otherwise, at
-    /// construction and through a <c>with</c> expression.</param>
+    /// construction and through a <c>with</c> expression. A <c>System.Text.Json</c> read with a blank
+    /// id throws the same <see cref="ArgumentException"/>, not a <see cref="System.Text.Json.JsonException"/>.</param>
     /// <param name="TemplateId">The template that defines the exercised choice. The package
     /// id may differ from the target contract's package id when the contract has been
     /// upgraded or downgraded.</param>
@@ -240,6 +246,77 @@ public abstract record TreeEvent
         public bool AcsDelta { get; init; } = true;
 
         /// <summary>
+        /// Compares every declared member and, node by node, the <see cref="ChildEvents"/> by content,
+        /// in the same order and with the same verdict as the record's synthesized equality. The walk
+        /// keeps its own stack of node pairs instead of recursing, so comparing two deep trees costs
+        /// heap rather than call stack and cannot overflow it.
+        /// </summary>
+        /// <param name="other">The node to compare with.</param>
+        /// <returns><see langword="true"/> when every member and every descendant is equal.</returns>
+        public bool Equals(Exercised? other)
+        {
+            if (ReferenceEquals(this, other))
+            {
+                return true;
+            }
+
+            if (other is null)
+            {
+                return false;
+            }
+
+            var pending = new Stack<(Exercised Left, Exercised Right)>();
+            pending.Push((this, other));
+            while (pending.Count > 0)
+            {
+                var (left, right) = pending.Pop();
+                if (!left.HasSameMembersAs(right) || left.ChildEvents.Count != right.ChildEvents.Count)
+                {
+                    return false;
+                }
+
+                for (var index = 0; index < left.ChildEvents.Count; index++)
+                {
+                    switch (left.ChildEvents[index], right.ChildEvents[index])
+                    {
+                        case (Exercised leftChild, Exercised rightChild):
+                            if (!ReferenceEquals(leftChild, rightChild))
+                            {
+                                pending.Push((leftChild, rightChild));
+                            }
+
+                            break;
+                        case (Created leftChild, Created rightChild):
+                            if (!leftChild.Equals(rightChild))
+                            {
+                                return false;
+                            }
+
+                            break;
+                        default:
+                            return false;
+                    }
+                }
+            }
+
+            return true;
+        }
+
+        private bool HasSameMembersAs(Exercised other) =>
+            EqualityComparer<string>.Default.Equals(EventId, other.EventId)
+            && EqualityComparer<string>.Default.Equals(ContractId, other.ContractId)
+            && EqualityComparer<Identifier>.Default.Equals(TemplateId, other.TemplateId)
+            && EqualityComparer<Identifier?>.Default.Equals(InterfaceId, other.InterfaceId)
+            && EqualityComparer<ChoiceName>.Default.Equals(ChoiceName, other.ChoiceName)
+            && EqualityComparer<DamlValue>.Default.Equals(ChoiceArgument, other.ChoiceArgument)
+            && EqualityComparer<DamlValue>.Default.Equals(ExerciseResult, other.ExerciseResult)
+            && Consuming == other.Consuming
+            && EqualityComparer<EquatableArray<Party>>.Default.Equals(ActingParties, other.ActingParties)
+            && EqualityComparer<EquatableArray<Party>>.Default.Equals(WitnessParties, other.WitnessParties)
+            && EqualityComparer<string?>.Default.Equals(PackageName, other.PackageName)
+            && AcsDelta == other.AcsDelta;
+
+        /// <summary>
         /// Hashes the declared fields, folding in the number of <see cref="ChildEvents"/> rather
         /// than the children themselves. Equal nodes still hash alike, since equal trees have
         /// equal child counts, but hashing a node costs the node rather than its subtree, so a
@@ -255,10 +332,9 @@ public abstract record TreeEvent
         /// impossible. Equality, not the hash, decides.
         /// </para>
         /// <para>
-        /// Only the hash is bounded. Equality is the record's own and compares
-        /// <see cref="ChildEvents"/> by content, so comparing two separately built, structurally
-        /// equal trees recurses to their depth — including a set or dictionary lookup that finds
-        /// an equal-hashing entry. Comparing a node with itself short-circuits.
+        /// Equality is bounded the same way: <see cref="Equals(Exercised)"/> walks the two trees
+        /// with an explicit stack, so a set or dictionary lookup that finds an equal-hashing entry
+        /// cannot overflow the call stack however deep the trees nest.
         /// </para>
         /// </remarks>
         public override int GetHashCode()

@@ -22,6 +22,7 @@ namespace Daml.Codegen.Testing.Conformance.ContractKeys;
 /// <summary>
 /// Generated from Daml template ContractKeys:Enrollment
 /// </summary>
+[global::Daml.Runtime.Data.DamlEntityAttribute(global::Daml.Codegen.Testing.Conformance.ContractKeys.DamlPackage.Id, "ContractKeys", "Enrollment")]
 public sealed partial record Enrollment(
     [property: global::Daml.Runtime.Data.DamlFieldAttribute("custodian")] global::Daml.Runtime.Data.Party Custodian,
     [property: global::Daml.Runtime.Data.DamlFieldAttribute("note")] string? Note,
@@ -39,10 +40,10 @@ public sealed partial record Enrollment(
     }
 
     /// <summary>Gets the template identifier.</summary>
-    public static global::Daml.Runtime.Data.Identifier TemplateId { get; } = new("111f6672984fc59edda613fad3fab08a4c25815181d6843312a5c5b46225c337", "ContractKeys", "Enrollment");
+    public static global::Daml.Runtime.Data.Identifier TemplateId { get; } = new(global::Daml.Codegen.Testing.Conformance.ContractKeys.DamlPackage.Id, "ContractKeys", "Enrollment");
 
     /// <summary>Gets the package ID.</summary>
-    public static string PackageId => "111f6672984fc59edda613fad3fab08a4c25815181d6843312a5c5b46225c337";
+    public static string PackageId => global::Daml.Codegen.Testing.Conformance.ContractKeys.DamlPackage.Id;
 
     /// <summary>Gets the package name.</summary>
     public static string PackageName => "contractkeys-h5e25b75e405b";

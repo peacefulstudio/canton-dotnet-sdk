@@ -24,7 +24,7 @@ Before `0.6.0` the `Canton.Ledger.*` packages had their own version line:
 | 0.2.x | 3.4.x |
 | 0.1.x | 3.4.x |
 
-The clients support Canton 3.7 only. Running them against a participant older than 3.7 is untested and unsupported. If you're still on 3.6, use 0.7.x. This release's vendored protos and JSON Ledger API spec are pinned at Canton `3.7.7`. Any `3.7.x` patch works for both clients, because the vendored surface is stable within the minor. The clients are exercised on synchronizers at protocol version 36 and 37.
+The clients support Canton 3.7 only. Running them against a participant older than 3.7 is untested and unsupported. If you're still on 3.6, use 0.7.x. This release's vendored protos and JSON Ledger API spec are pinned at Canton `3.7.7`. Any `3.7.x` patch works for both clients, because the vendored surface is stable within the minor. The clients are exercised on synchronizers at protocol version 37, the protocol version every Canton Network runs.
 
 A weekly cross-version matrix, described below, runs the live-ledger suites against every Canton 3.7 patch that's live on a Canton Network (MainNet, TestNet or DevNet), plus a non-gating LocalNet unreleased (`dev`) cell. It publishes a results table per run.
 
@@ -36,11 +36,9 @@ two kinds:
 - **Live releases.** One gating cell per Canton 3.7 patch running on a Canton Network, each on
   the matching [canton-localnet](https://github.com/peacefulstudio/canton-localnet) release tag.
   A cell is added when a patch goes live on a network, and removed when no network runs it any
-  more. The baseline (`<CantonVersion>` in `Directory.Build.props`) is one of these. These cells
-  run the synchronizer at protocol version 37, LocalNet's default.
-- **Protocol version 36.** A gating cell named `Canton 3.7.N @ PV36`, with `3.7.N` the baseline
-  patch (`<CantonVersion>`), runs that patch on a synchronizer at protocol version 36, so the
-  clients are exercised on both protocol versions.
+  more. The baseline (`<CantonVersion>` in `Directory.Build.props`) is one of these. The cells
+  run the synchronizer at protocol version 37, LocalNet's default and the protocol version
+  every Canton Network runs.
 - **LocalNet unreleased (`dev`).** Runs canton-localnet's unreleased `dev` branch with no
   version expectation, as an early warning for the next LocalNet release. It is non-gating, so
   a red result never fails the run.
@@ -96,18 +94,19 @@ assert each id comes through verbatim.
 
 The codegen reads DARs, not participants, so it has no Canton axis. What it supports is the
 set of Daml-LF versions a DAR's packages are compiled at. A version is supported when a
-conformance fixture exercised in CI proves it.
+fixture built at it is generated, decoded, and round-tripped live against LocalNet over gRPC and REST in CI. A version that is only generated and decoded is preview input.
 
-| Daml-LF | Proven by |
-|---|---|
-| 2.1 | every fixture (the `daml-prim` / `daml-stdlib` packages are 2.1), and `richtypes` |
-| 2.2 | `nonserializable` |
-| 2.3 | `defaulttarget` (the compiler's default) and `contractkeys` |
-| 2.4 | `lf24` |
-| 2.5-rc1 | `lf25rc1` |
+| Daml-LF | Proven by | Live on LocalNet |
+|---|---|---|
+| 2.1 | every fixture (the `daml-prim` / `daml-stdlib` packages are 2.1), and `richtypes` | `richtypes` |
+| 2.2 | `nonserializable` | `nonserializable` |
+| 2.3 | `defaulttarget` (the compiler's default) and `contractkeys` | `contractkeys` |
+| 2.4 | `lf24` | `lf24` |
+
+Daml-LF 2.5-rc1 (`lf25rc1`) is preview input: Standalone mode accepts it, but it is not supported.
 
 The fixtures are built with Daml SDK 3.7. In `Standalone` mode, the default of
-`Daml.Codegen.CSharp.MSBuild`, a DAR compiled at any other Daml-LF version is rejected with an
+`Daml.Codegen.CSharp.MSBuild`, a DAR compiled at any Daml-LF version other than these and 2.5-rc1 is rejected with an
 error that names the version. `dpm codegen-cs`, which `Dpm` mode runs, does not check the
 version: it decodes any version Daml's `daml-lf-archive` reader accepts, and code generated
 from a version outside this table is not covered by this claim.

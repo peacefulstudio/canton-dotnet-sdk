@@ -33,6 +33,23 @@ public sealed class LedgerClientOptions : IValidatableObject
     /// <summary>
     /// Maximum message size in bytes. Default is 100MB.
     /// </summary>
+    /// <remarks>
+    /// It is also the budget of one paginated administrative listing
+    /// (<c>ListKnownPartiesAsync</c>, <c>ListUsersAsync</c>, <c>ListVettedPackagesAsync</c>): the
+    /// serialized pages of one call may hold, summed, at most this many bytes. A listing over the
+    /// budget throws <c>LedgerOperationException</c> with <c>TransportStatus.UndecodableBody</c> and
+    /// <c>CommitState.NotCommitted</c>, and requests no further page. Raise it to list a larger
+    /// participant.
+    /// <para>
+    /// A single response message larger than this is refused: a throwing call raises
+    /// <c>LedgerOperationException</c> with <c>TransportStatus.UndecodableBody</c> and a
+    /// <see cref="Canton.Ledger.Abstractions.ResponseTooLargeException"/> as <c>InnerException</c>, a
+    /// <c>Try*</c> write returns an <c>InfraError</c> with the same status, and a stream ends with a
+    /// terminal <c>StreamError</c> carrying it. <c>CommitState</c> is <c>NotCommitted</c> for a read and
+    /// <c>Unknown</c> for a write, because the participant's own status follows the message and is
+    /// never read. The call is not retried.
+    /// </para>
+    /// </remarks>
     public int MaxMessageSize { get; set; } = 100 * 1024 * 1024;
 
     /// <summary>
@@ -70,6 +87,10 @@ public sealed class LedgerClientOptions : IValidatableObject
     /// TLS material, and a silently dropped keep-alive surfaces only as a long-running stream hanging
     /// on a connection that died behind a NAT. Configure the handler this client built —
     /// <c>(SocketsHttpHandler)options.HttpHandler!</c> — rather than assigning a new one.
+    /// The same goes for redirects: the handler this client built does not follow them, so a
+    /// participant answering a call with an HTTP redirect fails the call instead of having it
+    /// replayed against another endpoint, and a replacement handler follows redirects again unless
+    /// its <see cref="System.Net.Http.SocketsHttpHandler.AllowAutoRedirect"/> is <see langword="false"/>.
     /// </remarks>
     public Action<GrpcChannelOptions>? ConfigureChannel { get; set; }
 
@@ -133,9 +154,10 @@ public sealed class LedgerClientOptions : IValidatableObject
     /// <c>User created</c>, <c>Rights granted</c> and <c>Rights revoked</c> log lines. Off by
     /// default, so anyone with read access to the tracing backend or the logs cannot read who
     /// transacted on which contract or whom the participant administers; every other span
-    /// attribute is emitted either way. Off, a failed call's span status, its <c>Submit failed</c>
-    /// warning and the stream-failure warnings carry the gRPC status code instead of the server's
-    /// status detail, which can name a party or contract, and every logged exception is
+    /// attribute is emitted either way. A failed call's span status carries the server's status detail
+    /// only when this is on, and its <c>Submit failed</c> warning and the stream-failure warnings
+    /// carry the gRPC status code either way: on, the detail, which can name a party or contract, is
+    /// logged in a separate <c>Debug</c> record. Off, it is not logged at all, and every logged exception is
     /// recorded as a redaction wrapper whose <c>exception.type</c> is the wrapper, whose message is the
     /// original type's full name and whose stack is the original's, because decode-failure messages embed
     /// contract ids. Alerting that keys on the original <c>exception.type</c> needs this option on.

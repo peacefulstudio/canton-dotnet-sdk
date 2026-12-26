@@ -101,7 +101,7 @@ public class SubmissionClientTests
             "the completion_offset carried on the duplicate rejection is resolved via the injected point read");
     }
 
-    private async Task<(string Category, LogLevel Level, string Message, Exception? Exception)> WarningOfAnUnprojectableRetriedDuplicate()
+    private async Task<IReadOnlyList<(string Category, LogLevel Level, string Message, Exception? Exception)>> LogsOfAnUnprojectableRetriedDuplicate()
     {
         _options.Retry = new RetryOptions { Enabled = true, MaxRetryAttempts = 2, Delay = TimeSpan.Zero };
         StubSubmitAndWaitForTransaction(
@@ -114,8 +114,11 @@ public class SubmissionClientTests
 
         await client.TrySubmitAndWaitForTransactionAsync(Create(), cancellationToken: TestContext.Current.CancellationToken);
 
-        return logs.Records.Single(r => r.Level == LogLevel.Warning && r.Message.Contains("could not be projected", StringComparison.Ordinal));
+        return [.. logs.Records];
     }
+
+    private async Task<(string Category, LogLevel Level, string Message, Exception? Exception)> WarningOfAnUnprojectableRetriedDuplicate() =>
+        (await LogsOfAnUnprojectableRetriedDuplicate()).Single(r => r.Level == LogLevel.Warning && r.Message.Contains("could not be projected", StringComparison.Ordinal));
 
     [Fact]
     public async Task TrySubmitAndWaitForTransactionAsync_logs_an_unprojectable_retried_duplicate_without_its_failure_message_by_default()
@@ -128,15 +131,20 @@ public class SubmissionClientTests
     }
 
     [Fact]
-    public async Task TrySubmitAndWaitForTransactionAsync_logs_the_failure_message_of_an_unprojectable_retried_duplicate_when_opted_in()
+    public async Task TrySubmitAndWaitForTransactionAsync_logs_the_failure_message_of_an_unprojectable_retried_duplicate_only_at_Debug_when_opted_in()
     {
         _options.EmitPartyAndContractSpanTags = true;
 
-        var warning = await WarningOfAnUnprojectableRetriedDuplicate();
+        var logs = await LogsOfAnUnprojectableRetriedDuplicate();
 
+        var warning = logs.Single(r => r.Level == LogLevel.Warning && r.Message.Contains("could not be projected", StringComparison.Ordinal));
         warning.Message.Should().Be(
-            "Retried submission test-cmd was rejected as DUPLICATE_COMMAND — the original submission succeeded — but the update at completion offset 42 could not be projected as a transaction (cannot read a transaction naming party::alice); surfacing the DUPLICATE_COMMAND error");
-        warning.Exception.Should().BeOfType<InvalidOperationException>();
+            "Retried submission test-cmd was rejected as DUPLICATE_COMMAND — the original submission succeeded — but the update at completion offset 42 could not be projected as a transaction; surfacing the DUPLICATE_COMMAND error");
+        warning.Exception.Should().BeNull();
+        var detail = logs.Single(r => r.Level == LogLevel.Debug && r.Message.Contains("cannot read a transaction", StringComparison.Ordinal));
+        detail.Message.Should().Be(
+            "Retried submission test-cmd could not be projected at completion offset 42 (cannot read a transaction naming party::alice)");
+        detail.Exception.Should().BeOfType<InvalidOperationException>();
     }
 
     [Fact]

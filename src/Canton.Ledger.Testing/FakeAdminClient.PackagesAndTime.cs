@@ -24,28 +24,39 @@ public sealed partial class FakeAdminClient
     private readonly FakePackagesAndTime _packagesAndTime = new(null, new Dictionary<string, PackageStatus>(), null);
 
     /// <inheritdoc />
-    public Task<IReadOnlyList<string>> ListPackagesAsync(CancellationToken cancellationToken = default) =>
-        Task.FromResult<IReadOnlyList<string>>(_packagesAndTime.PackageIds ?? throw StagingMissing(
+    public Task<IReadOnlyList<string>> ListPackagesAsync(CancellationToken cancellationToken = default)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        return Answering<IReadOnlyList<string>>(nameof(ListPackagesAsync), [], () => _packagesAndTime.PackageIds ?? throw StagingMissing(
             "package ids", "them", "WithPackageIds(...)"));
+    }
 
     /// <inheritdoc />
     public Task<PackageStatus> GetPackageStatusAsync(string packageId, CancellationToken cancellationToken = default)
     {
+        cancellationToken.ThrowIfCancellationRequested();
+
         ArgumentException.ThrowIfNullOrWhiteSpace(packageId);
 
-        return Task.FromResult(_packagesAndTime.PackageStatuses.TryGetValue(packageId, out var status)
-            ? status
-            : throw StagingMissing(
-                "package status", "one", $"WithPackageStatus(\"{packageId}\", ...)", $" for package id '{packageId}'"));
+        return Answering(nameof(GetPackageStatusAsync), [packageId], () =>
+            _packagesAndTime.PackageStatuses.TryGetValue(packageId, out var status)
+                ? status
+                : throw StagingMissing(
+                    "package status", "one", $"WithPackageStatus(\"{packageId}\", ...)", $" for package id '{packageId}'"));
     }
 
     /// <inheritdoc />
     public Task<DateTimeOffset> GetTimeAsync(CancellationToken cancellationToken = default)
     {
-        lock (_timeGate)
+        cancellationToken.ThrowIfCancellationRequested();
+
+        return Answering(nameof(GetTimeAsync), [], () =>
         {
-            return Task.FromResult(_currentTime ?? throw StagingMissing("time", "it", "WithTime(...)"));
-        }
+            lock (_timeGate)
+            {
+                return _currentTime ?? throw StagingMissing("time", "it", "WithTime(...)");
+            }
+        });
     }
 
     /// <inheritdoc />
@@ -56,6 +67,13 @@ public sealed partial class FakeAdminClient
     /// </remarks>
     public Task SetTimeAsync(DateTimeOffset currentTime, DateTimeOffset newTime, CancellationToken cancellationToken = default)
     {
+        cancellationToken.ThrowIfCancellationRequested();
+
+        if (CallFailures.For(nameof(SetTimeAsync), [currentTime, newTime]) is { } failure)
+        {
+            return Task.FromException(failure);
+        }
+
         lock (_timeGate)
         {
             var staged = _currentTime ?? throw StagingMissing("time", "it", "WithTime(...)");

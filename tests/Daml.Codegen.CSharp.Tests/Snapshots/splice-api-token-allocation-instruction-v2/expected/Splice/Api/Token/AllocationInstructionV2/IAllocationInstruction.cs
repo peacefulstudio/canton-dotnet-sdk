@@ -30,16 +30,17 @@ namespace Splice.Api.Token.AllocationInstructionV2;
 /// materialize as concrete <see cref="global::Splice.Api.Token.AllocationInstructionV2.AllocationInstructionView"/> values, whose record value equality
 /// applies once concretely typed.
 /// </remarks>
+[global::Daml.Runtime.Data.DamlEntityAttribute(global::Splice.Api.Token.AllocationInstructionV2.DamlPackage.Id, "Splice.Api.Token.AllocationInstructionV2", "AllocationInstruction")]
 public interface IAllocationInstruction : global::Daml.Runtime.Contracts.IDamlInterface, global::Daml.Runtime.Contracts.IHasView<global::Splice.Api.Token.AllocationInstructionV2.AllocationInstructionView>, global::Daml.Runtime.Contracts.IHasChoices<IAllocationInstruction>, global::Daml.Runtime.Contracts.IArchivable<IAllocationInstruction>
 {
     /// <summary>Gets the interface identifier.</summary>
     static global::Daml.Runtime.Data.Identifier global::Daml.Runtime.Contracts.IDamlInterface.InterfaceId => InterfaceId;
 
     /// <summary>Gets the interface identifier.</summary>
-    public static new global::Daml.Runtime.Data.Identifier InterfaceId { get; } = new("9818a0b5b827109de03a04c8f6151cde9d1e7fe5123dbb2dfeb0e52d7271287c", "Splice.Api.Token.AllocationInstructionV2", "AllocationInstruction");
+    public static new global::Daml.Runtime.Data.Identifier InterfaceId { get; } = new(global::Splice.Api.Token.AllocationInstructionV2.DamlPackage.Id, "Splice.Api.Token.AllocationInstructionV2", "AllocationInstruction");
 
     /// <summary>Gets the package ID.</summary>
-    static string global::Daml.Runtime.Contracts.IDamlInterface.PackageId => "9818a0b5b827109de03a04c8f6151cde9d1e7fe5123dbb2dfeb0e52d7271287c";
+    static string global::Daml.Runtime.Contracts.IDamlInterface.PackageId => global::Splice.Api.Token.AllocationInstructionV2.DamlPackage.Id;
 
     /// <summary>Gets the package name.</summary>
     static string global::Daml.Runtime.Contracts.IDamlInterface.PackageName => "splice-api-token-allocation-instruction-v2";
@@ -48,7 +49,7 @@ public interface IAllocationInstruction : global::Daml.Runtime.Contracts.IDamlIn
     static global::System.Version global::Daml.Runtime.Contracts.IDamlInterface.PackageVersion => new(1, 0, 0);
 
     /// <summary>Gets the compile-time Daml type descriptor.</summary>
-    static global::Daml.Runtime.Contracts.DamlTypeDescriptor global::Daml.Runtime.IDamlType.DamlTypeId => new(new global::Daml.Runtime.Data.Identifier("9818a0b5b827109de03a04c8f6151cde9d1e7fe5123dbb2dfeb0e52d7271287c", "Splice.Api.Token.AllocationInstructionV2", "AllocationInstruction"), global::Daml.Runtime.Contracts.DamlTypeKind.Interface, "splice-api-token-allocation-instruction-v2");
+    static global::Daml.Runtime.Contracts.DamlTypeDescriptor global::Daml.Runtime.IDamlType.DamlTypeId => new(new global::Daml.Runtime.Data.Identifier(global::Splice.Api.Token.AllocationInstructionV2.DamlPackage.Id, "Splice.Api.Token.AllocationInstructionV2", "AllocationInstruction"), global::Daml.Runtime.Contracts.DamlTypeKind.Interface, "splice-api-token-allocation-instruction-v2");
 
     /// <summary>Gets the pure type witness pairing this marker with its view record <see cref="global::Splice.Api.Token.AllocationInstructionV2.AllocationInstructionView"/>; passing it to a generic method infers both type parameters from one argument.</summary>
     public static global::Daml.Runtime.Contracts.ViewDescriptor<IAllocationInstruction, global::Splice.Api.Token.AllocationInstructionV2.AllocationInstructionView> View { get; } = new();

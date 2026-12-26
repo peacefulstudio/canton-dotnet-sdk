@@ -5,6 +5,7 @@ using Daml.Runtime.Commands;
 using Daml.Runtime.Contracts;
 using Daml.Runtime.Data;
 using Daml.Runtime.Serialization;
+using Iou;
 using IouContract = Iou.Iou;
 
 Console.WriteLine("Daml C# Codegen - Quickstart Example");
@@ -53,12 +54,9 @@ var createCmd = CreateCommand.For(iou);
 Console.WriteLine($"   Template: {createCmd.TemplateId.FullyQualifiedName}");
 Console.WriteLine($"   Type: {createCmd.CommandType}\n");
 
-Console.WriteLine("5. Building an ExerciseCommand (Transfer):");
+Console.WriteLine("5. Building an ExerciseCommand (Transfer) with the generated builder:");
 var contractId = new ContractId<IouContract>("00abc123");
-var exerciseCmd = ExerciseCommand.For(
-    contractId,
-    IouContract.ChoiceTransfer.Name,
-    new IouContract.Transfer(NewOwner: charlie).ToRecord());
+var exerciseCmd = contractId.TransferCommand(new IouContract.Transfer(NewOwner: charlie));
 Console.WriteLine($"   Contract: {exerciseCmd.ContractId.Value}");
 Console.WriteLine($"   Choice: {exerciseCmd.Choice}");
 Console.WriteLine($"   Type: {exerciseCmd.CommandType}\n");

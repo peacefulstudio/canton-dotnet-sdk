@@ -12,6 +12,7 @@ namespace Daml.Runtime.Stdlib;
 /// <summary>
 /// Generated from Daml record AssertionFailed
 /// </summary>
+[global::Daml.Runtime.Data.DamlEntityAttribute("6da1f43a10a179524e840e7288b47bda213339b0552d92e87ae811e52f59fc0e", "DA.Exception.AssertionFailed", "AssertionFailed")]
 public sealed record AssertionFailed(
     [property: global::Daml.Runtime.Data.DamlFieldAttribute("message")] string Message
 ) : global::Daml.Runtime.Data.IDamlRecord<AssertionFailed>

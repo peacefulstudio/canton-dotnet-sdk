@@ -39,7 +39,6 @@ public class EmittedCrossPackageCompilesTests
             Version = new Version(1, 0, 0),
             LfVersion = "2.1",
             Modules = [foreignModule],
-            DependencyReferences = [],
         };
 
         var mainModule = new DamlModule
@@ -80,7 +79,6 @@ public class EmittedCrossPackageCompilesTests
             Version = new Version(1, 0, 0),
             LfVersion = "2.1",
             Modules = [mainModule],
-            DependencyReferences = [],
         };
 
         var dar = new DarModel { MainPackage = mainPackage, Dependencies = [foreignPackage] };
@@ -125,7 +123,6 @@ public class EmittedCrossPackageCompilesTests
             Version = new Version(1, 0, 0),
             LfVersion = "2.1",
             Modules = [foreignModule],
-            DependencyReferences = [],
         };
 
         var mainModule = new DamlModule
@@ -160,7 +157,6 @@ public class EmittedCrossPackageCompilesTests
             Version = new Version(1, 0, 0),
             LfVersion = "2.1",
             Modules = [mainModule],
-            DependencyReferences = [],
         };
 
         var dar = new DarModel { MainPackage = mainPackage, Dependencies = [foreignPackage] };
@@ -229,7 +225,6 @@ public class EmittedCrossPackageCompilesTests
             Version = new Version(1, 0, 0),
             LfVersion = "2.1",
             Modules = [foreignModule],
-            DependencyReferences = [],
         };
 
         var mainModule = new DamlModule
@@ -258,7 +253,6 @@ public class EmittedCrossPackageCompilesTests
             Version = new Version(1, 0, 0),
             LfVersion = "2.1",
             Modules = [mainModule],
-            DependencyReferences = [],
         };
 
         var dar = new DarModel { MainPackage = mainPackage, Dependencies = [foreignPackage] };

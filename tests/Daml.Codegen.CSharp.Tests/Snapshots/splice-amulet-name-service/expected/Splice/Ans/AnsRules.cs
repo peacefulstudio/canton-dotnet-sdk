@@ -22,6 +22,7 @@ namespace Splice.Ans;
 /// <summary>
 /// Generated from Daml template Splice.Ans:AnsRules
 /// </summary>
+[global::Daml.Runtime.Data.DamlEntityAttribute(global::Splice.Ans.DamlPackage.Id, "Splice.Ans", "AnsRules")]
 public sealed partial record AnsRules(
     [property: global::Daml.Runtime.Data.DamlFieldAttribute("dso")] global::Daml.Runtime.Data.Party Dso,
     [property: global::Daml.Runtime.Data.DamlFieldAttribute("config")] global::Splice.Ans.AnsRulesConfig Config
@@ -37,10 +38,10 @@ public sealed partial record AnsRules(
     }
 
     /// <summary>Gets the template identifier.</summary>
-    public static global::Daml.Runtime.Data.Identifier TemplateId { get; } = new("cc7d11e790174d2b18ad3e148d8762340e58de35616b399f9397a1b1d5b752f1", "Splice.Ans", "AnsRules");
+    public static global::Daml.Runtime.Data.Identifier TemplateId { get; } = new(global::Splice.Ans.DamlPackage.Id, "Splice.Ans", "AnsRules");
 
     /// <summary>Gets the package ID.</summary>
-    public static string PackageId => "cc7d11e790174d2b18ad3e148d8762340e58de35616b399f9397a1b1d5b752f1";
+    public static string PackageId => global::Splice.Ans.DamlPackage.Id;
 
     /// <summary>Gets the package name.</summary>
     public static string PackageName => "splice-amulet-name-service";

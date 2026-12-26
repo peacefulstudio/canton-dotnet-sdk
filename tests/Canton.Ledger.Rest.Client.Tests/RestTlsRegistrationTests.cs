@@ -176,6 +176,21 @@ public class RestTlsRegistrationTests
         AssertTrusts(handler.SslOptions, authority);
     }
 
+    [Theory]
+    [InlineData(X509RevocationMode.Online)]
+    [InlineData(X509RevocationMode.Offline)]
+    [InlineData(X509RevocationMode.NoCheck)]
+    public void AddRestLedgerClient_carries_the_RevocationMode_onto_the_handler_when_no_certificate_authority_is_configured(
+        X509RevocationMode revocationMode)
+    {
+        using var provider = BuildProvider(new TlsOptions { RevocationMode = revocationMode });
+
+        var handler = PrimaryHandler(provider).Should().BeOfType<SocketsHttpHandler>().Subject;
+
+        handler.SslOptions.CertificateChainPolicy.Should().BeNull();
+        handler.SslOptions.CertificateRevocationCheckMode.Should().Be(revocationMode);
+    }
+
     [Fact]
     public void AddRestLedgerClient_configuration_registered_client_binds_the_tls_section_onto_its_handler()
     {

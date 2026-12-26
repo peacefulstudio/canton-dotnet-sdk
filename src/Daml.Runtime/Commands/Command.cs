@@ -35,6 +35,24 @@ public sealed record CreateCommand(
     Identifier TemplateId,
     DamlRecord CreateArguments) : ICommand, IAddressedByPackageName
 {
+    private readonly Identifier _templateId = CommandMembers.Required(TemplateId, nameof(TemplateId));
+    private readonly DamlRecord _createArguments = CommandMembers.Required(CreateArguments, nameof(CreateArguments));
+    private readonly string? _packageName;
+
+    /// <summary>The <c>TemplateId</c> this command was built with (never null).</summary>
+    public Identifier TemplateId
+    {
+        get => _templateId;
+        init => _templateId = CommandMembers.Required(value, nameof(TemplateId));
+    }
+
+    /// <summary>The <c>CreateArguments</c> this command was built with (never null).</summary>
+    public DamlRecord CreateArguments
+    {
+        get => _createArguments;
+        init => _createArguments = CommandMembers.Required(value, nameof(CreateArguments));
+    }
+
     /// <inheritdoc />
     public string CommandType => "Create";
 
@@ -44,7 +62,14 @@ public sealed record CreateCommand(
     /// participant resolves the version it has vetted. Set by <see cref="For{T}"/>; <see langword="null"/> on a command
     /// built by hand, which goes on the wire as <see cref="TemplateId"/> is.
     /// </summary>
-    public string? PackageName { get; init; }
+    /// <exception cref="ArgumentException">
+    /// The value is whitespace, or already carries the <c>#</c> by-package-name prefix.
+    /// </exception>
+    public string? PackageName
+    {
+        get => _packageName;
+        init => _packageName = CommandMembers.AddressablePackageName(value, nameof(PackageName));
+    }
 
     ICommand IAddressedByPackageName.AddressedByPackageName() =>
         PackageName is null ? this : this with { TemplateId = TemplateId.AddressedByPackageName(PackageName) };
@@ -75,6 +100,40 @@ public sealed record ExerciseCommand(
     ChoiceName Choice,
     DamlValue ChoiceArgument) : ICommand, IAddressedByPackageName
 {
+    private readonly Identifier _templateId = CommandMembers.Required(TemplateId, nameof(TemplateId));
+    private readonly ContractId _contractId = CommandMembers.Required(ContractId, nameof(ContractId));
+    private readonly ChoiceName _choice = CommandMembers.Required(Choice, nameof(Choice));
+    private readonly DamlValue _choiceArgument = CommandMembers.Required(ChoiceArgument, nameof(ChoiceArgument));
+    private readonly string? _packageName;
+
+    /// <summary>The <c>TemplateId</c> this command was built with (never null).</summary>
+    public Identifier TemplateId
+    {
+        get => _templateId;
+        init => _templateId = CommandMembers.Required(value, nameof(TemplateId));
+    }
+
+    /// <summary>The <c>ContractId</c> this command was built with (never null).</summary>
+    public ContractId ContractId
+    {
+        get => _contractId;
+        init => _contractId = CommandMembers.Required(value, nameof(ContractId));
+    }
+
+    /// <summary>The <c>Choice</c> this command was built with (never null).</summary>
+    public ChoiceName Choice
+    {
+        get => _choice;
+        init => _choice = CommandMembers.Required(value, nameof(Choice));
+    }
+
+    /// <summary>The <c>ChoiceArgument</c> this command was built with (never null).</summary>
+    public DamlValue ChoiceArgument
+    {
+        get => _choiceArgument;
+        init => _choiceArgument = CommandMembers.Required(value, nameof(ChoiceArgument));
+    }
+
     /// <inheritdoc />
     public string CommandType => "Exercise";
 
@@ -86,7 +145,14 @@ public sealed record ExerciseCommand(
     /// for an interface, which is not upgradeable and so is always addressed by its exact package id,
     /// and on a command built by hand, which a projection then matches on the exact package id.
     /// </summary>
-    public string? PackageName { get; init; }
+    /// <exception cref="ArgumentException">
+    /// The value is whitespace, or already carries the <c>#</c> by-package-name prefix.
+    /// </exception>
+    public string? PackageName
+    {
+        get => _packageName;
+        init => _packageName = CommandMembers.AddressablePackageName(value, nameof(PackageName));
+    }
 
     ICommand IAddressedByPackageName.AddressedByPackageName() =>
         PackageName is null ? this : this with { TemplateId = TemplateId.AddressedByPackageName(PackageName) };
@@ -146,6 +212,40 @@ public sealed record ExerciseByKeyCommand(
     ChoiceName Choice,
     DamlValue ChoiceArgument) : ICommand, IAddressedByPackageName
 {
+    private readonly Identifier _templateId = CommandMembers.Required(TemplateId, nameof(TemplateId));
+    private readonly DamlValue _contractKey = CommandMembers.Required(ContractKey, nameof(ContractKey));
+    private readonly ChoiceName _choice = CommandMembers.Required(Choice, nameof(Choice));
+    private readonly DamlValue _choiceArgument = CommandMembers.Required(ChoiceArgument, nameof(ChoiceArgument));
+    private readonly string? _packageName;
+
+    /// <summary>The <c>TemplateId</c> this command was built with (never null).</summary>
+    public Identifier TemplateId
+    {
+        get => _templateId;
+        init => _templateId = CommandMembers.Required(value, nameof(TemplateId));
+    }
+
+    /// <summary>The <c>ContractKey</c> this command was built with (never null).</summary>
+    public DamlValue ContractKey
+    {
+        get => _contractKey;
+        init => _contractKey = CommandMembers.Required(value, nameof(ContractKey));
+    }
+
+    /// <summary>The <c>Choice</c> this command was built with (never null).</summary>
+    public ChoiceName Choice
+    {
+        get => _choice;
+        init => _choice = CommandMembers.Required(value, nameof(Choice));
+    }
+
+    /// <summary>The <c>ChoiceArgument</c> this command was built with (never null).</summary>
+    public DamlValue ChoiceArgument
+    {
+        get => _choiceArgument;
+        init => _choiceArgument = CommandMembers.Required(value, nameof(ChoiceArgument));
+    }
+
     /// <inheritdoc />
     public string CommandType => "ExerciseByKey";
 
@@ -155,7 +255,14 @@ public sealed record ExerciseByKeyCommand(
     /// generated <c>&lt;Choice&gt;ByKeyCommand</c> builders; <see langword="null"/> on a command built
     /// by hand, which goes on the wire as <see cref="TemplateId"/> is.
     /// </summary>
-    public string? PackageName { get; init; }
+    /// <exception cref="ArgumentException">
+    /// The value is whitespace, or already carries the <c>#</c> by-package-name prefix.
+    /// </exception>
+    public string? PackageName
+    {
+        get => _packageName;
+        init => _packageName = CommandMembers.AddressablePackageName(value, nameof(PackageName));
+    }
 
     ICommand IAddressedByPackageName.AddressedByPackageName() =>
         PackageName is null ? this : this with { TemplateId = TemplateId.AddressedByPackageName(PackageName) };
@@ -174,6 +281,40 @@ public sealed record CreateAndExerciseCommand(
     ChoiceName Choice,
     DamlValue ChoiceArgument) : ICommand, IAddressedByPackageName
 {
+    private readonly Identifier _templateId = CommandMembers.Required(TemplateId, nameof(TemplateId));
+    private readonly DamlRecord _createArguments = CommandMembers.Required(CreateArguments, nameof(CreateArguments));
+    private readonly ChoiceName _choice = CommandMembers.Required(Choice, nameof(Choice));
+    private readonly DamlValue _choiceArgument = CommandMembers.Required(ChoiceArgument, nameof(ChoiceArgument));
+    private readonly string? _packageName;
+
+    /// <summary>The <c>TemplateId</c> this command was built with (never null).</summary>
+    public Identifier TemplateId
+    {
+        get => _templateId;
+        init => _templateId = CommandMembers.Required(value, nameof(TemplateId));
+    }
+
+    /// <summary>The <c>CreateArguments</c> this command was built with (never null).</summary>
+    public DamlRecord CreateArguments
+    {
+        get => _createArguments;
+        init => _createArguments = CommandMembers.Required(value, nameof(CreateArguments));
+    }
+
+    /// <summary>The <c>Choice</c> this command was built with (never null).</summary>
+    public ChoiceName Choice
+    {
+        get => _choice;
+        init => _choice = CommandMembers.Required(value, nameof(Choice));
+    }
+
+    /// <summary>The <c>ChoiceArgument</c> this command was built with (never null).</summary>
+    public DamlValue ChoiceArgument
+    {
+        get => _choiceArgument;
+        init => _choiceArgument = CommandMembers.Required(value, nameof(ChoiceArgument));
+    }
+
     /// <inheritdoc />
     public string CommandType => "CreateAndExercise";
 
@@ -183,7 +324,14 @@ public sealed record CreateAndExerciseCommand(
     /// <see cref="For{T}"/>; <see langword="null"/> on a command built by hand, which goes on the
     /// wire as <see cref="TemplateId"/> is.
     /// </summary>
-    public string? PackageName { get; init; }
+    /// <exception cref="ArgumentException">
+    /// The value is whitespace, or already carries the <c>#</c> by-package-name prefix.
+    /// </exception>
+    public string? PackageName
+    {
+        get => _packageName;
+        init => _packageName = CommandMembers.AddressablePackageName(value, nameof(PackageName));
+    }
 
     ICommand IAddressedByPackageName.AddressedByPackageName() =>
         PackageName is null ? this : this with { TemplateId = TemplateId.AddressedByPackageName(PackageName) };

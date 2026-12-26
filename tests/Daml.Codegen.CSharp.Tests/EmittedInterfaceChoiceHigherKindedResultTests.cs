@@ -39,7 +39,6 @@ public class EmittedInterfaceChoiceHigherKindedResultTests
             [
                 new DamlModule { Name = "Test.Module", Templates = [], DataTypes = [], Interfaces = [iface] },
             ],
-            DependencyReferences = [],
         };
 
         var dar = new DarModel { MainPackage = package, Dependencies = [] };

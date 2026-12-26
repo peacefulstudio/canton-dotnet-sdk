@@ -1,6 +1,7 @@
 // Copyright 2026 Peaceful Studio OÜ
 // SPDX-License-Identifier: Apache-2.0
 
+using Canton.Ledger.Abstractions;
 using Com.Daml.Ledger.Api.V2;
 using Daml.Runtime.Contracts;
 using Daml.Runtime.Data;
@@ -564,8 +565,8 @@ public class DamlValueConverterTests
     {
         var action = () => DamlValueConverter.FromProtoValue(new ProtoValue { Numeric = "NaN" });
 
-        action.Should().Throw<FormatException>()
-            .WithMessage("*'NaN'*");
+        action.Should().ThrowExactly<MalformedResponseException>()
+            .WithMessage("Malformed response from ledger: Cannot parse proto Numeric value 'NaN' as a canonical Daml Numeric.");
     }
 
     [Fact]
@@ -861,8 +862,10 @@ public class DamlValueConverterTests
     {
         var action = () => DamlValueConverter.FromProtoValue(new ProtoValue());
 
-        action.Should().Throw<InvalidOperationException>()
-            .WithMessage("*SumCase.None*malformed*");
+        action.Should().ThrowExactly<MalformedResponseException>()
+            .WithMessage(
+                "Malformed response from ledger: Received a proto Value with no value set (SumCase.None). "
+                + "This typically indicates a malformed response from the ledger.");
     }
 
     [Fact]
@@ -875,8 +878,8 @@ public class DamlValueConverterTests
 
         var action = () => DamlValueConverter.FromProtoValue(proto);
 
-        action.Should().Throw<InvalidOperationException>()
-            .WithMessage("*Variant*Ctor*no Value*");
+        action.Should().ThrowExactly<MalformedResponseException>()
+            .WithMessage("Malformed response from ledger: Variant 'Ctor' has no Value set.");
     }
 
     [Fact]
@@ -887,8 +890,8 @@ public class DamlValueConverterTests
 
         var action = () => DamlValueConverter.FromProtoValue(new ProtoValue { TextMap = protoMap });
 
-        action.Should().Throw<InvalidOperationException>()
-            .WithMessage("*TextMap*bad_key*no Value*");
+        action.Should().ThrowExactly<MalformedResponseException>()
+            .WithMessage("Malformed response from ledger: TextMap entry 'bad_key' has no Value set.");
     }
 
     [Fact]
@@ -900,8 +903,8 @@ public class DamlValueConverterTests
 
         var action = () => DamlValueConverter.FromProtoValue(new ProtoValue { TextMap = protoMap });
 
-        action.Should().Throw<InvalidOperationException>()
-            .WithMessage("*TextMap*duplicate key 'dup'*");
+        action.Should().ThrowExactly<MalformedResponseException>()
+            .WithMessage("Malformed response from ledger: TextMap contains duplicate key 'dup'.");
     }
 
     [Fact]
@@ -912,8 +915,8 @@ public class DamlValueConverterTests
 
         var action = () => DamlValueConverter.FromProtoValue(new ProtoValue { GenMap = protoMap });
 
-        action.Should().Throw<InvalidOperationException>()
-            .WithMessage("*GenMap*no Key*");
+        action.Should().ThrowExactly<MalformedResponseException>()
+            .WithMessage("Malformed response from ledger: GenMap entry has no Key set.");
     }
 
     [Fact]
@@ -924,8 +927,8 @@ public class DamlValueConverterTests
 
         var action = () => DamlValueConverter.FromProtoValue(new ProtoValue { GenMap = protoMap });
 
-        action.Should().Throw<InvalidOperationException>()
-            .WithMessage("*GenMap*no Value*");
+        action.Should().ThrowExactly<MalformedResponseException>()
+            .WithMessage("Malformed response from ledger: GenMap entry has no Value set.");
     }
 
     [Fact]
@@ -983,8 +986,8 @@ public class DamlValueConverterTests
 
         var action = () => DamlValueConverter.FromProtoRecord(protoRecord);
 
-        action.Should().Throw<InvalidOperationException>()
-            .WithMessage("*'bad_field'*no Value*");
+        action.Should().ThrowExactly<MalformedResponseException>()
+            .WithMessage("Malformed response from ledger: Record field 'bad_field' has no Value set.");
     }
 
     [Theory]

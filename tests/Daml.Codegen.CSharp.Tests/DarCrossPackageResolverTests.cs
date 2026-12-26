@@ -23,7 +23,6 @@ public class DarCrossPackageResolverTests
             Version = new Version(1, 0, 0),
             LfVersion = "2.1",
             Modules = modules,
-            DependencyReferences = []
         };
 
     private static DamlModule Module(string name, params DamlDataType[] dataTypes) =>
@@ -195,7 +194,6 @@ public class DarCrossPackageResolverTests
             Version = new Version(1, 0, 0),
             LfVersion = "2.1",
             Modules = [new DamlModule { Name = "M", DataTypes = [argType], Templates = [template], Interfaces = [] }],
-            DependencyReferences = []
         };
         var resolver = ResolverOver(new InMemoryDarSource(main));
 
@@ -345,7 +343,6 @@ public class DarCrossPackageResolverTests
             Version = new Version(1, 0, 0),
             LfVersion = "2.1",
             Modules = [new DamlModule { Name = "N", DataTypes = [argType], Templates = [foreignTemplate], Interfaces = [] }],
-            DependencyReferences = []
         };
         var main = Package("main-id", "my-pkg", Module("M", Record("Widget")));
         var resolver = ResolverOver(new InMemoryDarSource(main, other));
@@ -369,7 +366,6 @@ public class DarCrossPackageResolverTests
             Version = new Version(1, 0, 0),
             LfVersion = "2.1",
             Modules = countingModules,
-            DependencyReferences = []
         };
         var main = Package("main-id", "my-pkg", Module("M", Record("Widget")));
         var nameTables = new PackageNameTableCache(new CodeGenOptions { IncludeDependencies = true }, "main-id");
@@ -456,7 +452,6 @@ public class DarCrossPackageResolverTests
             Version = new Version(1, 0, 0),
             LfVersion = "2.1",
             Modules = countingModules,
-            DependencyReferences = []
         };
         var main = Package("main-id", "my-pkg", Module("M", Record("Thing")));
         var resolver = ResolverOver(new InMemoryDarSource(main, other));

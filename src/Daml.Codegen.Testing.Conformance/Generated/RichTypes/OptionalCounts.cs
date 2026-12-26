@@ -22,6 +22,7 @@ namespace Daml.Codegen.Testing.Conformance.RichTypes;
 /// <summary>
 /// Generated from Daml template RichTypes:OptionalCounts
 /// </summary>
+[global::Daml.Runtime.Data.DamlEntityAttribute(global::Daml.Codegen.Testing.Conformance.RichTypes.DamlPackage.Id, "RichTypes", "OptionalCounts")]
 public sealed partial record OptionalCounts(
     [property: global::Daml.Runtime.Data.DamlFieldAttribute("owner")] global::Daml.Runtime.Data.Party Owner,
     [property: global::Daml.Runtime.Data.DamlFieldAttribute("label")] string Label,
@@ -39,10 +40,10 @@ public sealed partial record OptionalCounts(
     }
 
     /// <summary>Gets the template identifier.</summary>
-    public static global::Daml.Runtime.Data.Identifier TemplateId { get; } = new("3acb9f11503a1c56db40eb057c7f630247329f66bde28d381d31955a1b334a2c", "RichTypes", "OptionalCounts");
+    public static global::Daml.Runtime.Data.Identifier TemplateId { get; } = new(global::Daml.Codegen.Testing.Conformance.RichTypes.DamlPackage.Id, "RichTypes", "OptionalCounts");
 
     /// <summary>Gets the package ID.</summary>
-    public static string PackageId => "3acb9f11503a1c56db40eb057c7f630247329f66bde28d381d31955a1b334a2c";
+    public static string PackageId => global::Daml.Codegen.Testing.Conformance.RichTypes.DamlPackage.Id;
 
     /// <summary>Gets the package name.</summary>
     public static string PackageName => "richtypes-h07285b495f9e";

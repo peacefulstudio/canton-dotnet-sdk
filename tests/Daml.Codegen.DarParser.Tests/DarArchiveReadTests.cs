@@ -99,34 +99,6 @@ public sealed class DarArchiveReadTests : IDisposable
     }
 
     [Fact]
-    public async Task ReadAsync_returns_packages_with_dependency_references_already_resolved()
-    {
-        var manifest =
-            "Manifest-Version: 1.0\n" +
-            "Main-Dalf: contracts/main.dalf\n" +
-            "Dalfs: contracts/main.dalf, contracts/dep.dalf\n";
-
-        var dep = DalfTestFixtures.MinimalDalf("dep-pkg", "2.0.0");
-        var depPackageId = DalfTestFixtures.PackageIdOf(dep);
-
-        var path = await CreateDar(
-            manifest,
-            ("contracts/main.dalf", DalfTestFixtures.MinimalDalfImporting("main-pkg", "1.0.0", depPackageId, "absent-hash")),
-            ("contracts/dep.dalf",  dep));
-
-        var archive = await DarArchive.ReadAsync(path, TestContext.Current.CancellationToken);
-
-        var references = archive.MainPackage.DependencyReferences;
-        references.Should().HaveCount(2);
-        var resolved = references.Single(r => r.PackageId == depPackageId);
-        resolved.Name.Should().Be("dep-pkg");
-        resolved.Version.Should().Be(new Version(2, 0, 0));
-        var unresolved = references.Single(r => r.PackageId == "absent-hash");
-        unresolved.Name.Should().BeNull();
-        unresolved.Version.Should().BeNull();
-    }
-
-    [Fact]
     public async Task ReadAsync_rejects_a_manifest_whose_uncompressed_size_exceeds_the_cap()
     {
         var oversizedManifest = "Manifest-Version: 1.0\n" + new string('x', (int)DarArchive.MaxManifestUncompressedBytes);

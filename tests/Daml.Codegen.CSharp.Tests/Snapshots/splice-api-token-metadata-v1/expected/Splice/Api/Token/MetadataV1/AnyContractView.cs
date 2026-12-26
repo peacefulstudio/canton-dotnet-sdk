@@ -12,6 +12,7 @@ namespace Splice.Api.Token.MetadataV1;
 /// <summary>
 /// Generated from Daml record AnyContractView
 /// </summary>
+[global::Daml.Runtime.Data.DamlEntityAttribute(global::Splice.Api.Token.MetadataV1.DamlPackage.Id, "Splice.Api.Token.MetadataV1", "AnyContractView")]
 public sealed record AnyContractView : global::Splice.Api.Token.MetadataV1.IAnyContract, global::Daml.Runtime.Data.IDamlRecord<AnyContractView>
 {
     /// <summary>Converts this value to a DamlRecord.</summary>

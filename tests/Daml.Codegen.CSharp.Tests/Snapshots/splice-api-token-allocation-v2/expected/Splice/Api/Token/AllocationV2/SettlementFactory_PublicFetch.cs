@@ -15,6 +15,7 @@ namespace Splice.Api.Token.AllocationV2;
 /// <summary>
 /// Generated from Daml record SettlementFactory_PublicFetch
 /// </summary>
+[global::Daml.Runtime.Data.DamlEntityAttribute(global::Splice.Api.Token.AllocationV2.DamlPackage.Id, "Splice.Api.Token.AllocationV2", "SettlementFactory_PublicFetch")]
 public sealed record SettlementFactory_PublicFetch(
     global::System.Collections.Generic.IReadOnlyList<global::Daml.Runtime.Data.Party> Actors
 ) : global::Daml.Runtime.Data.IDamlRecord<SettlementFactory_PublicFetch>

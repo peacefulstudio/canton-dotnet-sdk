@@ -191,7 +191,7 @@ public sealed class AdminClientActivityEnrichmentTests : IDisposable
 
         var act = () => CreateClient().ListKnownPartiesAsync(cancellationToken: TestContext.Current.CancellationToken);
 
-        await act.Should().ThrowAsync<InvalidOperationException>();
+        await act.Should().ThrowAsync<LedgerOperationException>();
         return capture.Activities.Should()
             .ContainSingle(a => a.GetTagItem(ActivityHelper.RpcMethod) as string == "ListKnownParties")
             .Subject;
@@ -203,19 +203,20 @@ public sealed class AdminClientActivityEnrichmentTests : IDisposable
         var activity = await SpanOfListKnownPartiesRepeatingPageToken("party::alice-page-token");
 
         activity.Status.Should().Be(ActivityStatusCode.Error);
-        activity.StatusDescription.Should().Be("InvalidOperationException");
-        activity.GetTagItem(ActivityHelper.ErrorType).Should().Be("System.InvalidOperationException");
+        activity.StatusDescription.Should().Be("UndecodableBody");
+        activity.GetTagItem(ActivityHelper.ErrorType).Should().Be("UndecodableBody");
     }
 
     [Fact]
-    public async Task ListKnownPartiesAsync_puts_the_repeated_page_token_on_the_span_when_party_and_contract_tags_are_opted_in()
+    public async Task ListKnownPartiesAsync_describes_the_repeated_page_token_by_its_length_on_the_span_when_party_and_contract_tags_are_opted_in()
     {
         _options.EmitPartyAndContractSpanTags = true;
 
         var activity = await SpanOfListKnownPartiesRepeatingPageToken("party::alice-page-token");
 
         activity.StatusDescription.Should().Be(
-            "ListKnownParties pagination is not progressing: the server returned the page token 'party::alice-page-token' that was already used earlier in this call.");
+            "Malformed response from ledger: ListKnownParties pagination is not progressing: the server returned "
+            + "a page token of 23 characters that was already used earlier in this call.");
     }
 
     private void StubAllocatePartySuccess(string partyIdHint)

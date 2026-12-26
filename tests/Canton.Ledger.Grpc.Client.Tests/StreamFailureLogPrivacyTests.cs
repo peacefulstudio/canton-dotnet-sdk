@@ -50,6 +50,9 @@ public sealed class StreamFailureLogPrivacyTests : IDisposable
             .GetActiveContracts(Arg.Any<GetActiveContractsRequest>(), Arg.Any<Metadata>(), Arg.Any<DateTime?>(), Arg.Any<CancellationToken>())
             .Returns(_ => FaultingCall<GetActiveContractsResponse>(fault));
         _completionService
+            .GetCompletions(Arg.Any<GetCompletionsRequest>(), Arg.Any<Metadata>(), Arg.Any<DateTime?>(), Arg.Any<CancellationToken>())
+            .Returns(_ => FaultingCall<CompletionStreamResponse>(fault));
+        _completionService
             .CompletionStream(Arg.Any<CompletionStreamRequest>(), Arg.Any<Metadata>(), Arg.Any<DateTime?>(), Arg.Any<CancellationToken>())
             .Returns(_ => FaultingCall<CompletionStreamResponse>(fault));
     }
@@ -94,6 +97,9 @@ public sealed class StreamFailureLogPrivacyTests : IDisposable
     private string TheWarning() =>
         _logs.Records.Should().ContainSingle(record => record.Level == LogLevel.Warning).Subject.Message;
 
+    private string TheDebugDetail() =>
+        _logs.Records.Should().ContainSingle(record => record.Level == LogLevel.Debug && record.Message.Contains(_detail, StringComparison.Ordinal)).Subject.Message;
+
     private static readonly ViewDescriptor<IFoo, FooView> FooViewDescriptor = new();
 
     [Fact]
@@ -107,13 +113,25 @@ public sealed class StreamFailureLogPrivacyTests : IDisposable
     }
 
     [Fact]
-    public async Task CompletionStreamAsync_logs_the_status_detail_when_party_and_contract_tags_are_opted_in()
+    public async Task CompletionStreamAsync_logs_the_status_detail_only_at_Debug_when_party_and_contract_tags_are_opted_in()
     {
         _options.EmitPartyAndContractSpanTags = true;
 
         await CollectAsync(Client().CompletionStreamAsync(ActAs, cancellationToken: TestContext.Current.CancellationToken));
 
-        TheWarning().Should().Be($"Completion stream failed: Grpc {{ StatusCode = Unavailable }} {_detail}");
+        TheWarning().Should().Be("Completion stream failed: Grpc { StatusCode = Unavailable } Unavailable");
+        TheDebugDetail().Should().Be($"Completion stream failure detail: Grpc {{ StatusCode = Unavailable }} {_detail}");
+    }
+
+    [Fact]
+    public async Task SubscribeAsync_logs_the_status_detail_only_at_Debug_when_party_and_contract_tags_are_opted_in()
+    {
+        _options.EmitPartyAndContractSpanTags = true;
+
+        await CollectAsync(Client().SubscribeAsync<FooBar>(ActAs, cancellationToken: TestContext.Current.CancellationToken));
+
+        TheWarning().Should().Be("Subscribe stream failed for FooBar: Grpc { StatusCode = Unavailable } Unavailable");
+        TheDebugDetail().Should().Be($"Subscribe stream failure detail for FooBar: Grpc {{ StatusCode = Unavailable }} {_detail}");
     }
 
     [Fact]
@@ -136,14 +154,15 @@ public sealed class StreamFailureLogPrivacyTests : IDisposable
     }
 
     [Fact]
-    public async Task SubscribeActiveAsync_logs_the_status_detail_when_party_and_contract_tags_are_opted_in()
+    public async Task SubscribeActiveAsync_logs_the_status_detail_only_at_Debug_when_party_and_contract_tags_are_opted_in()
     {
         _options.EmitPartyAndContractSpanTags = true;
 
         await CollectAsync(Client().SubscribeActiveAsync<FooBar>(
             ActAs, LedgerOffset.At(7L), cancellationToken: TestContext.Current.CancellationToken));
 
-        TheWarning().Should().Be($"Subscribe stream failed for FooBar: Grpc {{ StatusCode = Unavailable }} {_detail}");
+        TheWarning().Should().Be("Subscribe stream failed for FooBar: Grpc { StatusCode = Unavailable } Unavailable");
+        TheDebugDetail().Should().Be($"Subscribe stream failure detail for FooBar: Grpc {{ StatusCode = Unavailable }} {_detail}");
     }
 
     [Fact]
@@ -160,5 +179,38 @@ public sealed class StreamFailureLogPrivacyTests : IDisposable
         await CollectAsync(Client().SubscribeActiveAsync(FooViewDescriptor, ActAs, LedgerOffset.At(7L), cancellationToken: TestContext.Current.CancellationToken));
 
         TheWarning().Should().Be("Subscribe stream failed for IFoo: Grpc { StatusCode = Unavailable } Unavailable");
+    }
+
+    [Fact]
+    public async Task The_interface_SubscribeAsync_logs_the_status_detail_only_at_Debug_when_party_and_contract_tags_are_opted_in()
+    {
+        _options.EmitPartyAndContractSpanTags = true;
+
+        await CollectAsync(Client().SubscribeAsync(FooViewDescriptor, ActAs, cancellationToken: TestContext.Current.CancellationToken));
+
+        TheWarning().Should().Be("Subscribe stream failed for IFoo: Grpc { StatusCode = Unavailable } Unavailable");
+        TheDebugDetail().Should().Be($"Subscribe stream failure detail for IFoo: Grpc {{ StatusCode = Unavailable }} {_detail}");
+    }
+
+    [Fact]
+    public async Task The_interface_SubscribeActiveAsync_logs_the_status_detail_only_at_Debug_when_party_and_contract_tags_are_opted_in()
+    {
+        _options.EmitPartyAndContractSpanTags = true;
+
+        await CollectAsync(Client().SubscribeActiveAsync(FooViewDescriptor, ActAs, LedgerOffset.At(7L), cancellationToken: TestContext.Current.CancellationToken));
+
+        TheWarning().Should().Be("Subscribe stream failed for IFoo: Grpc { StatusCode = Unavailable } Unavailable");
+        TheDebugDetail().Should().Be($"Subscribe stream failure detail for IFoo: Grpc {{ StatusCode = Unavailable }} {_detail}");
+    }
+
+    [Fact]
+    public async Task GetCompletionsAsync_logs_the_status_detail_only_at_Debug_when_party_and_contract_tags_are_opted_in()
+    {
+        _options.EmitPartyAndContractSpanTags = true;
+
+        await CollectAsync(Client().GetCompletionsAsync([new Party("party::alice")], cancellationToken: TestContext.Current.CancellationToken));
+
+        TheWarning().Should().Be("Completion stream failed: Grpc { StatusCode = Unavailable } Unavailable");
+        TheDebugDetail().Should().Be($"Completion stream failure detail: Grpc {{ StatusCode = Unavailable }} {_detail}");
     }
 }

@@ -23,6 +23,7 @@ namespace CollectionOptionals;
 /// <summary>
 /// Generated from Daml template CollectionOptionals:Ledgerbook
 /// </summary>
+[global::Daml.Runtime.Data.DamlEntityAttribute(global::CollectionOptionals.DamlPackage.Id, "CollectionOptionals", "Ledgerbook")]
 public sealed partial record Ledgerbook(
     global::Daml.Runtime.Data.Party Owner,
     global::System.Collections.Generic.IReadOnlyList<long?> Entries
@@ -60,10 +61,10 @@ public sealed partial record Ledgerbook(
     }
 
     /// <summary>Gets the template identifier.</summary>
-    public static global::Daml.Runtime.Data.Identifier TemplateId { get; } = new("7764b4d970a119786e5c0c11f971d447e09a0ac75f2fe29162723ba6c7f6f002", "CollectionOptionals", "Ledgerbook");
+    public static global::Daml.Runtime.Data.Identifier TemplateId { get; } = new(global::CollectionOptionals.DamlPackage.Id, "CollectionOptionals", "Ledgerbook");
 
     /// <summary>Gets the package ID.</summary>
-    public static string PackageId => "7764b4d970a119786e5c0c11f971d447e09a0ac75f2fe29162723ba6c7f6f002";
+    public static string PackageId => global::CollectionOptionals.DamlPackage.Id;
 
     /// <summary>Gets the package name.</summary>
     public static string PackageName => "collectionoptionals";

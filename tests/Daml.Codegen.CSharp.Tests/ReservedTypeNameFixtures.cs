@@ -54,7 +54,6 @@ internal static class ReservedTypeNameFixtures
             Version = new Version(1, 0, 0),
             LfVersion = "2.1",
             Modules = modules,
-            DependencyReferences = [],
         };
 
     internal static DarModel DarOf(IReadOnlyList<DamlTemplate> templates, params DamlDataType[] dataTypes) =>

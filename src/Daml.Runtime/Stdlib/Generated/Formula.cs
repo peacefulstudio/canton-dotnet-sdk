@@ -18,6 +18,7 @@ namespace Daml.Runtime.Stdlib;
 /// Type parameters: a
 /// </summary>
 /// <typeparam name="TA">Type parameter a</typeparam>
+[global::Daml.Runtime.Data.DamlEntityAttribute("cae345b5500ef6f84645c816f88b9f7a85a9f3c71697984abdf6849f81e80324", "DA.Logic.Types", "Formula")]
 [global::System.Text.Json.Serialization.JsonConverter(typeof(global::Daml.Runtime.Serialization.DamlVariantJsonConverterFactory))]
 public abstract record Formula<TA> where TA : notnull
 {

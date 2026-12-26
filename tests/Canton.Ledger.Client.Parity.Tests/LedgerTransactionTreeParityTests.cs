@@ -46,7 +46,7 @@ public abstract class LedgerTransactionTreeParityTests
         var root = tree.RootEvents.Should().ContainSingle().Subject
             .Should().BeOfType<TreeEvent.Created>().Subject;
         root.ContractId.Should().NotBeNullOrWhiteSpace();
-        root.TemplateId.EntityName.Should().Be(Marker.TemplateId.EntityName);
+        root.TemplateId.EntityName.Should().Be("Marker");
         root.AcsDelta.Should().BeTrue("a plain create is part of the ACS delta");
         root.DescendantEvents().Should().BeEmpty();
     }

@@ -9,6 +9,17 @@ namespace Canton.Ledger.Grpc.Client;
 
 internal static class RpcCallEnding
 {
+    private const string OversizedMessageDetail = "Received message exceeds the maximum configured message size.";
+
+    internal static LedgerCallEnding.TooLarge? OversizedMessage(RpcException refusal, LedgerClientOptions options) =>
+        refusal.StatusCode is StatusCode.ResourceExhausted
+        && string.Equals(refusal.Status.Detail, OversizedMessageDetail, StringComparison.Ordinal)
+            ? new LedgerCallEnding.TooLarge(ResponseTooLarge.Message(
+                $"{nameof(LedgerClientOptions)}.{nameof(LedgerClientOptions.MaxMessageSize)}",
+                options.MaxMessageSize,
+                refusal))
+            : null;
+
     internal static LedgerCallEnding.Rejected Rejected(RpcException rejection, bool afterRetry = false) =>
         new(DamlErrorParser.Parse(rejection), rejection, afterRetry);
 
@@ -30,7 +41,7 @@ internal static class RpcCallEnding
 
     internal static LedgerCallEnding.Unreadable Undecodable(Exception decodeFailure)
     {
-        var inner = decodeFailure is MalformedResponseException or PreparedHashMismatchException
+        var inner = decodeFailure is MalformedResponseException or PreparedHashMismatchException or ResponseTooLargeException
             ? decodeFailure
             : MalformedResponse.WithDetail(decodeFailure.Message, decodeFailure);
         return new LedgerCallEnding.Unreadable(inner.Message, inner, UpdateId: null);

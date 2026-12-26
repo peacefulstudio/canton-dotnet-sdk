@@ -21,10 +21,11 @@ public sealed partial class FakeLedgerClient
         CancellationToken cancellationToken = default)
     {
         PerCallTimeoutRule.ThrowIfInvalid(timeout);
+        cancellationToken.ThrowIfCancellationRequested();
 
         ArgumentNullException.ThrowIfNull(submission);
         var sent = Recorded(submission, timeout);
-        return Answering(() => sent.CommandId!.Value);
+        return Answering(nameof(SubmitAsync), [submission, timeout], () => sent.CommandId!.Value);
     }
 
     /// <inheritdoc />
@@ -34,10 +35,11 @@ public sealed partial class FakeLedgerClient
         CancellationToken cancellationToken = default)
     {
         PerCallTimeoutRule.ThrowIfInvalid(timeout);
+        cancellationToken.ThrowIfCancellationRequested();
 
         ArgumentNullException.ThrowIfNull(submission);
         var sent = RecordedReassignment(submission, timeout);
-        return Answering(() => sent.CommandId!.Value);
+        return Answering(nameof(SubmitReassignmentAsync), [submission, timeout], () => sent.CommandId!.Value);
     }
 
     /// <inheritdoc />
@@ -48,10 +50,11 @@ public sealed partial class FakeLedgerClient
         where T : ITemplate, IDamlRecord<T>
     {
         PerCallTimeoutRule.ThrowIfInvalid(timeout);
+        cancellationToken.ThrowIfCancellationRequested();
 
         ArgumentNullException.ThrowIfNull(submission);
         var sent = RecordedReassignment(submission, timeout);
-        return AnsweringTry(() =>
+        return AnsweringTry(nameof(TrySubmitAndWaitForReassignmentAsync), [submission, timeout], () =>
             Staged<ExerciseOutcome<ContractStreamEvent<T>>>(
                 _canton.ReassignmentResults, typeof(T), "reassignment outcome", $"WithReassignmentResult<{typeof(T).Name}>")
                 .WithCommandId(SentCommandId(sent.CommandId)));
@@ -65,10 +68,11 @@ public sealed partial class FakeLedgerClient
         CancellationToken cancellationToken = default)
     {
         PerCallTimeoutRule.ThrowIfInvalid(timeout);
+        cancellationToken.ThrowIfCancellationRequested();
 
         ArgumentNullException.ThrowIfNull(submission);
         var sent = Recorded(submission.WithSubmitter(submitter), timeout);
-        return AnsweringTry(() =>
+        return AnsweringTry(nameof(TrySubmitAndWaitForTransactionTreeAsync), [submission, submitter, timeout], () =>
         {
             var staged = _canton.TransactionTreeOutcome ?? throw StagingMissing(
                 "transaction tree outcome",
@@ -93,8 +97,9 @@ public sealed partial class FakeLedgerClient
         CancellationToken cancellationToken = default)
     {
         PerCallTimeoutRule.ThrowIfInvalid(timeout);
+        cancellationToken.ThrowIfCancellationRequested();
 
-        return Answering(() => _canton.ConnectedSynchronizers ?? throw StagingMissing(
+        return Answering(nameof(GetConnectedSynchronizersAsync), [party, participantId, timeout], () => _canton.ConnectedSynchronizers ?? throw StagingMissing(
             "connected synchronizers", nameof(GetConnectedSynchronizersAsync), "WithConnectedSynchronizers"));
     }
 
@@ -104,8 +109,9 @@ public sealed partial class FakeLedgerClient
         CancellationToken cancellationToken = default)
     {
         PerCallTimeoutRule.ThrowIfInvalid(timeout);
+        cancellationToken.ThrowIfCancellationRequested();
 
-        return Answering(() => _canton.LedgerApiVersion ?? throw StagingMissing(
+        return Answering(nameof(GetLedgerApiVersionAsync), [timeout], () => _canton.LedgerApiVersion ?? throw StagingMissing(
             "Ledger API version", nameof(GetLedgerApiVersionAsync), "WithLedgerApiVersion"));
     }
 
@@ -117,9 +123,10 @@ public sealed partial class FakeLedgerClient
         CancellationToken cancellationToken = default)
     {
         PerCallTimeoutRule.ThrowIfInvalid(timeout);
+        cancellationToken.ThrowIfCancellationRequested();
 
         ArgumentOutOfRangeException.ThrowIfEqual(offset, LedgerOffset.Begin);
-        return Answering(() => _canton.UpdatesByOffset.TryGetValue(offset, out var result)
+        return Answering(nameof(GetUpdateByOffsetAsync), [offset, submitter, timeout], () => _canton.UpdatesByOffset.TryGetValue(offset, out var result)
             ? result
             : throw StagingMissing($"update at offset {offset.Value}", nameof(GetUpdateByOffsetAsync), "WithUpdateByOffset"));
     }
@@ -132,9 +139,10 @@ public sealed partial class FakeLedgerClient
         CancellationToken cancellationToken = default)
     {
         PerCallTimeoutRule.ThrowIfInvalid(timeout);
+        cancellationToken.ThrowIfCancellationRequested();
 
         ArgumentException.ThrowIfNullOrWhiteSpace(updateId);
-        return Answering(() => _canton.UpdatesById.TryGetValue(updateId, out var result)
+        return Answering(nameof(GetUpdateByIdAsync), [updateId, submitter, timeout], () => _canton.UpdatesById.TryGetValue(updateId, out var result)
             ? result
             : throw StagingMissing($"update with id '{updateId}'", nameof(GetUpdateByIdAsync), "WithUpdateById"));
     }
@@ -147,9 +155,10 @@ public sealed partial class FakeLedgerClient
         CancellationToken cancellationToken = default)
     {
         PerCallTimeoutRule.ThrowIfInvalid(timeout);
+        cancellationToken.ThrowIfCancellationRequested();
 
         ArgumentOutOfRangeException.ThrowIfEqual(offset, LedgerOffset.Begin);
-        return Answering(() => _canton.UpdateTreesByOffset.TryGetValue(offset, out var tree)
+        return Answering(nameof(GetUpdateTreeByOffsetAsync), [offset, submitter, timeout], () => _canton.UpdateTreesByOffset.TryGetValue(offset, out var tree)
             ? tree
             : throw StagingMissing(
                 $"transaction tree at offset {offset.Value}",
@@ -164,10 +173,11 @@ public sealed partial class FakeLedgerClient
         CancellationToken cancellationToken = default)
     {
         PerCallTimeoutRule.ThrowIfInvalid(timeout);
+        cancellationToken.ThrowIfCancellationRequested();
 
         ArgumentNullException.ThrowIfNull(submission);
         _trafficCostEstimates.Enqueue(new RecordedTrafficCostEstimate(submission, timeout));
-        return Answering(() => _canton.TrafficCostEstimate is { } staged
+        return Answering(nameof(EstimateTrafficCostAsync), [submission, timeout], () => _canton.TrafficCostEstimate is { } staged
             ? staged.Estimate
             : throw StagingMissing(
                 "traffic-cost estimate", nameof(EstimateTrafficCostAsync), "WithTrafficCostEstimate"));

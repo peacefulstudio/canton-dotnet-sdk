@@ -2,7 +2,7 @@
 
   <PropertyGroup>
     <PackageId>Daml.Ledger.Abstractions</PackageId>
-    <Description>Transport-agnostic abstractions for Daml ledger clients. Defines ILedgerClient, the contract any Daml ledger transport (gRPC Canton, HTTP REST, in-memory test fake) implements.</Description>
+    <Description>Transport-agnostic abstractions for Daml ledger clients. Defines ILedgerClient, the contract any Daml ledger transport (gRPC Canton, HTTP REST, in-memory test fake) implements. $(TrademarkNotice)</Description>
     <PackageTags>daml;canton;blockchain;smart-contracts;ledger;abstractions</PackageTags>
     <PackageReadmeFile>README.md</PackageReadmeFile>
   </PropertyGroup>

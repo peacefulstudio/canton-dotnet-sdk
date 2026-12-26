@@ -121,7 +121,7 @@ public class GeneratedConfigureHookTests
         using var client = new FakeLedgerClient();
 
         var act = async () => await RichTarget.TryRelabelAsync(client, RelabelArgument, Alice,
-            configure: submission => submission with { Commands = [] },
+            configure: submission => submission with { Commands = [.. submission.Commands, .. submission.Commands] },
             cancellationToken: TestContext.Current.CancellationToken);
 
         await act.Should().ThrowAsync<InvalidOperationException>();

@@ -13,6 +13,7 @@ namespace Splice.Ans;
 /// <summary>
 /// Generated from Daml record ExpectedEntryContext
 /// </summary>
+[global::Daml.Runtime.Data.DamlEntityAttribute(global::Splice.Ans.DamlPackage.Id, "Splice.Ans", "ExpectedEntryContext")]
 public sealed record ExpectedEntryContext(
     [property: global::Daml.Runtime.Data.DamlFieldAttribute("dso")] global::Daml.Runtime.Data.Party Dso,
     [property: global::Daml.Runtime.Data.DamlFieldAttribute("user")] global::Daml.Runtime.Data.Party User,

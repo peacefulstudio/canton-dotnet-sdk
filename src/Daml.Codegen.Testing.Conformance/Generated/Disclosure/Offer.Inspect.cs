@@ -14,6 +14,7 @@ public sealed partial record Offer
     /// <summary>
     /// Choice argument type for Inspect.
     /// </summary>
+    [global::Daml.Runtime.Data.DamlEntityAttribute(global::Daml.Codegen.Testing.Conformance.Disclosure.DamlPackage.Id, "Disclosure", "Inspect")]
     public sealed record Inspect(
         [property: global::Daml.Runtime.Data.DamlFieldAttribute("reader")] global::Daml.Runtime.Data.Party Reader
     ) : global::Daml.Runtime.Data.IDamlRecord<Inspect>

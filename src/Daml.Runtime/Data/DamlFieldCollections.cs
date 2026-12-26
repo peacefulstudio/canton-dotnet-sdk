@@ -78,7 +78,11 @@ public static class DamlFieldCollections
         return true;
     }
 
-    /// <summary>Compares two dictionaries key by key, independently of insertion order.</summary>
+    /// <summary>
+    /// Compares two dictionaries key by key, independently of insertion order. Each side's entries
+    /// are looked up in the other, so two dictionaries built on different key comparers compare
+    /// the same whichever is passed first.
+    /// </summary>
     /// <typeparam name="TKey">The key type.</typeparam>
     /// <typeparam name="TValue">The value type.</typeparam>
     /// <param name="left">The first dictionary, or <see langword="null"/>.</param>
@@ -97,10 +101,18 @@ public static class DamlFieldCollections
         {
             return false;
         }
+        return HoldsEveryEntryOf(left, right) && HoldsEveryEntryOf(right, left);
+    }
+
+    private static bool HoldsEveryEntryOf<TKey, TValue>(
+        IReadOnlyDictionary<TKey, TValue> entries,
+        IReadOnlyDictionary<TKey, TValue> candidate)
+        where TKey : notnull
+    {
         var comparer = DamlEqualityComparer<TValue>.Default;
-        foreach (var (key, value) in left)
+        foreach (var (key, value) in entries)
         {
-            if (!right.TryGetValue(key, out var otherValue) || !comparer.Equals(value, otherValue))
+            if (!candidate.TryGetValue(key, out var otherValue) || !comparer.Equals(value, otherValue))
             {
                 return false;
             }
@@ -144,7 +156,7 @@ public static class DamlFieldCollections
             var entryHash = new HashCode();
             entryHash.Add(key, DamlEqualityComparer<TKey>.Default);
             entryHash.Add(value, DamlEqualityComparer<TValue>.Default);
-            hash ^= entryHash.ToHashCode();
+            hash = UnorderedHash.Add(hash, entryHash.ToHashCode());
         }
         return hash;
     }

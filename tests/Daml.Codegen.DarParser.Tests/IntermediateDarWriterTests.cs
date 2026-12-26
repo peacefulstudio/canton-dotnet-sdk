@@ -40,7 +40,6 @@ public sealed class IntermediateDarWriterTests
             Version = new Version(1, 0, 0),
             LfVersion = "2.1",
             Modules = modules,
-            DependencyReferences = [],
         };
 
     private static DamlModule Module(
@@ -551,7 +550,6 @@ public sealed class IntermediateDarWriterTests
             Version = new Version(1, 2),
             LfVersion = "2.1",
             Modules = [],
-            DependencyReferences = [],
         };
         var model = new DarModel { MainPackage = package, Dependencies = [] };
 
@@ -571,7 +569,6 @@ public sealed class IntermediateDarWriterTests
             RawVersion = "3.3.0.20250502.13767.0",
             LfVersion = "2.1",
             Modules = [],
-            DependencyReferences = [],
         };
         var model = new DarModel { MainPackage = package, Dependencies = [] };
 

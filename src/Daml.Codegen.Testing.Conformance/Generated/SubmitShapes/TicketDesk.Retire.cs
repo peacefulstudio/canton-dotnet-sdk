@@ -15,6 +15,7 @@ public sealed partial record TicketDesk
     /// <summary>
     /// Choice argument type for Retire.
     /// </summary>
+    [global::Daml.Runtime.Data.DamlEntityAttribute(global::Daml.Codegen.Testing.Conformance.SubmitShapes.DamlPackage.Id, "SubmitShapes", "Retire")]
     public sealed record Retire(
         [property: global::Daml.Runtime.Data.DamlFieldAttribute("retiring")] global::Daml.Runtime.Contracts.ContractId<global::Daml.Codegen.Testing.Conformance.SubmitShapes.Ticket> Retiring
     ) : global::Daml.Runtime.Data.IDamlRecord<Retire>

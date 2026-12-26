@@ -121,7 +121,7 @@ internal sealed class RestRetryHandler : DelegatingHandler
         activity.SetTag(LedgerActivityTagNames.RetryDelayMs, attempt.RetryDelay.TotalMilliseconds);
         if (attempt.Exception is { } exception)
         {
-            activity.SetStatus(ActivityStatusCode.Error, exception.Message);
+            activity.SetStatus(ActivityStatusCode.Error, exception.GetType().Name);
             activity.SetTag(SemanticConventions.ErrorType, exception.GetType().FullName);
         }
     }

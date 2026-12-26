@@ -30,16 +30,17 @@ namespace CollectionOptionals;
 /// materialize as concrete <see cref="global::CollectionOptionals.TaggedView"/> values, whose record value equality
 /// applies once concretely typed.
 /// </remarks>
+[global::Daml.Runtime.Data.DamlEntityAttribute(global::CollectionOptionals.DamlPackage.Id, "CollectionOptionals", "Tagged")]
 public interface ITagged : global::Daml.Runtime.Contracts.IDamlInterface, global::Daml.Runtime.Contracts.IHasView<global::CollectionOptionals.TaggedView>, global::Daml.Runtime.Contracts.IHasChoices<ITagged>, global::Daml.Runtime.Contracts.IArchivable<ITagged>
 {
     /// <summary>Gets the interface identifier.</summary>
     static global::Daml.Runtime.Data.Identifier global::Daml.Runtime.Contracts.IDamlInterface.InterfaceId => InterfaceId;
 
     /// <summary>Gets the interface identifier.</summary>
-    public static new global::Daml.Runtime.Data.Identifier InterfaceId { get; } = new("7764b4d970a119786e5c0c11f971d447e09a0ac75f2fe29162723ba6c7f6f002", "CollectionOptionals", "Tagged");
+    public static new global::Daml.Runtime.Data.Identifier InterfaceId { get; } = new(global::CollectionOptionals.DamlPackage.Id, "CollectionOptionals", "Tagged");
 
     /// <summary>Gets the package ID.</summary>
-    static string global::Daml.Runtime.Contracts.IDamlInterface.PackageId => "7764b4d970a119786e5c0c11f971d447e09a0ac75f2fe29162723ba6c7f6f002";
+    static string global::Daml.Runtime.Contracts.IDamlInterface.PackageId => global::CollectionOptionals.DamlPackage.Id;
 
     /// <summary>Gets the package name.</summary>
     static string global::Daml.Runtime.Contracts.IDamlInterface.PackageName => "collectionoptionals";
@@ -48,7 +49,7 @@ public interface ITagged : global::Daml.Runtime.Contracts.IDamlInterface, global
     static global::System.Version global::Daml.Runtime.Contracts.IDamlInterface.PackageVersion => new(0, 0, 1);
 
     /// <summary>Gets the compile-time Daml type descriptor.</summary>
-    static global::Daml.Runtime.Contracts.DamlTypeDescriptor global::Daml.Runtime.IDamlType.DamlTypeId => new(new global::Daml.Runtime.Data.Identifier("7764b4d970a119786e5c0c11f971d447e09a0ac75f2fe29162723ba6c7f6f002", "CollectionOptionals", "Tagged"), global::Daml.Runtime.Contracts.DamlTypeKind.Interface, "collectionoptionals");
+    static global::Daml.Runtime.Contracts.DamlTypeDescriptor global::Daml.Runtime.IDamlType.DamlTypeId => new(new global::Daml.Runtime.Data.Identifier(global::CollectionOptionals.DamlPackage.Id, "CollectionOptionals", "Tagged"), global::Daml.Runtime.Contracts.DamlTypeKind.Interface, "collectionoptionals");
 
     /// <summary>Gets the pure type witness pairing this marker with its view record <see cref="global::CollectionOptionals.TaggedView"/>; passing it to a generic method infers both type parameters from one argument.</summary>
     public static global::Daml.Runtime.Contracts.ViewDescriptor<ITagged, global::CollectionOptionals.TaggedView> View { get; } = new();

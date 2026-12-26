@@ -34,7 +34,6 @@ public class RecordEmitterTests
                     Interfaces = [],
                 },
             ],
-            DependencyReferences = [],
         };
 
     private static CodeGenOptions Options(bool generateXmlDocs) =>
@@ -144,7 +143,6 @@ public class RecordEmitterTests
             Version = new Version(1, 0, 0),
             LfVersion = "2.1",
             Modules = [module],
-            DependencyReferences = [],
         };
         var resolution = RealResolution.Of(package, options);
         var context = resolution.Context;

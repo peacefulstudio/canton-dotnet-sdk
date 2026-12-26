@@ -13,6 +13,7 @@ namespace Splice.Api.Token.TransferInstructionV2;
 /// <summary>
 /// Generated from Daml record TransferInstructionResult_Output.TransferInstructionResult_Pending
 /// </summary>
+[global::Daml.Runtime.Data.DamlEntityAttribute(global::Splice.Api.Token.TransferInstructionV2.DamlPackage.Id, "Splice.Api.Token.TransferInstructionV2", "TransferInstructionResult_Output.TransferInstructionResult_Pending")]
 public sealed record TransferInstructionResult_Output_TransferInstructionResult_Pending(
     [property: global::Daml.Runtime.Data.DamlFieldAttribute("transferInstructionCid")] global::Daml.Runtime.Contracts.ContractId<global::Splice.Api.Token.TransferInstructionV2.ITransferInstruction> TransferInstructionCid
 ) : global::Daml.Runtime.Data.IDamlRecord<TransferInstructionResult_Output_TransferInstructionResult_Pending>

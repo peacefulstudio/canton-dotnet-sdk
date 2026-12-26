@@ -9,6 +9,8 @@ internal static class RuntimeTypeNames
     public const string DamlRecord = nameof(Daml.Runtime.Data.DamlRecord);
     public const string DamlField = nameof(Daml.Runtime.Data.DamlField);
     public const string DamlFieldAttribute = nameof(Daml.Runtime.Data.DamlFieldAttribute);
+    public const string DamlEntityAttribute = nameof(Daml.Runtime.Data.DamlEntityAttribute);
+    public const string DamlPackageAttribute = nameof(Daml.Runtime.Data.DamlPackageAttribute);
     public const string DamlFieldCollections = nameof(Daml.Runtime.Data.DamlFieldCollections);
     public const string DamlEqualityComparer = nameof(Daml.Runtime.Data.DamlEqualityComparer<>);
     public const string DamlValue = nameof(Daml.Runtime.Data.DamlValue);

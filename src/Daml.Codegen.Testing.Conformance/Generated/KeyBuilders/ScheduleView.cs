@@ -12,6 +12,7 @@ namespace Daml.Codegen.Testing.Conformance.KeyBuilders;
 /// <summary>
 /// Generated from Daml record ScheduleView
 /// </summary>
+[global::Daml.Runtime.Data.DamlEntityAttribute(global::Daml.Codegen.Testing.Conformance.KeyBuilders.DamlPackage.Id, "KeyBuilders", "ScheduleView")]
 public sealed record ScheduleView(
     [property: global::Daml.Runtime.Data.DamlFieldAttribute("issuer")] global::Daml.Runtime.Data.Party Issuer,
     [property: global::Daml.Runtime.Data.DamlFieldAttribute("reference")] string Reference

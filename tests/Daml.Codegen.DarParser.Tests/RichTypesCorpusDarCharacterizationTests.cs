@@ -45,43 +45,6 @@ public sealed class RichTypesCorpusDarCharacterizationTests
             .Definition.Should().BeOfType<DamlRecordDefinition>().Subject.Fields;
     }
 
-    private static IEnumerable<DamlType> DefinedTypes(DamlDataTypeDefinition definition) => definition switch
-    {
-        DamlRecordDefinition record => record.Fields.Select(field => field.Type),
-        DamlVariantDefinition variant => variant.Constructors.Select(c => c.ArgumentType).OfType<DamlType>(),
-        _ => []
-    };
-
-    private static IEnumerable<string> ImportedPackageIds(DamlType type) => type switch
-    {
-        DamlTypeRef reference when reference.PackageId.Length > 0 => [reference.PackageId],
-        DamlTypeApp application => application.Arguments.Prepend(application.Base).SelectMany(ImportedPackageIds),
-        DamlListType list => ImportedPackageIds(list.Element),
-        DamlOptionalType optional => ImportedPackageIds(optional.Value),
-        DamlTextMapType textMap => ImportedPackageIds(textMap.Value),
-        DamlGenMapType genMap => ImportedPackageIds(genMap.Key).Concat(ImportedPackageIds(genMap.Value)),
-        DamlContractIdType contractId => ImportedPackageIds(contractId.Payload),
-        _ => []
-    };
-
-    [Fact]
-    public async Task RichTypesCorpus_declares_every_imported_package_its_own_type_model_names()
-    {
-        var package = await LoadMainPackageAsync();
-
-        var namedByTheTypeModel = package.Modules
-            .SelectMany(module => module.DataTypes)
-            .SelectMany(dataType => DefinedTypes(dataType.Definition))
-            .SelectMany(ImportedPackageIds)
-            .Where(packageId => packageId != package.PackageId)
-            .ToHashSet();
-
-        namedByTheTypeModel.Should().NotBeEmpty(
-            "the corpus builds on the standard library, so its converted type model must name a foreign package");
-        namedByTheTypeModel.Should()
-            .BeSubsetOf(package.DependencyReferences.Select(reference => reference.PackageId));
-    }
-
     [Fact]
     public async Task RichTypesCorpus_is_pinned_to_the_daml_lf_version_its_build_options_request()
     {

@@ -2,7 +2,7 @@
 
   <PropertyGroup>
     <PackageId>Canton.Ledger.Rest</PackageId>
-    <Description>Raw Refit-generated surface over the Canton JSON Ledger API. Experimental (CANTONREST001); typically consumed through the supported adapter in Canton.Ledger.Rest.Client.</Description>
+    <Description>Raw Refit-generated surface over the Canton JSON Ledger API. Experimental (CANTONREST001); typically consumed through the supported adapter in Canton.Ledger.Rest.Client. $(TrademarkNotice)</Description>
     <PackageTags>canton;daml;ledger;rest;json;http;refit</PackageTags>
     <PackageReadmeFile>README.md</PackageReadmeFile>
     <!-- Refit's InterfaceStubGeneratorV3 analyzer (generator type Refit.Generator.InterfaceStubGeneratorV2)

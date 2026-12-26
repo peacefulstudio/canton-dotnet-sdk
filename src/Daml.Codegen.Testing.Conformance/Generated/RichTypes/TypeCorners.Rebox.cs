@@ -14,6 +14,7 @@ public sealed partial record TypeCorners
     /// <summary>
     /// Choice argument type for Rebox.
     /// </summary>
+    [global::Daml.Runtime.Data.DamlEntityAttribute(global::Daml.Codegen.Testing.Conformance.RichTypes.DamlPackage.Id, "RichTypes", "Rebox")]
     public sealed record Rebox(
         [property: global::Daml.Runtime.Data.DamlFieldAttribute("replacement")] global::Daml.Codegen.Testing.Conformance.RichTypes.Box<string> Replacement
     ) : global::Daml.Runtime.Data.IDamlRecord<Rebox>

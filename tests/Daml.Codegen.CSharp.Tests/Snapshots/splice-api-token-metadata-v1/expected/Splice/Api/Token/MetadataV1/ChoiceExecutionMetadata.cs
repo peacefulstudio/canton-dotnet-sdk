@@ -12,6 +12,7 @@ namespace Splice.Api.Token.MetadataV1;
 /// <summary>
 /// Generated from Daml record ChoiceExecutionMetadata
 /// </summary>
+[global::Daml.Runtime.Data.DamlEntityAttribute(global::Splice.Api.Token.MetadataV1.DamlPackage.Id, "Splice.Api.Token.MetadataV1", "ChoiceExecutionMetadata")]
 public sealed record ChoiceExecutionMetadata(
     [property: global::Daml.Runtime.Data.DamlFieldAttribute("meta")] global::Splice.Api.Token.MetadataV1.Metadata Meta
 ) : global::Daml.Runtime.Data.IDamlRecord<ChoiceExecutionMetadata>

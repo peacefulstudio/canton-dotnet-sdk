@@ -218,7 +218,7 @@ public class FakeLedgerClientThrowingCallFailureTests
     {
         var builder = FakeLedgerClient.Create();
 
-        var act = () => builder.WithThrowingCallFailure(null!);
+        var act = () => builder.WithThrowingCallFailure((Exception)null!);
 
         act.Should().Throw<ArgumentNullException>().WithParameterName("failure");
     }

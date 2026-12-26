@@ -60,7 +60,6 @@ public class EmittedTypeParameterFieldEqualityTests
             Version = new Version(1, 0, 0),
             LfVersion = "2.1",
             Modules = [module],
-            DependencyReferences = [],
         };
 
         var files = new CSharpCodeGenerator(new CodeGenOptions { EnableNullableReferenceTypes = true })

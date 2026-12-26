@@ -15,6 +15,7 @@ public sealed partial record AnsRules
     /// <summary>
     /// Choice argument type for AnsRules_CollectEntryRenewalPayment.
     /// </summary>
+    [global::Daml.Runtime.Data.DamlEntityAttribute(global::Splice.Ans.DamlPackage.Id, "Splice.Ans", "AnsRules_CollectEntryRenewalPayment")]
     public sealed record AnsRules_CollectEntryRenewalPayment(
         [property: global::Daml.Runtime.Data.DamlFieldAttribute("user")] global::Daml.Runtime.Data.Party User,
         [property: global::Daml.Runtime.Data.DamlFieldAttribute("entryContext")] global::Daml.Runtime.Contracts.ContractId<global::Splice.Ans.AnsEntryContext> EntryContext,

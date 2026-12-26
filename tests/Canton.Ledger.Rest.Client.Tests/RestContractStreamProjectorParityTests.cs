@@ -178,7 +178,7 @@ public sealed class RestContractStreamProjectorParityTests : ContractStreamProje
         {
             TransactionEventShape.Created =>
                 $$"""
-                {"CreatedEvent": {{CreatedEventJson(scenario.EntityName, eventOffset, scenario.OmitTemplateId, scenario.InterfaceView, scenario.OmitCreateArguments, scenario.OmitContractId)}}}
+                {"CreatedEvent": {{CreatedEventJson(scenario.EntityName, eventOffset, scenario.OmitTemplateId, scenario.InterfaceView, scenario.OmitCreateArguments, scenario.OmitContractId, scenario.TemplatePackageId, scenario.BlankComponent)}}}
                 """,
             TransactionEventShape.Archived =>
                 $$"""
@@ -187,8 +187,8 @@ public sealed class RestContractStreamProjectorParityTests : ContractStreamProje
                     {{OffsetField(eventOffset)}}
                     "nodeId": 0,
                     {{ContractIdField(scenario.OmitContractId)}}
-                    {{TemplateIdField(scenario.EntityName, scenario.OmitTemplateId)}}
-                    {{ImplementedInterfacesField(scenario.ImplementsSubscribedInterface)}}
+                    {{TemplateIdField(scenario.EntityName, scenario.OmitTemplateId, scenario.TemplatePackageId, scenario.BlankComponent)}}
+                    {{ImplementedInterfacesField(scenario.ImplementsSubscribedInterface, scenario.BlankComponent)}}
                     {{WitnessPartiesField}}
                   }
                 }
@@ -200,8 +200,9 @@ public sealed class RestContractStreamProjectorParityTests : ContractStreamProje
                     {{OffsetField(eventOffset)}}
                     "nodeId": 0,
                     {{ContractIdField(scenario.OmitContractId)}}
-                    {{TemplateIdField(scenario.EntityName, scenario.OmitTemplateId)}}
-                    {{ImplementedInterfacesField(scenario.ImplementsSubscribedInterface)}}
+                    {{TemplateIdField(scenario.EntityName, scenario.OmitTemplateId, scenario.TemplatePackageId, scenario.BlankComponent)}}
+                    {{ImplementedInterfacesField(scenario.ImplementsSubscribedInterface, scenario.BlankComponent)}}
+                    {{ExercisedInterfaceIdField(scenario.BlankComponent)}}
                     "choice": "{{TransactionEventScenario.ChoiceName}}",
                     "choiceArgument": "{{TransactionEventScenario.ChoiceArgumentValue}}",
                     "exerciseResult": "{{TransactionEventScenario.ExerciseResultValue}}",
@@ -258,7 +259,8 @@ public sealed class RestContractStreamProjectorParityTests : ContractStreamProje
                             scenario.OmitTemplateId,
                             scenario.InterfaceView,
                             scenario.OmitCreateArguments,
-                            scenario.OmitContractId))}}
+                            scenario.OmitContractId,
+                            blank: scenario.BlankComponent))}}
                   }
                 }
                 """,
@@ -276,7 +278,7 @@ public sealed class RestContractStreamProjectorParityTests : ContractStreamProje
               {{OptionalField("source", scenario.Source)}}
               {{OptionalField("target", scenario.Target)}}
               {{ContractIdField(scenario.OmitContractId)}}
-              {{TemplateIdField(scenario.EntityName, scenario.OmitTemplateId)}}
+              {{TemplateIdField(scenario.EntityName, scenario.OmitTemplateId, blank: scenario.BlankComponent)}}
               "reassignmentId": "{{ReassignmentEventScenario.ReassignmentId}}",
               "reassignmentCounter": "{{scenario.ReassignmentCounterOnWire.ToString(CultureInfo.InvariantCulture)}}",
               {{OffsetField(offset)}}
@@ -292,17 +294,19 @@ public sealed class RestContractStreamProjectorParityTests : ContractStreamProje
         bool omitTemplateId,
         InterfaceViewRendering interfaceView = InterfaceViewRendering.None,
         bool omitCreateArguments = false,
-        bool omitContractId = false) =>
+        bool omitContractId = false,
+        string templatePackageId = ActiveContractScenario.DefaultTemplatePackageId,
+        BlankIdentifierComponent blank = BlankIdentifierComponent.None) =>
         $$"""
         {
           {{OffsetField(offset)}}
           "nodeId": 0,
           {{ContractIdField(omitContractId)}}
-          {{TemplateIdField(entityName, omitTemplateId)}}
+          {{TemplateIdField(entityName, omitTemplateId, templatePackageId, blank)}}
           {{(omitCreateArguments ? string.Empty : $"\"createArgument\": {PayloadRecordJson(ActiveContractScenario.CreateArgumentValue)},")}}
           "contractKey": "{{ActiveContractScenario.ContractKeyParty}}",
           "contractKeyHash": "{{ActiveContractScenario.ContractKeyHashBase64}}",
-          {{InterfaceViewsField(interfaceView)}}
+          {{InterfaceViewsField(interfaceView, blank)}}
           {{WitnessPartiesField}}
         }
         """;
@@ -310,20 +314,36 @@ public sealed class RestContractStreamProjectorParityTests : ContractStreamProje
     private static string WitnessPartiesField =>
         $"\"witnessParties\": [\"{ActiveContractScenario.FirstWitnessParty}\", \"{ActiveContractScenario.SecondWitnessParty}\"]";
 
-    private static string ImplementedInterfacesField(bool implementsSubscribedInterface) =>
-        implementsSubscribedInterface ? $"\"implementedInterfaces\": [{SubscribedInterfaceIdJson}]," : string.Empty;
+    private static string ImplementedInterfacesField(bool implementsSubscribedInterface, BlankIdentifierComponent blank) =>
+        implementsSubscribedInterface
+            ? $"\"implementedInterfaces\": [{InterfaceIdJson(blank.Render(BlankIdentifierComponent.ImplementedInterfacePackageId, ActiveContractScenario.InterfacePackageId))}],"
+            : string.Empty;
 
-    private static string TemplateIdField(string entityName, bool omitTemplateId) =>
+    private static string ExercisedInterfaceIdField(BlankIdentifierComponent blank) =>
+        blank == BlankIdentifierComponent.ExercisedInterfacePackageId
+            ? $"\"interfaceId\": {InterfaceIdJson(BlankIdentifierComponentRendering.Blank)},"
+            : string.Empty;
+
+    private static string TemplateIdField(
+        string entityName,
+        bool omitTemplateId,
+        string packageId = ActiveContractScenario.DefaultTemplatePackageId,
+        BlankIdentifierComponent blank = BlankIdentifierComponent.None) =>
         omitTemplateId
             ? string.Empty
             : $$"""
               "packageName": "{{ActiveContractScenario.PackageName}}",
-              "templateId": {
-                "packageId": "tmpl-pkg",
-                "moduleName": "{{ActiveContractScenario.ModuleName}}",
-                "entityName": "{{entityName}}"
-              },
+              "templateId": {{TemplateIdJson(entityName, packageId, blank)}},
               """;
+
+    private static string TemplateIdJson(string entityName, string packageId, BlankIdentifierComponent blank) =>
+        $$"""
+        {
+          "packageId": "{{blank.Render(BlankIdentifierComponent.TemplatePackageId, packageId)}}",
+          "moduleName": "{{blank.Render(BlankIdentifierComponent.TemplateModuleName, ActiveContractScenario.ModuleName)}}",
+          "entityName": "{{blank.Render(BlankIdentifierComponent.TemplateEntityName, entityName)}}"
+        }
+        """;
 
     private string OffsetField(long? offset, bool malformed = false) =>
         malformed ? "\"offset\": \"-1\","
@@ -371,6 +391,7 @@ public sealed class RestContractStreamProjectorParityTests : ContractStreamProje
                         {{OptionalField("source", scenario.Synchronizer)}}
                         "target": "{{ActiveContractScenario.CounterpartSynchronizerId}}",
                         {{OffsetField(scenario.OmitUnassignedEventOffset ? null : ActiveContractScenario.UnassignedOffset, scenario.MalformedUnassignedEventOffset)}}
+                        {{UnassignedTemplateIdField(scenario)}}
                         "reassignmentId": "{{ActiveContractScenario.ReassignmentId}}",
                         "reassignmentCounter": "{{scenario.UnassignedReassignmentCounterOnWire.ToString(CultureInfo.InvariantCulture)}}"
                       }
@@ -397,6 +418,11 @@ public sealed class RestContractStreamProjectorParityTests : ContractStreamProje
         };
     }
 
+    private static string UnassignedTemplateIdField(ActiveContractScenario scenario) =>
+        scenario.BlankComponent == BlankIdentifierComponent.UnassignedTemplatePackageId
+            ? $"\"templateId\": {TemplateIdJson(scenario.EntityName, BlankIdentifierComponentRendering.Blank, BlankIdentifierComponent.None)},"
+            : string.Empty;
+
     private static string ContractIdField(bool omit) =>
         OptionalField("contractId", omit ? null : ActiveContractScenario.ContractId);
 
@@ -410,27 +436,27 @@ public sealed class RestContractStreamProjectorParityTests : ContractStreamProje
           "nodeId": 0,
           "contractId": "{{ActiveContractScenario.ContractId}}",
           "packageName": "{{ActiveContractScenario.PackageName}}",
-          "templateId": {
-            "packageId": "tmpl-pkg",
-            "moduleName": "{{ActiveContractScenario.ModuleName}}",
-            "entityName": "{{scenario.EntityName}}"
-          },
+          "templateId": {{TemplateIdJson(scenario.EntityName, scenario.TemplatePackageId, scenario.BlankComponent)}},
           "createArgument": {{PayloadRecordJson(ActiveContractScenario.CreateArgumentValue)}},
-          {{InterfaceViewsField(scenario.InterfaceView)}}
+          {{(scenario.IncludeContractKey ? $"\"contractKey\": \"{ActiveContractScenario.ContractKeyParty}\", \"contractKeyHash\": \"{ActiveContractScenario.ContractKeyHashBase64}\"," : string.Empty)}}
+          {{InterfaceViewsField(scenario.InterfaceView, scenario.BlankComponent)}}
           "witnessParties": []
         }
         """;
 
-    private static string InterfaceViewsField(InterfaceViewRendering rendering) =>
-        InterfaceViewJson(rendering) is { } view ? $"\"interfaceViews\": [{view}]," : string.Empty;
+    private static string InterfaceViewsField(
+        InterfaceViewRendering rendering, BlankIdentifierComponent blank = BlankIdentifierComponent.None) =>
+        InterfaceViewJson(rendering, InterfaceIdJson(blank.Render(BlankIdentifierComponent.InterfaceViewPackageId, ActiveContractScenario.InterfacePackageId))) is { } view
+            ? $"\"interfaceViews\": [{view}],"
+            : string.Empty;
 
-    private static string? InterfaceViewJson(InterfaceViewRendering rendering) => rendering switch
+    private static string? InterfaceViewJson(InterfaceViewRendering rendering, string interfaceIdJson) => rendering switch
     {
         InterfaceViewRendering.None => null,
         InterfaceViewRendering.Computed =>
             $$"""
             {
-              "interfaceId": {{SubscribedInterfaceIdJson}},
+              "interfaceId": {{interfaceIdJson}},
               "viewStatus": {{ViewStatusJson(ActiveContractScenario.ComputedViewStatusCode)}},
               "viewValue": {{PayloadRecordJson(ActiveContractScenario.InterfaceViewValue)}}
             }
@@ -438,24 +464,24 @@ public sealed class RestContractStreamProjectorParityTests : ContractStreamProje
         InterfaceViewRendering.ComputationFailed =>
             $$"""
             {
-              "interfaceId": {{SubscribedInterfaceIdJson}},
+              "interfaceId": {{interfaceIdJson}},
               "viewStatus": {{ViewStatusJson(ActiveContractScenario.FailedViewStatusCode)}}
             }
             """,
         InterfaceViewRendering.ValueOmitted =>
             $$"""
             {
-              "interfaceId": {{SubscribedInterfaceIdJson}},
+              "interfaceId": {{interfaceIdJson}},
               "viewStatus": {{ViewStatusJson(ActiveContractScenario.ComputedViewStatusCode)}}
             }
             """,
         _ => throw new ArgumentOutOfRangeException(nameof(rendering)),
     };
 
-    private static string SubscribedInterfaceIdJson =>
+    private static string InterfaceIdJson(string packageId) =>
         $$"""
         {
-          "packageId": "{{ActiveContractScenario.InterfacePackageId}}",
+          "packageId": "{{packageId}}",
           "moduleName": "{{ActiveContractScenario.InterfaceModuleName}}",
           "entityName": "{{ActiveContractScenario.InterfaceEntityName}}"
         }

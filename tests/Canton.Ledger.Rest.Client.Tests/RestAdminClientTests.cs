@@ -184,8 +184,13 @@ public sealed class RestAdminClientTests : IDisposable
 
         var act = () => client.ListKnownPartiesAsync(TestContext.Current.CancellationToken);
 
-        (await act.Should().ThrowAsync<InvalidOperationException>()).WithMessage(
-            "ListKnownParties pagination is not progressing: the server returned the page token 'stuck' that was already used earlier in this call.");
+        var thrown = (await act.Should().ThrowAsync<LedgerOperationException>()).Which;
+        thrown.Status.Should().BeOfType<TransportStatus.UndecodableBody>();
+        thrown.CommitState.Should().Be(CommitState.NotCommitted);
+        thrown.InnerException.Should().BeOfType<MalformedResponseException>();
+        thrown.InnerException!.Message.Should().Be(
+            "Malformed response from ledger: ListKnownParties pagination is not progressing: the server returned "
+            + "a page token of 5 characters that was already used earlier in this call.");
         transport.Requests.Should().HaveCount(2);
     }
 

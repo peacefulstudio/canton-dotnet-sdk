@@ -251,8 +251,8 @@ public partial class PackageNameTableTests
                 interfaces: [Interface("Factory")]),
             Module("Beta", dataTypes: [Record("Person")])));
 
-        table.TopLevelTypeNames("Alpha").Should().BeEquivalentTo(["ToRecord_", "Account", "IFactory", "PackageRegistration_pkg_u002did"]);
-        table.TopLevelTypeNames("Beta").Should().BeEquivalentTo(["Person"]);
+        table.TopLevelTypeNames("Alpha").Should().BeEquivalentTo(["ToRecord_", "Account", "IFactory", "PackageRegistration_pkg_u002did", "DamlPackage"]);
+        table.TopLevelTypeNames("Beta").Should().BeEquivalentTo(["Person", "DamlPackage"]);
     }
 
     [Fact]

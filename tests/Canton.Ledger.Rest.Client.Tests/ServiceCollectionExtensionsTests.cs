@@ -595,6 +595,29 @@ public class ServiceCollectionExtensionsTests
     }
 
     [Fact]
+    public void AddRestLedgerClient_passes_startup_validation_when_ledger_tls_is_configured_and_auth_tls_uses_operating_system_trust()
+    {
+        var services = new ServiceCollection();
+        services.AddCantonAuth(options =>
+        {
+            options.ClientId = "client";
+            options.ClientSecret = "secret";
+            options.Domain = "https://auth.example.com";
+            options.Tls = new TlsOptions { UseOperatingSystemTrust = true };
+        });
+        services.AddRestLedgerClient(options =>
+        {
+            options.HttpAddress = "https://ledger.example:7575";
+            options.Tls = new TlsOptions { CertificateAuthorityBundlePemPath = "private-ca.pem" };
+        });
+        using var provider = services.BuildServiceProvider();
+
+        var act = () => provider.GetRequiredService<IOptions<RestLedgerClientOptions>>().Value;
+
+        act.Should().NotThrow();
+    }
+
+    [Fact]
     public void AddRestLedgerClient_reports_the_exact_auth_tls_mismatch_message()
     {
         var services = new ServiceCollection();
@@ -614,7 +637,7 @@ public class ServiceCollectionExtensionsTests
         var act = () => provider.GetRequiredService<IOptions<RestLedgerClientOptions>>().Value;
 
         act.Should().Throw<OptionsValidationException>()
-            .Which.Failures.Should().Contain("RestLedgerClientOptions.Tls is configured while client-credentials authentication uses an unconfigured ClientCredentialsOptions.Tls. Configure TLS separately for the token endpoint.");
+            .Which.Failures.Should().Contain("RestLedgerClientOptions.Tls is configured while client-credentials authentication uses an unconfigured ClientCredentialsOptions.Tls. Configure TLS separately for the token endpoint, or set ClientCredentialsOptions.Tls.UseOperatingSystemTrust when the token endpoint presents a certificate the operating system trusts.");
     }
 
     [Fact]

@@ -166,51 +166,59 @@ public class TryReserveAsyncTests
     }
 
     [Fact]
-    public async Task TryReserveAsync_throws_when_only_another_desk_exercised_Reserve()
+    public async Task TryReserveAsync_returns_CommittedUndecodable_when_only_another_desk_exercised_Reserve()
     {
         using var client = ClientCommitting(
             [TicketCreated("visible-ticket")],
             ReserveExercised("other-desk-cid", new DamlContractId("other-ticket")));
 
-        var act = () => Desk.TryReserveAsync(client, new TicketDesk.Reserve(), Patron,
+        var outcome = await Desk.TryReserveAsync(client, new TicketDesk.Reserve(), Patron,
             cancellationToken: TestContext.Current.CancellationToken);
 
-        (await act.Should().ThrowAsync<InvalidOperationException>()).WithMessage(NoReserveExerciseMessage);
+        var undecodable = outcome.Should().BeOfType<ExerciseOutcome<ContractId<Ticket>>.CommittedUndecodable>().Subject;
+        undecodable.UpdateId.Should().Be("upd-reserve");
+        undecodable.Message.Should().Be(NoReserveExerciseMessage);
     }
 
     [Fact]
-    public async Task TryReserveAsync_throws_when_only_another_choice_was_exercised_on_the_same_desk()
+    public async Task TryReserveAsync_returns_CommittedUndecodable_when_only_another_choice_was_exercised_on_the_same_desk()
     {
         using var client = ClientCommitting(
             [TicketCreated("visible-ticket")],
             DeskExercised("desk-cid", "Issue", new DamlContractId("issued-ticket")));
 
-        var act = () => Desk.TryReserveAsync(client, new TicketDesk.Reserve(), Patron,
+        var outcome = await Desk.TryReserveAsync(client, new TicketDesk.Reserve(), Patron,
             cancellationToken: TestContext.Current.CancellationToken);
 
-        (await act.Should().ThrowAsync<InvalidOperationException>()).WithMessage(NoReserveExerciseMessage);
+        var undecodable = outcome.Should().BeOfType<ExerciseOutcome<ContractId<Ticket>>.CommittedUndecodable>().Subject;
+        undecodable.UpdateId.Should().Be("upd-reserve");
+        undecodable.Message.Should().Be(NoReserveExerciseMessage);
     }
 
     [Fact]
-    public async Task TryReserveAsync_throws_when_no_exercise_is_recorded_even_though_a_ticket_was_created()
+    public async Task TryReserveAsync_returns_CommittedUndecodable_when_no_exercise_is_recorded_even_though_a_ticket_was_created()
     {
         using var client = ClientCommitting([TicketCreated("visible-ticket")]);
 
-        var act = () => Desk.TryReserveAsync(client, new TicketDesk.Reserve(), Patron,
+        var outcome = await Desk.TryReserveAsync(client, new TicketDesk.Reserve(), Patron,
             cancellationToken: TestContext.Current.CancellationToken);
 
-        (await act.Should().ThrowAsync<InvalidOperationException>()).WithMessage(NoReserveExerciseMessage);
+        var undecodable = outcome.Should().BeOfType<ExerciseOutcome<ContractId<Ticket>>.CommittedUndecodable>().Subject;
+        undecodable.UpdateId.Should().Be("upd-reserve");
+        undecodable.Message.Should().Be(NoReserveExerciseMessage);
     }
 
     [Fact]
-    public async Task TryReserveAsync_throws_when_neither_an_exercise_nor_a_ticket_is_recorded()
+    public async Task TryReserveAsync_returns_CommittedUndecodable_when_neither_an_exercise_nor_a_ticket_is_recorded()
     {
         using var client = ClientCommitting([]);
 
-        var act = () => Desk.TryReserveAsync(client, new TicketDesk.Reserve(), Patron,
+        var outcome = await Desk.TryReserveAsync(client, new TicketDesk.Reserve(), Patron,
             cancellationToken: TestContext.Current.CancellationToken);
 
-        (await act.Should().ThrowAsync<InvalidOperationException>()).WithMessage(NoReserveExerciseMessage);
+        var undecodable = outcome.Should().BeOfType<ExerciseOutcome<ContractId<Ticket>>.CommittedUndecodable>().Subject;
+        undecodable.UpdateId.Should().Be("upd-reserve");
+        undecodable.Message.Should().Be(NoReserveExerciseMessage);
     }
 
     [Fact]

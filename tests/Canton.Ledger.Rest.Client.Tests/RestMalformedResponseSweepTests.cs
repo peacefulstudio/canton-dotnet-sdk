@@ -5,7 +5,9 @@ using System.Net;
 using System.Runtime.CompilerServices;
 using System.Text.Json;
 using AwesomeAssertions;
+using Canton.Ledger.Abstractions;
 using Canton.Ledger.Testing.Helpers;
+using Daml.Ledger.Abstractions;
 using Daml.Runtime.Contracts;
 using Daml.Runtime.Outcomes;
 using Daml.Runtime.Data;
@@ -49,7 +51,9 @@ public sealed class RestMalformedResponseSweepTests : MalformedResponseSweepTest
         new Dictionary<(string EntryPoint, MalformedField Field), string>();
 
     protected override string? NotExpressibleOnTheWire(string entryPoint, MalformedField field) =>
-        field is not MalformedField.BodyUnreadable ? null : entryPoint switch
+        (entryPoint, field) is ("ListKnownPackagesAsync(1)", MalformedField.PackageIdBlank)
+            ? "the participant serves no route for this member over the JSON Ledger API, so the client raises NotSupportedException before any request"
+            : field is not MalformedField.BodyUnreadable ? null : entryPoint switch
         {
             "DeleteUserAsync(3)" or "UpdateUserIdentityProviderIdAsync(4)" or "DeleteIdentityProviderConfigAsync(2)"
                 or "UploadDarAsync(3)" or "UploadDarAsync(4)" =>
@@ -94,6 +98,22 @@ public sealed class RestMalformedResponseSweepTests : MalformedResponseSweepTest
             response, "offset 42", _ => throw decodeFailure))!;
     }
 
+    [Theory]
+    [InlineData("GetUpdatesPageAsync(8)", MalformedField.PageTokenWhitespace, "value")]
+    [InlineData("GetActiveContractsPageAsync(7)", MalformedField.PageTokenWhitespace, "value")]
+    [InlineData("GetPreferredPackagesAsync(5)", MalformedField.SynchronizerIdWhitespace, "id")]
+    public async Task A_whitespace_value_the_constructor_refuses_is_carried_as_a_MalformedResponseException_over_the_refusal(
+        string entryPoint, MalformedField field, string refusedParameter)
+    {
+        var act = () => InvokeAgainstMalformed(entryPoint, field);
+
+        var thrown = (await act.Should().ThrowAsync<LedgerOperationException>()).Which;
+
+        var malformed = thrown.InnerException.Should().BeOfType<MalformedResponseException>().Subject;
+        malformed.InnerException.Should().BeOfType<ArgumentException>()
+            .Which.ParamName.Should().Be(refusedParameter);
+    }
+
     [Fact]
     public async Task A_create_argument_reader_that_raises_something_other_than_a_decode_failure_is_reported_as_CommittedUndecodable()
     {
@@ -134,6 +154,15 @@ public sealed class RestMalformedResponseSweepTests : MalformedResponseSweepTest
             """{"partyDetails":[{"party":"","isLocal":true}],"nextPageToken":""}""",
         ("ListUsersAsync(1)", MalformedField.PrimaryPartyWhitespace) =>
             """{"users":[{"id":"u","primaryParty":" "}],"nextPageToken":""}""",
+        ("ListUsersAsync(1)", MalformedField.UserIdBlank) =>
+            """{"users":[{"id":" "}],"nextPageToken":""}""",
+        ("ListPackagesAsync(1)", MalformedField.PackageIdBlank) => """{"packageIds":[" "]}""",
+        ("UpdateVettedPackagesAsync(6)", MalformedField.TopologySerialNegative) =>
+            """{"pastVettedPackages": {"packages": [], "participantId": "pa", "synchronizerId": "s::1", "topologySerial": -1}}""",
+        ("ListVettedPackagesAsync(2)", MalformedField.PackageIdBlank) =>
+            """{"vettedPackages":[{"packages":[{"packageId":" ","packageName":"n","packageVersion":"1"}],"participantId":"x","synchronizerId":"s::1"}],"nextPageToken":""}""",
+        ("UpdateVettedPackagesAsync(6)", MalformedField.PackageIdBlank) =>
+            """{"pastVettedPackages": {"packages": [{"packageId":" ","packageName":"n","packageVersion":"1"}], "participantId": "pa", "synchronizerId": "s::1", "topologySerial": 1}}""",
         ("ListVettedPackagesAsync(2)", MalformedField.SynchronizerIdEmpty) =>
             """{"vettedPackages":[{"packages":[{"packageId":"p","packageName":"n","packageVersion":"1"}],"participantId":"x","synchronizerId":""}],"nextPageToken":""}""",
 
@@ -168,6 +197,10 @@ public sealed class RestMalformedResponseSweepTests : MalformedResponseSweepTest
             ArchivedEvent(contractId: string.Empty, offset: "50"),
         ("GetEventsByContractIdAsync(4)", MalformedField.ArchivedOffsetNegative) =>
             ArchivedEvent(contractId: "00abc", offset: "-1"),
+        ("GetEventsByContractIdAsync(4)", MalformedField.ArchivedTemplatePackageIdBlank or MalformedField.ArchivedImplementedInterfacePackageIdBlank) =>
+            $$$"""{"archived": {"archivedEvent": {{{ArchivedEventMalformedIn(field)}}}, "synchronizerId": "sync::a"}}""",
+        ("GetDisclosureAsync(4)", MalformedField.TemplatePackageIdBlank or MalformedField.InterfaceViewPackageIdBlank) =>
+            $$$"""{"created": {"createdEvent": {{{CreatedEventMalformedIn(field, createdEventBlob: "CgsM")}}}, "synchronizerId": "sync::a"}}""",
         ("GetEventsByContractIdAsync(4)", _) =>
             $$$"""{"created": {"createdEvent": {{{CreatedEventMalformedIn(field)}}}, "synchronizerId": "sync::a"}}""",
 
@@ -181,6 +214,12 @@ public sealed class RestMalformedResponseSweepTests : MalformedResponseSweepTest
             PreparedWithCostEstimation("""{"totalTrafficCostEstimation": "9223372036854775808"}"""),
 
         ("GetPreferredPackagesAsync(5)", MalformedField.SynchronizerIdMissing) => """{"packageReferences": []}""",
+        ("GetPreferredPackagesAsync(5)", MalformedField.SynchronizerIdWhitespace) =>
+            """{"packageReferences": [], "synchronizerId": "  "}""",
+        ("GetUpdatesPageAsync(8)", MalformedField.PageTokenWhitespace) =>
+            """{"updates": [], "lowestPageOffsetExclusive": "20", "highestPageOffsetInclusive": "21", "nextPageToken": " "}""",
+        ("GetActiveContractsPageAsync(7)", MalformedField.PageTokenWhitespace) =>
+            """{"activeContracts": [], "activeAtOffset": "5", "nextPageToken": " "}""",
 
         _ => throw new NotSupportedException($"No REST body is built for {entryPoint} with {field}."),
     };
@@ -193,22 +232,28 @@ public sealed class RestMalformedResponseSweepTests : MalformedResponseSweepTest
             : "42";
         var events = field switch
         {
-            MalformedField.ActingPartyEmpty => """
-              [{"ExercisedEvent": {
-                "nodeId": 0, "contractId": "00aa",
-                "packageName": "pkg-name",
-                "templateId": {"packageId": "pkg", "moduleName": "Module", "entityName": "SweepTemplate"},
-                "choice": "Accept", "choiceArgument": {}, "exerciseResult": {},
-                "actingParties": [""], "lastDescendantNodeId": 0}}]
-              """,
-            MalformedField.ChoiceBlank => """
-              [{"ExercisedEvent": {
-                "nodeId": 0, "contractId": "00aa",
-                "packageName": "pkg-name",
-                "templateId": {"packageId": "pkg", "moduleName": "Module", "entityName": "SweepTemplate"},
-                "choice": " ", "choiceArgument": {}, "exerciseResult": {},
-                "actingParties": ["party::alice"], "lastDescendantNodeId": 0}}]
-              """,
+            MalformedField.ActingPartyEmpty => ExercisedEvent(choice: "Accept", actingParty: "", nodeId: 0, lastDescendantNodeId: 0),
+            MalformedField.ChoiceBlank => ExercisedEvent(choice: " ", actingParty: "party::alice", nodeId: 0, lastDescendantNodeId: 0),
+            MalformedField.ExercisedNodeIdNegative =>
+                ExercisedEvent(choice: "Accept", actingParty: "party::alice", nodeId: -1, lastDescendantNodeId: 0),
+            MalformedField.LastDescendantNodeIdNegative =>
+                ExercisedEvent(choice: "Accept", actingParty: "party::alice", nodeId: 0, lastDescendantNodeId: -1),
+            MalformedField.TemplatePackageIdBlank => CreatedEventInTransaction(templatePackageId: " ", nodeId: 0),
+            MalformedField.NodeIdNegative => CreatedEventInTransaction(templatePackageId: "pkg", nodeId: -1),
+            MalformedField.InterfaceViewPackageIdBlank =>
+                CreatedEventInTransaction(templatePackageId: "pkg", nodeId: 0, interfaceViews: BlankInterfaceViewsField),
+            MalformedField.ArchivedTemplatePackageIdBlank or MalformedField.ArchivedImplementedInterfacePackageIdBlank =>
+                $$"""[{"ArchivedEvent": {{ArchivedEventMalformedIn(field)}}}]""",
+            MalformedField.ExercisedTemplatePackageIdBlank =>
+                ExercisedEvent(choice: "Accept", actingParty: "party::alice", nodeId: 0, lastDescendantNodeId: 0, templatePackageId: " "),
+            MalformedField.ExercisedInterfacePackageIdBlank =>
+                ExercisedEvent(
+                    choice: "Accept", actingParty: "party::alice", nodeId: 0, lastDescendantNodeId: 0,
+                    interfaces: $"\"interfaceId\": {BlankSweepInterfaceJson},"),
+            MalformedField.ExercisedImplementedInterfacePackageIdBlank =>
+                ExercisedEvent(
+                    choice: "Accept", actingParty: "party::alice", nodeId: 0, lastDescendantNodeId: 0,
+                    interfaces: $"\"implementedInterfaces\": [{BlankSweepInterfaceJson}],"),
             _ => "[]",
         };
 
@@ -217,7 +262,45 @@ public sealed class RestMalformedResponseSweepTests : MalformedResponseSweepTest
             """;
     }
 
-    private static string CreatedEventMalformedIn(MalformedField field)
+    private const string BlankSweepInterfaceJson =
+        """{"packageId": " ", "moduleName": "Module", "entityName": "SweepInterface"}""";
+
+    private const string BlankInterfaceViewsField =
+        """ "interfaceViews": [{"interfaceId": {"packageId": " ", "moduleName": "Module", "entityName": "SweepInterface"}, "viewStatus": {"code": 0, "message": ""}, "viewValue": {}}],""";
+
+    private static string ArchivedEventMalformedIn(MalformedField field) =>
+        $$$"""
+        {"offset": "50", "nodeId": 1, "contractId": "00abc",
+            "packageName": "pkg-name",
+            "templateId": {"packageId": "{{{(field == MalformedField.ArchivedTemplatePackageIdBlank ? " " : "pkg")}}}", "moduleName": "Module", "entityName": "SweepTemplate"},
+            {{{(field == MalformedField.ArchivedImplementedInterfacePackageIdBlank ? $"\"implementedInterfaces\": [{BlankSweepInterfaceJson}]," : string.Empty)}}}
+            "witnessParties": ["party::alice"]}
+        """;
+
+    private static string ExercisedEvent(
+        string choice, string actingParty, int nodeId, int lastDescendantNodeId, string templatePackageId = "pkg", string interfaces = "") =>
+        $$$"""
+          [{"ExercisedEvent": {
+            "nodeId": {{{nodeId}}}, "contractId": "00aa",
+            "packageName": "pkg-name",
+            "templateId": {"packageId": "{{{templatePackageId}}}", "moduleName": "Module", "entityName": "SweepTemplate"},
+            {{{interfaces}}}
+            "choice": "{{{choice}}}", "choiceArgument": {}, "exerciseResult": {},
+            "actingParties": ["{{{actingParty}}}"], "lastDescendantNodeId": {{{lastDescendantNodeId}}}}}]
+          """;
+
+    private static string CreatedEventInTransaction(string templatePackageId, int nodeId, string interfaceViews = "") =>
+        $$$"""
+          [{"CreatedEvent": {
+            "offset": "42", "contractId": "00aa", "nodeId": {{{nodeId}}}, "acsDelta": true,
+            "packageName": "pkg-name",
+            "templateId": {"packageId": "{{{templatePackageId}}}", "moduleName": "Module", "entityName": "SweepTemplate"},
+            {{{interfaceViews}}}
+            "createArgument": {"owner": "party::alice"},
+            "witnessParties": ["party::alice"], "signatories": ["party::alice"], "observers": []}}]
+          """;
+
+    private static string CreatedEventMalformedIn(MalformedField field, string? createdEventBlob = null)
     {
         var contractId = field switch
         {
@@ -226,9 +309,10 @@ public sealed class RestMalformedResponseSweepTests : MalformedResponseSweepTest
             MalformedField.ContractIdMissing => string.Empty,
             _ => """ "contractId": "00abc", """,
         };
+        var templatePackageId = field == MalformedField.TemplatePackageIdBlank ? " " : "pkg";
         var templateId = field == MalformedField.TemplateIdMissing
             ? string.Empty
-            : """ "packageName": "pkg-name", "templateId": {"packageId": "pkg", "moduleName": "Module", "entityName": "SweepTemplate"}, """;
+            : $$""" "packageName": "pkg-name", "templateId": {"packageId": "{{templatePackageId}}", "moduleName": "Module", "entityName": "SweepTemplate"}, """;
         var createArgument = field switch
         {
             MalformedField.CreateArgumentFieldMissing => """{"other": "party::alice"}""",
@@ -236,9 +320,11 @@ public sealed class RestMalformedResponseSweepTests : MalformedResponseSweepTest
             _ => """{"owner": "party::alice"}""",
         };
         var offset = field == MalformedField.OffsetNegative ? "-1" : "42";
+        var interfaceViews = field == MalformedField.InterfaceViewPackageIdBlank ? BlankInterfaceViewsField : string.Empty;
+        var blob = createdEventBlob is null ? string.Empty : $"\"createdEventBlob\": \"{createdEventBlob}\",";
 
         return $$"""
-            {"offset": "{{offset}}",{{contractId}}"nodeId": 0,{{templateId}}
+            {"offset": "{{offset}}",{{contractId}}"nodeId": 0,{{templateId}}{{interfaceViews}}{{blob}}
              "createArgument": {{createArgument}}, "witnessParties": ["party::alice"]}
             """;
     }

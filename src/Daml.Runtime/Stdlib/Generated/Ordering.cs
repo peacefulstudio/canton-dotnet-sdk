@@ -13,6 +13,7 @@ namespace Daml.Runtime.Stdlib;
 /// <summary>
 /// Generated from Daml enum Ordering
 /// </summary>
+[global::Daml.Runtime.Data.DamlEntityAttribute("e7e0adfa881e7dbbb07da065ae54444da7c4bccebcb8872ab0cb5dcf9f3761ce", "GHC.Types", "Ordering")]
 public enum Ordering
 {
     /// <summary>LT enum constructor.</summary>

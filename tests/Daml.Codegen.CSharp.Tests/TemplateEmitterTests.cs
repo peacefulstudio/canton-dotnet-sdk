@@ -26,7 +26,6 @@ public class TemplateEmitterTests
             Version = version ?? new Version(1, 0, 0),
             LfVersion = "2.1",
             Modules = [module],
-            DependencyReferences = [],
             UpgradedPackageId = upgradedPackageId,
         };
 
@@ -423,11 +422,9 @@ public class TemplateEmitterTests
     {
         var output = EmitTemplate(Template("Asset", [Field("owner", DamlPrimitive.Party)]));
 
-        output.Should().Contain("public static global::Daml.Runtime.Data.Identifier TemplateId { get; }");
-        output.Should().Contain("\"test-package-id\"");
-        output.Should().Contain("\"Test.Module\"");
-        output.Should().Contain("\"Asset\"");
-        output.Should().Contain("public static string PackageId => \"test-package-id\";");
+        output.Should().Contain("public static global::Daml.Runtime.Data.Identifier TemplateId { get; } = new(global::Test.Package.Test.Module.DamlPackage.Id, \"Test.Module\", \"Asset\");");
+        output.Should().Contain("public static string PackageId => global::Test.Package.Test.Module.DamlPackage.Id;");
+        output.Should().NotContain("\"test-package-id\"");
         output.Should().Contain("public static string PackageName => \"test-package\";");
         output.Should().Contain("public static global::System.Version PackageVersion { get; }");
     }
@@ -665,7 +662,7 @@ public class TemplateEmitterTests
         var module = new DamlModule
         {
             Name = ModuleName,
-            Templates = [],
+            Templates = [Template("Account", [Field("owner", DamlPrimitive.Party)]).Template],
             DataTypes = [],
             Interfaces = [],
         };
@@ -707,7 +704,7 @@ public class TemplateEmitterTests
         var module = new DamlModule
         {
             Name = ModuleName,
-            Templates = [],
+            Templates = [Template("Account", [Field("owner", DamlPrimitive.Party)]).Template],
             DataTypes = [],
             Interfaces = [],
         };

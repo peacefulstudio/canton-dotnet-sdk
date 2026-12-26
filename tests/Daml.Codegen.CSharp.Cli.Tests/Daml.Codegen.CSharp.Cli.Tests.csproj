@@ -7,10 +7,29 @@
 
   <ItemGroup>
     <ProjectReference Include="..\..\src\Daml.Codegen.CSharp.Cli\Daml.Codegen.CSharp.Cli.csproj" />
+    <ProjectReference Include="..\..\src\Daml.Codegen.DarParser.Cli\Daml.Codegen.DarParser.Cli.csproj" ReferenceOutputAssembly="false" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Compile Include="..\Shared\ProcessTree\ProcessTree.cs" Link="Shared\ProcessTree.cs" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <AssemblyMetadata Include="EmitterCliOutputDirectory" Value="$([System.IO.Path]::GetFullPath('$(MSBuildThisFileDirectory)../../src/Daml.Codegen.CSharp.Cli/bin/$(Configuration)/net10.0/'))" />
+    <AssemblyMetadata Include="DarParserCliOutputDirectory" Value="$([System.IO.Path]::GetFullPath('$(MSBuildThisFileDirectory)../../src/Daml.Codegen.DarParser.Cli/bin/$(Configuration)/net10.0/'))" />
   </ItemGroup>
 
   <ItemGroup>
     <Content Include="..\Daml.Codegen.CSharp.Tests\Snapshots\splice-api-token-holding-v1\intermediate.binpb" Link="Snapshots\splice-api-token-holding-v1\intermediate.binpb">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Content>
+    <Content Include="..\Daml.Codegen.CSharp.Tests\Snapshots\splice-token-standard-utils\intermediate.binpb" Link="Snapshots\splice-token-standard-utils\intermediate.binpb">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Content>
+    <Content Include="..\..\conformance\richtypes\richtypes.dar" Link="Fixtures\richtypes.dar">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Content>
+    <Content Include="..\Daml.Codegen.DarParser.Cli.Tests\Fixtures\splice-wallet-0.1.25.dar" Link="Fixtures\splice-wallet-0.1.25.dar">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </Content>
   </ItemGroup>

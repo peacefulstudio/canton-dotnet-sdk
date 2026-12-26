@@ -14,6 +14,7 @@ public sealed partial record Marker
     /// <summary>
     /// Choice argument type for Mint.
     /// </summary>
+    [global::Daml.Runtime.Data.DamlEntityAttribute(global::Daml.Codegen.Testing.Conformance.RichTypes.DamlPackage.Id, "RichTypes", "Mint")]
     public sealed record Mint(
         [property: global::Daml.Runtime.Data.DamlFieldAttribute("amount")] decimal Amount
     ) : global::Daml.Runtime.Data.IDamlRecord<Mint>

@@ -102,7 +102,7 @@ public class EmittedReservedNameReferencesAndDiagnosticsTests
 
         var emitted = CreateGenerator().Generate(dar).Single(file => file.RelativePath.EndsWith("TemplateId_.cs", StringComparison.Ordinal)).Content;
 
-        emitted.Should().Contain("new(\"test-package-id\", \"Test.Module\", \"TemplateId\")");
+        emitted.Should().Contain("TemplateId { get; } = new(global::Test.Module.DamlPackage.Id, \"Test.Module\", \"TemplateId\");");
     }
 
     [Fact]
@@ -323,7 +323,6 @@ public class EmittedReservedNameReferencesAndDiagnosticsTests
                 Version = main.Version,
                 LfVersion = main.LfVersion,
                 Modules = main.Modules,
-                DependencyReferences = main.DependencyReferences,
                 UpgradedPackageId = "older-package-id",
             },
             Dependencies = [],

@@ -10,13 +10,21 @@ namespace Canton.Ledger.Abstractions;
 /// </summary>
 public enum SignatureFormat
 {
-    /// <summary>The raw signature bytes.</summary>
+    /// <summary>
+    /// A legacy, scheme-specific layout that Canton no longer uses except for migrations.
+    /// </summary>
     Raw = 1,
 
-    /// <summary>An ASN.1 DER-encoded signature.</summary>
+    /// <summary>
+    /// The ASN.1 DER encoding of the <c>r</c> and <c>s</c> integers (RFC 3279), the format of ECDSA
+    /// signatures.
+    /// </summary>
     Der = 2,
 
-    /// <summary>The <c>r</c> and <c>s</c> values concatenated.</summary>
+    /// <summary>
+    /// A signature with no ASN.1 wrapper: for Ed25519 the RFC 8032 encoding, and for ML-DSA-65 the
+    /// FIPS 204 encoding (3309 bytes). ECDSA signatures use <see cref="Der"/>.
+    /// </summary>
     Concat = 3,
 
     /// <summary>A symbolic signature, for testing only.</summary>
@@ -39,8 +47,9 @@ public enum SigningAlgorithm
     EcDsaSha384 = 3,
 
     /// <summary>
-    /// ML-DSA-65, the post-quantum signature algorithm Canton 3.6 adds. It is experimental
-    /// upstream: a participant accepts it only when it runs with <c>crypto.enable-experimental</c>.
+    /// ML-DSA-65 (FIPS 204), a post-quantum signature algorithm. It is generally available from
+    /// Canton 3.7.7 on the 3.7 line and from 3.8.1 on the 3.8 line, with no
+    /// <c>crypto.enable-experimental</c> setting, and is not the default. Sign with <see cref="SignatureFormat.Concat"/>.
     /// </summary>
     MlDsa65 = 4,
 }
@@ -64,8 +73,10 @@ public enum SigningKeySpec
     EcSecp256k1 = 4,
 
     /// <summary>
-    /// ML-DSA-65, the post-quantum key specification Canton 3.6 adds. It is experimental
-    /// upstream: a participant accepts it only when it runs with <c>crypto.enable-experimental</c>.
+    /// ML-DSA-65 (FIPS 204), a post-quantum key specification. It is generally available from
+    /// Canton 3.7.7 on the 3.7 line and from 3.8.1 on the 3.8 line, with no
+    /// <c>crypto.enable-experimental</c> setting, and is not the default. A public key is 1952 bytes raw and 1974 bytes as
+    /// <see cref="PublicKeyFormat.DerX509SubjectPublicKeyInfo"/>.
     /// </summary>
     MlDsa65 = 5,
 }
@@ -76,13 +87,17 @@ public enum SigningKeySpec
 /// </summary>
 public enum PublicKeyFormat
 {
-    /// <summary>ASN.1 DER.</summary>
+    /// <summary>ASN.1 DER, a legacy format that Canton no longer uses except for migrations.</summary>
     Der = 1,
 
-    /// <summary>The raw key bytes.</summary>
+    /// <summary>The raw key bytes, which Canton uses for symmetric keys.</summary>
     Raw = 2,
 
-    /// <summary>An X.509 <c>SubjectPublicKeyInfo</c> in DER.</summary>
+    /// <summary>
+    /// An X.509 <c>SubjectPublicKeyInfo</c> in DER. Canton accepts an ML-DSA-65 external-party
+    /// key only in this format. A P-384 key goes in as this format, and a raw uncompressed point
+    /// under <see cref="Raw"/> is rejected.
+    /// </summary>
     DerX509SubjectPublicKeyInfo = 3,
 }
 

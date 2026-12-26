@@ -85,6 +85,38 @@ public class CliStaleFilesTests : IDisposable
         File.ReadAllText(Path.Combine(output, ".codegen-manifest")).Should().Be(manifestBefore);
     }
 
+    [Fact]
+    public async Task CliStaleFiles_regenerating_over_a_0_8_3_output_folder_replaces_the_package_id_registration_file()
+    {
+        var output = Path.Combine(_workspace, "out");
+        const string holdingNamespaceFolder = "Splice/Api/Token/HoldingV1";
+        const string oldRegistrationFile = holdingNamespaceFolder + "/PackageRegistration_718a0f77e505a8de22f188bd4c87fe74101274e9d4cb1bfac7d09aec7158d35b.cs";
+        string[] version083Files =
+        [
+            holdingNamespaceFolder + "/HoldingView.cs",
+            holdingNamespaceFolder + "/IHolding.cs",
+            holdingNamespaceFolder + "/InstrumentId.cs",
+            holdingNamespaceFolder + "/Lock.cs",
+            oldRegistrationFile,
+        ];
+        foreach (var relativePath in version083Files)
+        {
+            var path = Path.Combine(output, relativePath);
+            Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+            await File.WriteAllTextAsync(path, "// written by 0.8.3", TestContext.Current.CancellationToken);
+        }
+        await File.WriteAllLinesAsync(
+            Path.Combine(output, ".codegen-manifest"),
+            ["# package: splice-api-token-holding-v1", .. version083Files],
+            TestContext.Current.CancellationToken);
+
+        (await Program.Main(["--intermediate", FixtureIntermediate(), "-o", output])).Should().Be(0);
+
+        File.Exists(Path.Combine(output, oldRegistrationFile)).Should().BeFalse("the previous run's manifest lists the registration file named after the package id");
+        File.ReadAllText(Path.Combine(output, holdingNamespaceFolder, "PackageRegistration.cs")).Should().Contain("internal static class PackageRegistration_718a0f77e505a8de22f188bd4c87fe74101274e9d4cb1bfac7d09aec7158d35b");
+        Directory.GetFiles(output, "PackageRegistration*.cs", SearchOption.AllDirectories).Should().HaveCount(1);
+    }
+
     private string WriteIntermediateRenamedTo(string packageName)
     {
         var dar = IntermediateDar.Parser.ParseFrom(File.ReadAllBytes(FixtureIntermediate()));

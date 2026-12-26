@@ -123,53 +123,58 @@ public class ByKeyExerciseProjectionTests
     }
 
     [Fact]
-    public void ProjectByKeyExercise_throws_when_two_exercises_are_both_roots()
+    public void ProjectByKeyExercise_reports_CommittedUndecodable_when_two_exercises_are_both_roots()
     {
         var first = Exercised("first-contract", "GetBalance", new DamlInt64(1), nodeId: 0, lastDescendantNodeId: 0);
         var second = Exercised("second-contract", "GetBalance", new DamlInt64(2), nodeId: 1, lastDescendantNodeId: 1);
 
-        var act = () => TransactionWith(first, second).ProjectByKeyExercise(GetBalance);
+        var outcome = TransactionWith(first, second).ProjectByKeyExercise(GetBalance);
 
-        act.Should().Throw<InvalidOperationException>().WithMessage("*no single root exercise of 'GetBalance'*");
+        var undecodable = outcome.Should().BeOfType<ExerciseOutcome<ByKeyExercise<LedgerAccount, long>>.CommittedUndecodable>().Subject;
+        undecodable.UpdateId.Should().Be("update-9");
+        undecodable.SourceException.Should().BeNull();
+        undecodable.Message.Should().Contain("no single root exercise of 'GetBalance'");
     }
 
     [Fact]
-    public void ProjectByKeyExercise_throws_when_the_transaction_has_no_exercised_events()
+    public void ProjectByKeyExercise_reports_CommittedUndecodable_when_the_transaction_has_no_exercised_events()
     {
-        var act = () => TransactionWith().ProjectByKeyExercise(GetBalance);
+        var outcome = TransactionWith().ProjectByKeyExercise(GetBalance);
 
-        act.Should().Throw<InvalidOperationException>().WithMessage("*transaction update-9 has no single root exercise*");
+        var undecodable = outcome.Should().BeOfType<ExerciseOutcome<ByKeyExercise<LedgerAccount, long>>.CommittedUndecodable>().Subject;
+        undecodable.UpdateId.Should().Be("update-9");
+        undecodable.Message.Should().Contain("transaction update-9 has no single root exercise");
     }
 
     [Fact]
-    public void ProjectByKeyExercise_throws_when_the_root_exercises_another_choice()
+    public void ProjectByKeyExercise_reports_CommittedUndecodable_when_the_root_exercises_another_choice()
     {
         var root = Exercised("root-contract", "Reset", new DamlInt64(10), nodeId: 0, lastDescendantNodeId: 1);
         var nested = Exercised("nested-contract", "GetBalance", new DamlInt64(99), nodeId: 1, lastDescendantNodeId: 1);
 
-        var act = () => TransactionWith(root, nested).ProjectByKeyExercise(GetBalance);
+        var outcome = TransactionWith(root, nested).ProjectByKeyExercise(GetBalance);
 
-        act.Should().Throw<InvalidOperationException>();
+        outcome.Should().BeOfType<ExerciseOutcome<ByKeyExercise<LedgerAccount, long>>.CommittedUndecodable>().Which.UpdateId.Should().Be("update-9");
     }
 
     [Fact]
-    public void ProjectByKeyExercise_throws_when_the_root_belongs_to_another_template_of_the_same_package()
+    public void ProjectByKeyExercise_reports_CommittedUndecodable_when_the_root_belongs_to_another_template_of_the_same_package()
     {
         var root = Exercised("root-contract", "GetBalance", new DamlInt64(10), entityName: "Ledger");
 
-        var act = () => TransactionWith(root).ProjectByKeyExercise(GetBalance);
+        var outcome = TransactionWith(root).ProjectByKeyExercise(GetBalance);
 
-        act.Should().Throw<InvalidOperationException>();
+        outcome.Should().BeOfType<ExerciseOutcome<ByKeyExercise<LedgerAccount, long>>.CommittedUndecodable>().Which.UpdateId.Should().Be("update-9");
     }
 
     [Fact]
-    public void ProjectByKeyExercise_throws_when_the_root_names_no_package()
+    public void ProjectByKeyExercise_reports_CommittedUndecodable_when_the_root_names_no_package()
     {
         var root = Exercised("root-contract", "GetBalance", new DamlInt64(10), packageName: null);
 
-        var act = () => TransactionWith(root).ProjectByKeyExercise(GetBalance);
+        var outcome = TransactionWith(root).ProjectByKeyExercise(GetBalance);
 
-        act.Should().Throw<InvalidOperationException>();
+        outcome.Should().BeOfType<ExerciseOutcome<ByKeyExercise<LedgerAccount, long>>.CommittedUndecodable>().Which.UpdateId.Should().Be("update-9");
     }
 
     [Fact]

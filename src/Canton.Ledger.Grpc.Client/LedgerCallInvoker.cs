@@ -283,6 +283,13 @@ internal sealed class LedgerCallInvoker
         {
             throw;
         }
+        catch (RpcException ex) when (RpcCallEnding.OversizedMessage(ex, _options) is { } tooLarge)
+        {
+            var refused = tooLarge.ToException(kind, receipt.CommandId);
+            var status = new TransportStatus.UndecodableBody();
+            activity.RecordInfraError(status, _options.StatusDescriptionOf(status, refused.Message));
+            throw refused;
+        }
         catch (RpcException ex)
         {
             activity.RecordGrpcError(ex, _options);
@@ -296,7 +303,8 @@ internal sealed class LedgerCallInvoker
             activity.RecordInfraError(new TransportStatus.NoResponse(), neverSent.Message);
             throw neverSent;
         }
-        catch (Exception decodeFailure) when (receipt.ResponseReceived && MalformedResponse.IsWireDecodeFailure(decodeFailure))
+        catch (Exception decodeFailure) when (receipt.ResponseReceived
+            && (MalformedResponse.IsWireDecodeFailure(decodeFailure) || decodeFailure is ResponseTooLargeException))
         {
             var undecodable = RpcCallEnding.Undecodable(decodeFailure).ToException(kind, receipt.CommandId);
             var status = new TransportStatus.UndecodableBody();

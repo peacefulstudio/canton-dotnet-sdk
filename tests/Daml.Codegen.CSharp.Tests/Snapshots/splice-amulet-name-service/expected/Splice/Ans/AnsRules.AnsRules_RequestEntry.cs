@@ -14,6 +14,7 @@ public sealed partial record AnsRules
     /// <summary>
     /// Choice argument type for AnsRules_RequestEntry.
     /// </summary>
+    [global::Daml.Runtime.Data.DamlEntityAttribute(global::Splice.Ans.DamlPackage.Id, "Splice.Ans", "AnsRules_RequestEntry")]
     public sealed record AnsRules_RequestEntry(
         [property: global::Daml.Runtime.Data.DamlFieldAttribute("name")] string Name,
         [property: global::Daml.Runtime.Data.DamlFieldAttribute("url")] string Url,

@@ -183,7 +183,7 @@ public readonly record struct SubmitterInfo
         var h = 0;
         foreach (var p in set)
         {
-            h ^= p.GetHashCode();
+            h = UnorderedHash.Add(h, p.GetHashCode());
         }
         return h;
     }

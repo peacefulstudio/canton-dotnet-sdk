@@ -335,7 +335,7 @@ internal sealed partial class LedgerClient
         var opening = await _invoker.OpenStreamAsync(activity, cancellationToken).ConfigureAwait(false);
         if (opening.Fault is { } openingFault)
         {
-            LogCompletionStreamError(_logger, openingFault.Status, _options.StatusDescriptionOf(openingFault.Status, openingFault.Message));
+            LogCompletionStreamFault(openingFault.Status, openingFault.Message);
             yield return new CompletionStreamEvent.StreamError(
                 openingFault.Status, openingFault.Message, openingFault.Category, openingFault.ErrorId, openingFault.SourceException);
             yield break;

@@ -1,0 +1,29 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFrameworks></TargetFrameworks>
+    <TargetFramework>net11.0</TargetFramework>
+    <IsPackable>false</IsPackable>
+    <IsTestProject>true</IsTestProject>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\Daml.Codegen.CSharp.Cli\Daml.Codegen.CSharp.Cli.csproj" ReferenceOutputAssembly="false" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <AssemblyMetadata Include="EmitterCliOutputDirectory" Value="$([System.IO.Path]::GetFullPath('$(MSBuildThisFileDirectory)../../src/Daml.Codegen.CSharp.Cli/bin/$(Configuration)/net10.0/'))" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Content Include="..\Daml.Codegen.CSharp.Tests\Snapshots\richtypes\intermediate.binpb" Link="Fixtures\richtypes.binpb" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="..\Daml.Codegen.CSharp.Tests\Snapshots\contractkeys\intermediate.binpb" Link="Fixtures\contractkeys.binpb" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Compile Include="..\Shared\Bash\*.cs" Link="Shared\%(Filename)%(Extension)" />
+    <Compile Include="..\Shared\ProcessTree\ProcessTree.cs" Link="Shared\ProcessTree.cs" />
+    <Compile Include="..\Shared\MSBuild\TestTargetFramework.cs" Link="Shared\TestTargetFramework.cs" />
+  </ItemGroup>
+
+</Project>

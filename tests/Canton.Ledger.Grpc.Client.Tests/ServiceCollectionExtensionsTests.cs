@@ -879,6 +879,29 @@ public class ServiceCollectionExtensionsTests
     }
 
     [Fact]
+    public void AddLedgerClient_passes_startup_validation_when_ledger_tls_is_configured_and_auth_tls_uses_operating_system_trust()
+    {
+        var services = new ServiceCollection();
+        services.AddCantonAuth(options =>
+        {
+            options.ClientId = "client";
+            options.ClientSecret = "secret";
+            options.Domain = "https://auth.example.com";
+            options.Tls = new TlsOptions { UseOperatingSystemTrust = true };
+        });
+        services.AddLedgerClient(options =>
+        {
+            options.GrpcAddress = "https://localhost:5001";
+            options.Tls = new TlsOptions { CertificateAuthorityBundlePemPath = "private-ca.pem" };
+        });
+        using var provider = services.BuildServiceProvider();
+
+        var act = () => provider.GetRequiredService<IOptions<LedgerClientOptions>>().Value;
+
+        act.Should().NotThrow();
+    }
+
+    [Fact]
     public void AddLedgerClient_reports_the_exact_auth_tls_mismatch_message()
     {
         var services = new ServiceCollection();
@@ -898,7 +921,7 @@ public class ServiceCollectionExtensionsTests
         var act = () => provider.GetRequiredService<IOptions<LedgerClientOptions>>().Value;
 
         act.Should().Throw<OptionsValidationException>()
-            .Which.Failures.Should().Contain("LedgerClientOptions.Tls is configured while client-credentials authentication uses an unconfigured ClientCredentialsOptions.Tls. Configure TLS separately for the token endpoint.");
+            .Which.Failures.Should().Contain("LedgerClientOptions.Tls is configured while client-credentials authentication uses an unconfigured ClientCredentialsOptions.Tls. Configure TLS separately for the token endpoint, or set ClientCredentialsOptions.Tls.UseOperatingSystemTrust when the token endpoint presents a certificate the operating system trusts.");
     }
 
     [Fact]

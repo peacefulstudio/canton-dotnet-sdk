@@ -52,6 +52,12 @@ public enum MalformedField
     /// <summary>The response omits the synchronizer id it is documented to carry.</summary>
     SynchronizerIdMissing,
 
+    /// <summary>A synchronizer id of nothing but whitespace, which no <c>SynchronizerId</c> can carry.</summary>
+    SynchronizerIdWhitespace,
+
+    /// <summary>A continuation page token of nothing but whitespace, which no <c>LedgerPageToken</c> can carry.</summary>
+    PageTokenWhitespace,
+
     /// <summary>A create argument that lacks a field its template requires.</summary>
     CreateArgumentFieldMissing,
 
@@ -81,4 +87,43 @@ public enum MalformedField
 
     /// <summary>A <c>oneof</c> whose set arm is one this client does not know, such as a user right newer than the vendored surface.</summary>
     UnknownOneofArm,
+
+    /// <summary>A user whose id is nothing but whitespace, which no user can carry.</summary>
+    UserIdBlank,
+
+    /// <summary>A package listing that holds a package id of nothing but whitespace.</summary>
+    PackageIdBlank,
+
+    /// <summary>A created event whose template identifier has a package id of nothing but whitespace.</summary>
+    TemplatePackageIdBlank,
+
+    /// <summary>A created event whose interface view names an interface with a package id of nothing but whitespace.</summary>
+    InterfaceViewPackageIdBlank,
+
+    /// <summary>An archived event whose template identifier has a package id of nothing but whitespace.</summary>
+    ArchivedTemplatePackageIdBlank,
+
+    /// <summary>An archived event listing an implemented interface with a package id of nothing but whitespace.</summary>
+    ArchivedImplementedInterfacePackageIdBlank,
+
+    /// <summary>An exercised event whose template identifier has a package id of nothing but whitespace.</summary>
+    ExercisedTemplatePackageIdBlank,
+
+    /// <summary>An exercised event exercised through an interface with a package id of nothing but whitespace.</summary>
+    ExercisedInterfacePackageIdBlank,
+
+    /// <summary>An exercised event listing an implemented interface with a package id of nothing but whitespace.</summary>
+    ExercisedImplementedInterfacePackageIdBlank,
+
+    /// <summary>A created event whose node id is below zero.</summary>
+    NodeIdNegative,
+
+    /// <summary>An exercised event whose node id is below zero.</summary>
+    ExercisedNodeIdNegative,
+
+    /// <summary>An exercised event whose last descendant node id is below zero.</summary>
+    LastDescendantNodeIdNegative,
+
+    /// <summary>A vetted-packages snapshot whose topology serial is below zero.</summary>
+    TopologySerialNegative,
 }

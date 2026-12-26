@@ -36,7 +36,6 @@ namespace Canton.Ledger.Grpc.Client;
 /// </summary>
 internal sealed partial class AdminClient : IAdminClient
 {
-    internal const int MaxPagesPerPaginatedCall = 10_000;
 
     private const int PageSize = 100;
 
@@ -216,8 +215,7 @@ internal sealed partial class AdminClient : IAdminClient
             ActivitySource,
             PartyManagementService.Descriptor,
             "ListKnownParties",
-            (activity, token) => FetchAllPagesAsync(
-                activity,
+            (_, token) => FetchAllPagesAsync(
                 "ListKnownParties",
                 async pageToken =>
                 {
@@ -451,8 +449,7 @@ internal sealed partial class AdminClient : IAdminClient
             ActivitySource,
             UserManagementService.Descriptor,
             "ListUsers",
-            (activity, token) => FetchAllPagesAsync(
-                activity,
+            (_, token) => FetchAllPagesAsync(
                 "ListUsers",
                 async pageToken =>
                 {
@@ -667,7 +664,7 @@ internal sealed partial class AdminClient : IAdminClient
             (headers, deadline, token) => _packageManagementService.ListKnownPackagesAsync(new ListKnownPackagesRequest(), headers, deadline, token),
             response => response.PackageDetails
                 .Select(p => new PackageDetails(
-                    p.PackageId,
+                    MalformedResponse.RequireNonBlank(p.PackageId, "a package id"),
                     p.Name,
                     p.Version,
                     p.PackageSize <= long.MaxValue
@@ -915,7 +912,7 @@ internal sealed partial class AdminClient : IAdminClient
             ? null
             : MalformedResponse.Decoding(snapshot, present => new VettedPackagesSnapshot(
                 present.Packages.Select(package => new VettedPackageEntry(
-                    package.PackageId,
+                    MalformedResponse.RequireNonBlank(package.PackageId, "a package id"),
                     package.PackageName,
                     package.PackageVersion,
                     package.ValidFromInclusive?.ToDateTimeOffset(),
@@ -953,7 +950,7 @@ internal sealed partial class AdminClient : IAdminClient
             PackageService.Descriptor,
             "ListPackages",
             (headers, deadline, token) => _packageService.ListPackagesAsync(new ListPackagesRequest(), headers, deadline, token),
-            response => response.PackageIds.ToList(),
+            response => response.PackageIds.Select(packageId => MalformedResponse.RequireNonBlank(packageId, "a package id")).ToList(),
             cancellationToken);
 
     /// <inheritdoc />
@@ -1023,8 +1020,7 @@ internal sealed partial class AdminClient : IAdminClient
             ActivitySource,
             PackageService.Descriptor,
             "ListVettedPackages",
-            (activity, token) => FetchAllPagesAsync(
-                activity,
+            (_, token) => FetchAllPagesAsync(
                 "ListVettedPackages",
                 async pageToken =>
                 {
@@ -1036,7 +1032,7 @@ internal sealed partial class AdminClient : IAdminClient
                 response => response.NextPageToken,
                 response => MalformedResponse.Decoding(response, present => present.VettedPackages.SelectMany(group =>
                     group.Packages.Select(p => new VettedPackage(
-                        p.PackageId,
+                        MalformedResponse.RequireNonBlank(p.PackageId, "a package id"),
                         p.PackageName,
                         p.PackageVersion,
                         group.ParticipantId,
@@ -1045,41 +1041,24 @@ internal sealed partial class AdminClient : IAdminClient
     }
 
     private async Task<IReadOnlyList<TItem>> FetchAllPagesAsync<TResponse, TItem>(
-        Activity? activity,
         string grpcMethodName,
         Func<string, Task<TResponse>> fetchPage,
         Func<TResponse, string> readNextPageToken,
         Func<TResponse, IEnumerable<TItem>> readItems)
+        where TResponse : IMessage
     {
+        var budget = new ListingBudget(grpcMethodName, nameof(LedgerClientOptions.MaxMessageSize), _options.MaxMessageSize);
         var items = new List<TItem>();
         var pageToken = string.Empty;
-        var seenPageTokens = new HashSet<string>(StringComparer.Ordinal);
-        var fetchedPages = 0;
 
         do
         {
             var response = await fetchPage(pageToken).ConfigureAwait(false);
-            fetchedPages++;
             var nextPageToken = readNextPageToken(response);
-
-            if (nextPageToken.Length > 0 && !seenPageTokens.Add(nextPageToken))
-            {
-                var error = new InvalidOperationException(
-                    $"{grpcMethodName} pagination is not progressing: the server returned the page token '{nextPageToken}' that was already used earlier in this call.");
-                activity.RecordException(error, _options.StatusDescriptionOf(error));
-                throw error;
-            }
+            budget.Receive(response.CalculateSize(), nextPageToken);
 
             items.AddRange(readItems(response));
             pageToken = nextPageToken;
-
-            if (pageToken.Length > 0 && fetchedPages >= MaxPagesPerPaginatedCall)
-            {
-                var error = new InvalidOperationException(
-                    $"{grpcMethodName} pagination did not complete after {MaxPagesPerPaginatedCall} pages; aborting instead of following an unbounded page-token stream.");
-                activity.RecordException(error, _options.StatusDescriptionOf(error));
-                throw error;
-            }
         } while (pageToken.Length > 0);
 
         return items;
@@ -1217,14 +1196,14 @@ internal sealed partial class AdminClient : IAdminClient
             Right.KindOneofCase.CanExecuteAs => new UserRight.ExecuteAs(new Party(present.CanExecuteAs.Party)),
             Right.KindOneofCase.CanExecuteAsAnyParty => new UserRight.ExecuteAsAnyParty(),
             Right.KindOneofCase.CanActAsAnyParty => new UserRight.ActAsAnyParty(),
-            _ => throw new NotSupportedException($"Unknown right kind: {present.KindCase}")
+            _ => throw MalformedResponse.WithDetail($"Unknown right kind: {present.KindCase}")
         });
 
     internal static UserDetails FromProtoUser(User? user) =>
         MalformedResponse.Decoding(
             user ?? throw MalformedResponse.MissingRequiredField("the response has no user"),
             present => new UserDetails(
-                present.Id, string.IsNullOrEmpty(present.PrimaryParty) ? null : new Party(present.PrimaryParty)));
+                MalformedResponse.RequireNonBlank(present.Id, "the id of a user"), string.IsNullOrEmpty(present.PrimaryParty) ? null : new Party(present.PrimaryParty)));
 
     private static PartyDetails FromProtoPartyDetails(Com.Daml.Ledger.Api.V2.Admin.PartyDetails? details) =>
         MalformedResponse.Decoding(

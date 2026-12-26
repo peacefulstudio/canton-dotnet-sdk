@@ -148,6 +148,23 @@ internal static class HandWrittenEqualityGuardTable
                 new InterfaceAcsSnapshotEntry<ISampleInterface, SampleView>.StreamError(Status, "stream broke", DamlErrorCategory.TransientServerFailure, "STREAM_BROKE", SourceException),
                 StreamErrorAlternates(),
                 NoExclusions),
+            [typeof(TreeEvent.Exercised)] = new(
+                SampleExercised("evt-1", "00c0ffee", [SampleExercisedLeaf()]),
+                Alternates(
+                    ("EventId", "evt-2"),
+                    ("ContractId", "00c0ffef"),
+                    ("TemplateId", OtherIdentifier),
+                    ("InterfaceId", OtherIdentifier),
+                    ("ChoiceName", new ChoiceName("Reject")),
+                    ("ChoiceArgument", new DamlText("other-argument")),
+                    ("ExerciseResult", new DamlText("other-result")),
+                    ("Consuming", true),
+                    ("ActingParties", EquatableArray.Create(new[] { new Party("bob") })),
+                    ("WitnessParties", EquatableArray.Create(new[] { new Party("carol") })),
+                    ("ChildEvents", EquatableArray.Create(new TreeEvent[] { SampleExercised("evt-3", "00c0fff0", []) })),
+                    ("PackageName", "other-package-name"),
+                    ("AcsDelta", false)),
+                NoExclusions),
             [typeof(ContractKey)] = new(
                 new ContractKey(new DamlText("asset-1"), SampleIdentifier) { KeyHash = "hash-1" },
                 Alternates(
@@ -187,6 +204,26 @@ internal static class HandWrittenEqualityGuardTable
                 Alternates(("Value", "other")),
                 NoExclusions),
         };
+
+    private static TreeEvent.Exercised SampleExercised(string eventId, string contractId, EquatableArray<TreeEvent> children) =>
+        new(
+            eventId,
+            contractId,
+            SampleIdentifier,
+            null,
+            new ChoiceName("Accept"),
+            new DamlText("argument"),
+            new DamlText("result"),
+            false,
+            EquatableArray.Create(new[] { new Party("alice") }),
+            EquatableArray.Create(new[] { new Party("alice") }),
+            children)
+        {
+            PackageName = "sample-package-name",
+            AcsDelta = true,
+        };
+
+    private static TreeEvent.Exercised SampleExercisedLeaf() => SampleExercised("evt-2", "00c0fff1", []);
 
     private static IReadOnlyDictionary<string, object?> StreamErrorAlternates() =>
         Alternates(

@@ -55,7 +55,6 @@ public class EmittedNamespacePrefixWithDependenciesCompilesTests
                     Interfaces = [],
                 },
             ],
-            DependencyReferences = [],
         };
 
     private static DamlPackage MainPackage() =>
@@ -95,7 +94,6 @@ public class EmittedNamespacePrefixWithDependenciesCompilesTests
                     Interfaces = [],
                 },
             ],
-            DependencyReferences = [],
         };
 
     [Fact]

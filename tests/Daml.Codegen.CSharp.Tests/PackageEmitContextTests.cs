@@ -20,7 +20,6 @@ public class PackageEmitContextTests
             Version = new Version(1, 0, 0),
             LfVersion = "2.1",
             Modules = modules,
-            DependencyReferences = []
         };
 
     private static DamlModule Module(

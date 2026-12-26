@@ -5,7 +5,8 @@
 against the `expected/` tree.
 
 This package emits no data types, only a `Constants` class holding the two Text values the
-helper library defines as literals, so the `expected/` tree pins exactly that file.
+helper library defines as literals, so the `expected/` tree pins that file and the
+`PackageRegistration.cs` beside it, which holds only the package's two assembly attributes.
 
 ## Why this DAR
 

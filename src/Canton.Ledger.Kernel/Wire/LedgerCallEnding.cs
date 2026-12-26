@@ -24,4 +24,6 @@ internal abstract record LedgerCallEnding
     }
 
     internal sealed record Unreadable(string Message, Exception? Cause, string? UpdateId) : LedgerCallEnding;
+
+    internal sealed record TooLarge(ResponseTooLargeException Cause) : LedgerCallEnding;
 }

@@ -63,6 +63,9 @@ public sealed record ReassignmentEventScenario
     /// <summary>Renders the event with no template id, which every transport's decoder rejects.</summary>
     public bool OmitTemplateId { get; init; }
 
+    /// <summary>The identifier component the scenario's own event renders blank; a trailing event stays well formed.</summary>
+    public BlankIdentifierComponent BlankComponent { get; init; }
+
     /// <summary>
     /// Renders the event with no contract id: the field a transport that can carry an absent value
     /// leaves out and one that cannot sends as an empty string.

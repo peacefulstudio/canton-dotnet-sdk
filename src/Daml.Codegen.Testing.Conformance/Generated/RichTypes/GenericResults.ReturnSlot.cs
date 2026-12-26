@@ -14,6 +14,7 @@ public sealed partial record GenericResults
     /// <summary>
     /// Choice argument type for ReturnSlot.
     /// </summary>
+    [global::Daml.Runtime.Data.DamlEntityAttribute(global::Daml.Codegen.Testing.Conformance.RichTypes.DamlPackage.Id, "RichTypes", "ReturnSlot")]
     public sealed record ReturnSlot : global::Daml.Runtime.Data.IDamlRecord<ReturnSlot>
     {
         /// <summary>Converts this value to a DamlRecord.</summary>

@@ -23,6 +23,7 @@ internal static class ConsumerProjectWriter
         string? damlCodegenOciRepository = null,
         string? damlCodegenTool = null,
         string? damlCodegenEmitterTool = null,
+        string? damlNamespace = null,
         bool includeDependencies = false,
         string? itemNamespace = null,
         bool? itemIncludeDependencies = null,
@@ -49,6 +50,7 @@ internal static class ConsumerProjectWriter
             Property("DamlCodegenOciRepository", damlCodegenOciRepository),
             Property("DamlCodegenTool", damlCodegenTool),
             Property("DamlCodegenEmitterTool", damlCodegenEmitterTool),
+            Property("DamlNamespace", damlNamespace),
             Property("DamlIncludeDependencies", includeDependencies ? "true" : null),
         }.Where(element => element.Length > 0).Select(element => $"    {element}"));
 

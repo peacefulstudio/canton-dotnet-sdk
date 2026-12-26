@@ -14,6 +14,7 @@ public sealed partial record Offer
     /// <summary>
     /// Choice argument type for Retag.
     /// </summary>
+    [global::Daml.Runtime.Data.DamlEntityAttribute(global::CollisionB.DamlPackage.Id, "CollisionB", "Retag")]
     public sealed record Retag(
         [property: global::Daml.Runtime.Data.DamlFieldAttribute("label")] string Label,
         [property: global::Daml.Runtime.Data.DamlFieldAttribute("count")] long Count

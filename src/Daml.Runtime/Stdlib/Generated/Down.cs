@@ -16,6 +16,7 @@ namespace Daml.Runtime.Stdlib;
 /// Type parameters: a
 /// </summary>
 /// <typeparam name="TA">Type parameter a</typeparam>
+[global::Daml.Runtime.Data.DamlEntityAttribute("86d888f34152dae8729900966b44abcb466b9c111699678de58032de601d2b04", "DA.Internal.Down", "Down")]
 public sealed record Down<TA>(
     [property: global::Daml.Runtime.Data.DamlFieldAttribute("unpack")] TA Unpack
 ) where TA : notnull

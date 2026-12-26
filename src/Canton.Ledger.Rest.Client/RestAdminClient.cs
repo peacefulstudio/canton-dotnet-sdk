@@ -18,7 +18,6 @@ namespace Canton.Ledger.Rest.Client;
 
 internal sealed partial class RestAdminClient : IAdminClient
 {
-    private const int MaxPagesPerPaginatedCall = 10_000;
     private const int PageSize = 100;
     private const string ParticipantIdPath = "/v2/parties/participant-id";
     private const string PartiesPath = "/v2/parties";
@@ -37,6 +36,9 @@ internal sealed partial class RestAdminClient : IAdminClient
     private const string PackagePathTemplate = "/v2/packages/{packageId}";
     private const string DarsPath = "/v2/dars";
     private const string ValidateDarPath = "/v2/dars/validate";
+
+    private const string AuthenticatedUserDotSegmentUnsupported =
+        "ListUserRightsAsync for the authenticated user is not available over the JSON Ledger API: the authenticated user's id is '.' or '..', which cannot be addressed over the JSON Ledger API because HTTP removes such a path segment. Use the gRPC IAdminClient registered by AddAdminClient.";
 
     private const string ListKnownPackagesUnsupported =
         "ListKnownPackagesAsync is not available over the JSON Ledger API: it serves no route for PackageManagementService.ListKnownPackages. Use ListVettedPackagesAsync, or the gRPC IAdminClient registered by AddAdminClient.";
@@ -129,19 +131,19 @@ internal sealed partial class RestAdminClient : IAdminClient
     {
         ArgumentNullException.ThrowIfNull(parties);
 
-        var requested = parties.ToList();
-        return TracedAsync(nameof(GetPartiesAsync), () => GetPartiesCoreAsync(requested, cancellationToken));
+        var paths = parties.Select(party => PartyPath(party, nameof(parties))).ToList();
+        return TracedAsync(nameof(GetPartiesAsync), () => GetPartiesCoreAsync(paths, cancellationToken));
     }
 
     private async Task<IReadOnlyList<PartyDetails>> GetPartiesCoreAsync(
-        IReadOnlyList<Party> parties,
+        IReadOnlyList<string> partyPaths,
         CancellationToken cancellationToken)
     {
-        var details = new List<PartyDetails>(parties.Count);
-        foreach (var party in parties)
+        var details = new List<PartyDetails>(partyPaths.Count);
+        foreach (var partyPath in partyPaths)
         {
             details.AddRange(await _calls.SendAsync<Raw.GetPartiesResponse, IReadOnlyList<PartyDetails>>(
-                Read($"{PartiesPath}/{Uri.EscapeDataString(party.Value)}", "party details", PartyPathTemplate),
+                Read(partyPath, "party details", PartyPathTemplate),
                 response => (response.PartyDetails ?? []).Select(FromWire).ToList(),
                 timeout: null,
                 cancellationToken).ConfigureAwait(false));
@@ -153,10 +155,10 @@ internal sealed partial class RestAdminClient : IAdminClient
     public Task<IReadOnlyList<PartyDetails>> ListKnownPartiesAsync(CancellationToken cancellationToken = default) =>
         TracedAsync(nameof(ListKnownPartiesAsync), () => FetchAllPagesAsync(
             "ListKnownParties",
-            pageToken => _calls.SendAsync<Raw.ListKnownPartiesResponse, Page<PartyDetails>>(
+            (pageToken, budget) => _calls.SendAsync<Raw.ListKnownPartiesResponse, Page<PartyDetails>>(
                 Read(PagedPath(PartiesPath, pageToken), "known parties"),
-                response => new Page<PartyDetails>(
-                    (response.PartyDetails ?? []).Select(FromWire).ToList(), response.NextPageToken),
+                (response, bytes) => Received(
+                    budget, bytes, (response.PartyDetails ?? []).Select(FromWire).ToList(), response.NextPageToken),
                 timeout: null,
                 cancellationToken)));
 
@@ -207,15 +209,16 @@ internal sealed partial class RestAdminClient : IAdminClient
     {
         ArgumentNullException.ThrowIfNull(userId);
 
+        var path = userId.Length == 0 ? AuthenticatedUserPath : UserPath(userId, nameof(userId));
         return TracedAsync(
             nameof(GetUserAsync),
-            () => NullWhenNotFoundAsync(GetUserCoreAsync(userId, cancellationToken)),
+            () => NullWhenNotFoundAsync(GetUserCoreAsync(path, cancellationToken)),
             UserIdTag(userId));
     }
 
-    private Task<UserDetails?> GetUserCoreAsync(string userId, CancellationToken cancellationToken) =>
+    private Task<UserDetails?> GetUserCoreAsync(string path, CancellationToken cancellationToken) =>
         _calls.SendAsync<Raw.GetUserResponse, UserDetails?>(
-            Read(userId.Length == 0 ? AuthenticatedUserPath : UserPath(userId), "user", userId.Length == 0 ? null : UserPathTemplate),
+            Read(path, "user", path == AuthenticatedUserPath ? null : UserPathTemplate),
             response => FromWire(response.User),
             timeout: null,
             cancellationToken);
@@ -228,19 +231,21 @@ internal sealed partial class RestAdminClient : IAdminClient
         ArgumentException.ThrowIfNullOrWhiteSpace(userId);
         ArgumentNullException.ThrowIfNull(rights);
 
+        var path = UserRightsPath(userId, nameof(userId));
         var request = new Raw.GrantUserRightsRequest { UserId = userId, Rights = rights.Select(ToWire).ToList() };
         return TracedAsync(
             nameof(GrantUserRightsAsync),
-            () => GrantUserRightsCoreAsync(request, cancellationToken),
+            () => GrantUserRightsCoreAsync(path, request, cancellationToken),
             UserIdTag(userId));
     }
 
     private async Task<Raw.GrantUserRightsResponse> GrantUserRightsCoreAsync(
+        string path,
         Raw.GrantUserRightsRequest request,
         CancellationToken cancellationToken)
     {
         var response = await _calls.SendAsync<Raw.GrantUserRightsResponse, Raw.GrantUserRightsResponse>(
-            Mutate(HttpMethod.Post, UserRightsPath(request.UserId), request, "granted rights", UserRightsPathTemplate),
+            Mutate(HttpMethod.Post, path, request, "granted rights", UserRightsPathTemplate),
             granted => granted,
             timeout: null,
             cancellationToken).ConfigureAwait(false);
@@ -260,19 +265,21 @@ internal sealed partial class RestAdminClient : IAdminClient
         ArgumentException.ThrowIfNullOrWhiteSpace(userId);
         ArgumentNullException.ThrowIfNull(rights);
 
+        var path = UserRightsPath(userId, nameof(userId));
         var request = new Raw.RevokeUserRightsRequest { UserId = userId, Rights = rights.Select(ToWire).ToList() };
         return TracedAsync(
             nameof(RevokeUserRightsAsync),
-            () => RevokeUserRightsCoreAsync(request, cancellationToken),
+            () => RevokeUserRightsCoreAsync(path, request, cancellationToken),
             UserIdTag(userId));
     }
 
     private async Task<Raw.RevokeUserRightsResponse> RevokeUserRightsCoreAsync(
+        string path,
         Raw.RevokeUserRightsRequest request,
         CancellationToken cancellationToken)
     {
         var response = await _calls.SendAsync<Raw.RevokeUserRightsResponse, Raw.RevokeUserRightsResponse>(
-            Mutate(HttpMethod.Patch, UserRightsPath(request.UserId), request, "revoked rights", UserRightsPathTemplate),
+            Mutate(HttpMethod.Patch, path, request, "revoked rights", UserRightsPathTemplate),
             revoked => revoked,
             timeout: null,
             cancellationToken).ConfigureAwait(false);
@@ -290,32 +297,40 @@ internal sealed partial class RestAdminClient : IAdminClient
     {
         ArgumentNullException.ThrowIfNull(userId);
 
+        var path = userId.Length == 0 ? null : UserRightsPath(userId, nameof(userId));
         return TracedAsync(
             nameof(ListUserRightsAsync),
-            () => NullWhenNotFoundAsync(ListUserRightsCoreAsync(userId, cancellationToken)),
+            () => NullWhenNotFoundAsync(ListUserRightsCoreAsync(path, cancellationToken)),
             UserIdTag(userId));
     }
 
-    private async Task<IReadOnlyList<UserRight>?> ListUserRightsCoreAsync(string userId, CancellationToken cancellationToken)
+    private async Task<IReadOnlyList<UserRight>?> ListUserRightsCoreAsync(string? path, CancellationToken cancellationToken)
     {
-        var resolvedUserId = userId.Length == 0
-            ? (await GetUserCoreAsync(userId, cancellationToken).ConfigureAwait(false))?.UserId ?? userId
-            : userId;
+        var rightsPath = path ?? await AuthenticatedUserRightsPathAsync(cancellationToken).ConfigureAwait(false);
 
         return await _calls.SendAsync<Raw.ListUserRightsResponse, IReadOnlyList<UserRight>?>(
-            Read(UserRightsPath(resolvedUserId), "user rights", UserRightsPathTemplate),
+            Read(rightsPath, "user rights", UserRightsPathTemplate),
             response => (response.Rights ?? []).Select(FromWire).ToList(),
             timeout: null,
             cancellationToken).ConfigureAwait(false);
     }
 
+    private async Task<string> AuthenticatedUserRightsPathAsync(CancellationToken cancellationToken)
+    {
+        var authenticatedUserId = (await GetUserCoreAsync(AuthenticatedUserPath, cancellationToken).ConfigureAwait(false))?.UserId
+            ?? string.Empty;
+        return RestPathSegment.IsDotSegment(authenticatedUserId)
+            ? throw new NotSupportedException(AuthenticatedUserDotSegmentUnsupported)
+            : UserRightsPath(authenticatedUserId, "userId");
+    }
+
     public Task<IReadOnlyList<UserDetails>> ListUsersAsync(CancellationToken cancellationToken = default) =>
         TracedAsync(nameof(ListUsersAsync), () => FetchAllPagesAsync(
             "ListUsers",
-            pageToken => _calls.SendAsync<Raw.ListUsersResponse, Page<UserDetails>>(
+            (pageToken, budget) => _calls.SendAsync<Raw.ListUsersResponse, Page<UserDetails>>(
                 Read(PagedPath(UsersPath, pageToken), "users"),
-                response => new Page<UserDetails>(
-                    (response.Users ?? []).Select(FromWire).ToList(), response.NextPageToken),
+                (response, bytes) => Received(
+                    budget, bytes, (response.Users ?? []).Select(FromWire).ToList(), response.NextPageToken),
                 timeout: null,
                 cancellationToken)));
 
@@ -328,6 +343,7 @@ internal sealed partial class RestAdminClient : IAdminClient
         ArgumentException.ThrowIfNullOrWhiteSpace(userId);
         ArgumentNullException.ThrowIfNull(update);
 
+        var path = UserPath(userId, nameof(userId));
         var user = new Raw.User
         {
             Id = userId,
@@ -344,7 +360,7 @@ internal sealed partial class RestAdminClient : IAdminClient
         return TracedAsync(
             nameof(UpdateUserAsync),
             () => _calls.SendAsync<Raw.UpdateUserResponse, UserDetails>(
-                Mutate(HttpMethod.Patch, UserPath(userId), request, "updated user", UserPathTemplate),
+                Mutate(HttpMethod.Patch, path, request, "updated user", UserPathTemplate),
                 response => FromWire(response.User),
                 timeout: null,
                 cancellationToken),
@@ -361,7 +377,7 @@ internal sealed partial class RestAdminClient : IAdminClient
         if (identityProviderId is { Length: > 0 })
             return Task.FromException(new NotSupportedException(DeleteUserWithIdentityProviderUnsupported));
 
-        var path = UserPath(userId);
+        var path = UserPath(userId, nameof(userId));
         return TracedAsync(
             nameof(DeleteUserAsync),
             () => _calls.SendAsync(
@@ -380,6 +396,7 @@ internal sealed partial class RestAdminClient : IAdminClient
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(userId);
 
+        var path = $"{UserPath(userId, nameof(userId))}/identity-provider-id";
         var request = new Raw.UpdateUserIdentityProviderIdRequest { UserId = userId };
         if (sourceIdentityProviderId is not null)
             request.SourceIdentityProviderId = sourceIdentityProviderId;
@@ -388,7 +405,7 @@ internal sealed partial class RestAdminClient : IAdminClient
         return TracedAsync(
             nameof(UpdateUserIdentityProviderIdAsync),
             () => _calls.SendAsync(
-                Mutate(HttpMethod.Patch, $"{UserPath(userId)}/identity-provider-id", request, "user identity provider update", UserIdentityProviderPathTemplate),
+                Mutate(HttpMethod.Patch, path, request, "user identity provider update", UserIdentityProviderPathTemplate),
                 IgnoreBodyAsync,
                 timeout: null,
                 cancellationToken),
@@ -403,6 +420,7 @@ internal sealed partial class RestAdminClient : IAdminClient
     {
         ArgumentNullException.ThrowIfNull(update);
 
+        var path = PartyPath(party, nameof(party));
         var details = new Raw.PartyDetails { Party = party.Value };
         if (identityProviderId is not null)
             details.IdentityProviderId = identityProviderId;
@@ -413,7 +431,7 @@ internal sealed partial class RestAdminClient : IAdminClient
         return TracedAsync(
             nameof(UpdatePartyDetailsAsync),
             () => _calls.SendAsync<Raw.UpdatePartyDetailsResponse, PartyDetails>(
-                Mutate(HttpMethod.Patch, $"{PartiesPath}/{Uri.EscapeDataString(party.Value)}", request, "updated party", PartyPathTemplate),
+                Mutate(HttpMethod.Patch, path, request, "updated party", PartyPathTemplate),
                 response => FromWire(response.PartyDetails),
                 timeout: null,
                 cancellationToken));
@@ -445,12 +463,13 @@ internal sealed partial class RestAdminClient : IAdminClient
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(packageId);
 
+        var path = $"{PackagesPath}/{RestPathSegment.Of(packageId, nameof(packageId))}";
         return TracedAsync(
             nameof(GetPackageAsync),
             () => _calls.SendAsync(
                 new RestCall(
                     HttpMethod.Get,
-                    $"{PackagesPath}/{Uri.EscapeDataString(packageId)}",
+                    path,
                     Body: null,
                     MissingBody("package archive"),
                     MalformedBody("package archive"),
@@ -496,10 +515,11 @@ internal sealed partial class RestAdminClient : IAdminClient
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(identityProviderId);
 
+        var path = IdentityProviderConfigPath(identityProviderId, nameof(identityProviderId));
         return TracedAsync(
             nameof(GetIdentityProviderConfigAsync),
             () => NullWhenNotFoundAsync(_calls.SendAsync<Raw.GetIdentityProviderConfigResponse, IdentityProviderConfig?>(
-                Read(IdentityProviderConfigPath(identityProviderId), "identity provider config", IdentityProviderConfigPathTemplate),
+                Read(path, "identity provider config", IdentityProviderConfigPathTemplate),
                 response => FromWire(response.IdentityProviderConfig),
                 timeout: null,
                 cancellationToken)));
@@ -521,6 +541,7 @@ internal sealed partial class RestAdminClient : IAdminClient
         ArgumentException.ThrowIfNullOrWhiteSpace(identityProviderId);
         ArgumentNullException.ThrowIfNull(update);
 
+        var path = IdentityProviderConfigPath(identityProviderId, nameof(identityProviderId));
         var config = new Raw.IdentityProviderConfig
         {
             IdentityProviderId = identityProviderId,
@@ -534,7 +555,7 @@ internal sealed partial class RestAdminClient : IAdminClient
         return TracedAsync(
             nameof(UpdateIdentityProviderConfigAsync),
             () => _calls.SendAsync<Raw.UpdateIdentityProviderConfigResponse, IdentityProviderConfig>(
-                Mutate(HttpMethod.Patch, IdentityProviderConfigPath(identityProviderId), request, "updated identity provider config", IdentityProviderConfigPathTemplate),
+                Mutate(HttpMethod.Patch, path, request, "updated identity provider config", IdentityProviderConfigPathTemplate),
                 response => FromWire(response.IdentityProviderConfig),
                 timeout: null,
                 cancellationToken));
@@ -546,12 +567,13 @@ internal sealed partial class RestAdminClient : IAdminClient
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(identityProviderId);
 
+        var path = IdentityProviderConfigPath(identityProviderId, nameof(identityProviderId));
         return TracedAsync(
             nameof(DeleteIdentityProviderConfigAsync),
             () => _calls.SendAsync(
                 new RestCall(
                     HttpMethod.Delete,
-                    IdentityProviderConfigPath(identityProviderId),
+                    path,
                     Body: null,
                     MissingBody("identity provider config deletion"),
                     MalformedBody("identity provider config deletion"),
@@ -619,7 +641,7 @@ internal sealed partial class RestAdminClient : IAdminClient
 
         return TracedAsync(nameof(ListVettedPackagesAsync), () => FetchAllPagesAsync(
             "ListVettedPackages",
-            pageToken => _calls.SendAsync<Raw.ListVettedPackagesResponse, Page<VettedPackage>>(
+            (pageToken, budget) => _calls.SendAsync<Raw.ListVettedPackagesResponse, Page<VettedPackage>>(
                 new RestCall(
                     HttpMethod.Post,
                     VettedPackagesPath,
@@ -627,8 +649,8 @@ internal sealed partial class RestAdminClient : IAdminClient
                     MissingBody("vetted packages"),
                     MalformedBody("vetted packages"),
                     LedgerCallKind.Read),
-                response => new Page<VettedPackage>(
-                    (response.VettedPackages ?? []).SelectMany(FromWire).ToList(), response.NextPageToken),
+                (response, bytes) => Received(
+                    budget, bytes, (response.VettedPackages ?? []).SelectMany(FromWire).ToList(), response.NextPageToken),
                 timeout: null,
                 cancellationToken)));
     }
@@ -721,7 +743,6 @@ internal sealed partial class RestAdminClient : IAdminClient
         _emitPartyAndContractSpanTags ? failure.Message : failure switch
         {
             LedgerOperationException { Status: TransportStatus.Http http } => ((int)http.StatusCode).ToString(CultureInfo.InvariantCulture),
-            LedgerOperationException { Status: TransportStatus.NoResponse } => failure.Message,
             LedgerOperationException { Status: { } status } => status.GetType().Name,
             _ => failure.GetType().Name,
         };
@@ -746,37 +767,29 @@ internal sealed partial class RestAdminClient : IAdminClient
         }
     }
 
-    private sealed record Page<TItem>(IReadOnlyList<TItem> Items, string? NextPageToken);
+    private sealed record Page<TItem>(IReadOnlyList<TItem> Items, string NextPageToken);
 
-    private static async Task<IReadOnlyList<TItem>> FetchAllPagesAsync<TItem>(
-        string operation,
-        Func<string, Task<Page<TItem>>> fetchPage)
+    private static Page<TItem> Received<TItem>(
+        ListingBudget budget, long bytes, IReadOnlyList<TItem> items, string? nextPageToken)
     {
+        var next = nextPageToken ?? string.Empty;
+        budget.Receive(bytes, next);
+        return new Page<TItem>(items, next);
+    }
+
+    private async Task<IReadOnlyList<TItem>> FetchAllPagesAsync<TItem>(
+        string operation,
+        Func<string, ListingBudget, Task<Page<TItem>>> fetchPage)
+    {
+        var budget = new ListingBudget(operation, nameof(RestLedgerClientOptions.MaxResponseBodyBytes), _calls.MaxResponseBodyBytes);
         var items = new List<TItem>();
         var pageToken = string.Empty;
-        var seenPageTokens = new HashSet<string>(StringComparer.Ordinal);
-        var fetchedPages = 0;
 
         do
         {
-            var response = await fetchPage(pageToken).ConfigureAwait(false);
-            fetchedPages++;
-            var nextPageToken = response.NextPageToken ?? string.Empty;
-
-            if (nextPageToken.Length > 0 && !seenPageTokens.Add(nextPageToken))
-            {
-                throw new InvalidOperationException(
-                    $"{operation} pagination is not progressing: the server returned the page token '{nextPageToken}' that was already used earlier in this call.");
-            }
-
-            items.AddRange(response.Items);
-            pageToken = nextPageToken;
-
-            if (pageToken.Length > 0 && fetchedPages >= MaxPagesPerPaginatedCall)
-            {
-                throw new InvalidOperationException(
-                    $"{operation} pagination did not complete after {MaxPagesPerPaginatedCall} pages; aborting instead of following an unbounded page-token stream.");
-            }
+            var page = await fetchPage(pageToken, budget).ConfigureAwait(false);
+            items.AddRange(page.Items);
+            pageToken = page.NextPageToken;
         } while (pageToken.Length > 0);
 
         return items;
@@ -815,9 +828,14 @@ internal sealed partial class RestAdminClient : IAdminClient
             ? $"{path}?pageSize={PageSize}"
             : $"{path}?pageSize={PageSize}&pageToken={Uri.EscapeDataString(pageToken)}";
 
-    private static string UserPath(string userId) => $"{UsersPath}/{Uri.EscapeDataString(userId)}";
+    private static string UserPath(string userId, string parameterName) =>
+        $"{UsersPath}/{RestPathSegment.Of(userId, parameterName)}";
 
-    private static string UserRightsPath(string userId) => $"{UserPath(userId)}/rights";
+    private static string UserRightsPath(string userId, string parameterName) =>
+        $"{UserPath(userId, parameterName)}/rights";
+
+    private static string PartyPath(Party party, string parameterName) =>
+        $"{PartiesPath}/{RestPathSegment.Of(party.Value, parameterName)}";
 
     private static Task<bool> IgnoreBodyAsync(HttpResponseMessage response, CancellationToken cancellationToken) =>
         Task.FromResult(true);
@@ -830,10 +848,10 @@ internal sealed partial class RestAdminClient : IAdminClient
     }
 
     private static PartyDetails FromWire(Raw.PartyDetails details) =>
-        new(new Party(details.Party), details.IsLocal ?? false);
+        new(RestWireConversions.ToParty(details.Party), details.IsLocal ?? false);
 
-    private static string IdentityProviderConfigPath(string identityProviderId) =>
-        $"{IdentityProviderConfigsPath}/{Uri.EscapeDataString(identityProviderId)}";
+    private static string IdentityProviderConfigPath(string identityProviderId, string parameterName) =>
+        $"{IdentityProviderConfigsPath}/{RestPathSegment.Of(identityProviderId, parameterName)}";
 
     private static Raw.IdentityProviderConfig ToWire(IdentityProviderConfig config) =>
         new()
@@ -913,37 +931,38 @@ internal sealed partial class RestAdminClient : IAdminClient
             ? null
             : new VettedPackagesSnapshot(
                 (snapshot.Packages ?? []).Select(package => new VettedPackageEntry(
-                    package.PackageId,
+                    MalformedResponse.RequireNonBlank(package.PackageId, "a package id"),
                     package.PackageName,
                     package.PackageVersion,
                     package.ValidFromInclusive,
                     package.ValidUntilExclusive)).ToList(),
                 snapshot.ParticipantId,
                 snapshot.SynchronizerId,
-                (uint)(snapshot.TopologySerial ?? 0));
+                (uint)MalformedResponse.RequireNonNegative(
+                    snapshot.TopologySerial ?? 0, "the topology serial of a vetted-packages snapshot"));
 
     private static UserDetails FromWire(Raw.User user) =>
-        new(user.Id, string.IsNullOrEmpty(user.PrimaryParty) ? null : new Party(user.PrimaryParty));
+        new(MalformedResponse.RequireNonBlank(user.Id, "the id of a user"), string.IsNullOrEmpty(user.PrimaryParty) ? null : RestWireConversions.ToParty(user.PrimaryParty));
 
     private static IEnumerable<VettedPackage> FromWire(Raw.VettedPackages group) =>
         (group.Packages ?? []).Select(package => new VettedPackage(
-            package.PackageId,
+            MalformedResponse.RequireNonBlank(package.PackageId, "a package id"),
             package.PackageName,
             package.PackageVersion,
             group.ParticipantId,
-            new SynchronizerId(group.SynchronizerId)));
+            RestWireConversions.ToSynchronizerId(group.SynchronizerId)));
 
     private static UserRight FromWire(Raw.Right right) => right.Kind switch
     {
-        { CanActAs: { } actAs } => new UserRight.ActAs(new Party(actAs.Party)),
-        { CanReadAs: { } readAs } => new UserRight.ReadAs(new Party(readAs.Party)),
+        { CanActAs: { } actAs } => new UserRight.ActAs(RestWireConversions.ToParty(actAs.Party)),
+        { CanReadAs: { } readAs } => new UserRight.ReadAs(RestWireConversions.ToParty(readAs.Party)),
         { ParticipantAdmin: not null } => new UserRight.ParticipantAdmin(),
         { IdentityProviderAdmin: not null } => new UserRight.IdentityProviderAdmin(),
         { CanReadAsAnyParty: not null } => new UserRight.ReadAsAnyParty(),
-        { CanExecuteAs: { } executeAs } => new UserRight.ExecuteAs(new Party(executeAs.Party)),
+        { CanExecuteAs: { } executeAs } => new UserRight.ExecuteAs(RestWireConversions.ToParty(executeAs.Party)),
         { CanExecuteAsAnyParty: not null } => new UserRight.ExecuteAsAnyParty(),
         { CanActAsAnyParty: not null } => new UserRight.ActAsAnyParty(),
-        _ => throw new NotSupportedException("Unknown right kind served by the participant."),
+        _ => throw MalformedResponse.WithDetail("Unknown right kind served by the participant."),
     };
 
     private static Raw.Right ToWire(UserRight right) => new()

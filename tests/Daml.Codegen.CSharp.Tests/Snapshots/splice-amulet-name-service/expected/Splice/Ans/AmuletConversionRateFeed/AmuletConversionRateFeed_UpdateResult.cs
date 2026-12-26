@@ -13,6 +13,7 @@ namespace Splice.Ans.AmuletConversionRateFeed;
 /// <summary>
 /// Generated from Daml record AmuletConversionRateFeed_UpdateResult
 /// </summary>
+[global::Daml.Runtime.Data.DamlEntityAttribute(global::Splice.Ans.AmuletConversionRateFeed.DamlPackage.Id, "Splice.Ans.AmuletConversionRateFeed", "AmuletConversionRateFeed_UpdateResult")]
 public sealed record AmuletConversionRateFeed_UpdateResult(
     [property: global::Daml.Runtime.Data.DamlFieldAttribute("cid")] global::Daml.Runtime.Contracts.ContractId<global::Splice.Ans.AmuletConversionRateFeed.AmuletConversionRateFeed> Cid
 ) : global::Daml.Runtime.Data.IDamlRecord<AmuletConversionRateFeed_UpdateResult>

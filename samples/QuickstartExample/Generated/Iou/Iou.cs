@@ -22,6 +22,7 @@ namespace Iou;
 /// <summary>
 /// Generated from Daml template Iou:Iou
 /// </summary>
+[global::Daml.Runtime.Data.DamlEntityAttribute(global::Iou.DamlPackage.Id, "Iou", "Iou")]
 public sealed partial record Iou(
     [property: global::Daml.Runtime.Data.DamlFieldAttribute("issuer")] global::Daml.Runtime.Data.Party Issuer,
     [property: global::Daml.Runtime.Data.DamlFieldAttribute("owner")] global::Daml.Runtime.Data.Party Owner,
@@ -41,10 +42,10 @@ public sealed partial record Iou(
     }
 
     /// <summary>Gets the template identifier.</summary>
-    public static global::Daml.Runtime.Data.Identifier TemplateId { get; } = new("73862fe747aa7d0287c6708942caf4266b237f1b4b00cd8dfb6c1d1a46b4032c", "Iou", "Iou");
+    public static global::Daml.Runtime.Data.Identifier TemplateId { get; } = new(global::Iou.DamlPackage.Id, "Iou", "Iou");
 
     /// <summary>Gets the package ID.</summary>
-    public static string PackageId => "73862fe747aa7d0287c6708942caf4266b237f1b4b00cd8dfb6c1d1a46b4032c";
+    public static string PackageId => global::Iou.DamlPackage.Id;
 
     /// <summary>Gets the package name.</summary>
     public static string PackageName => "quickstart";

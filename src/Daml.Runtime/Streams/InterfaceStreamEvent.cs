@@ -385,7 +385,7 @@ public abstract record InterfaceStreamEvent<TInterface, TView>
     /// added after <see cref="UnclassifiedKind"/> was published, so such an event is surfaced
     /// as data rather than dropped.</param>
     /// <exception cref="ArgumentException"><paramref name="Kind"/> is
-    /// <see cref="UnclassifiedKind.Unknown"/> with a <c>null</c> <paramref name="RawKind"/>, or an
+    /// <see cref="UnclassifiedKind.Unknown"/> with a <c>null</c> or blank <paramref name="RawKind"/>, an undefined <paramref name="Kind"/>, or an
     /// enumerated <paramref name="Kind"/> with a non-<c>null</c> <paramref name="RawKind"/>.</exception>
     public sealed record Unclassified(
         LedgerOffset? Offset,
@@ -406,7 +406,7 @@ public abstract record InterfaceStreamEvent<TInterface, TView>
         /// a <c>with</c> expression.
         /// </summary>
         public string? RawKind { get; } = UnclassifiedRawKind.Validated(
-            Kind, RawKind, UnclassifiedRawKind.EventSubject, nameof(RawKind));
+            Kind, RawKind, UnclassifiedRawKind.EventSubject, nameof(Kind), nameof(RawKind));
 
         /// <summary>
         /// The id of the contract the event stands for, as the transport reported it, so a

@@ -219,6 +219,37 @@ public sealed class RestCallKindFailureContractTests : IDisposable
         thrown.Status.Should().Be(new TransportStatus.UndecodableBody());
     }
 
+    private const string SnapshotWithANegativeTopologySerial =
+        """{"pastVettedPackages": {"packages": [], "participantId": "pa", "synchronizerId": "s::1", "topologySerial": -1}}""";
+
+    [Fact]
+    public async Task A_dry_run_vetting_update_answered_with_a_negative_topology_serial_reports_UndecodableBody_and_NotCommitted()
+    {
+        var admin = AdminClientWith(
+            new RecordingHttpHandler().WithResponse(HttpStatusCode.OK, SnapshotWithANegativeTopologySerial));
+
+        var act = () => admin.UpdateVettedPackagesAsync(
+            [], dryRun: true, cancellationToken: TestContext.Current.CancellationToken);
+
+        var thrown = (await act.Should().ThrowAsync<LedgerOperationException>()).Which;
+        thrown.Status.Should().Be(new TransportStatus.UndecodableBody());
+        thrown.CommitState.Should().Be(CommitState.NotCommitted);
+    }
+
+    [Fact]
+    public async Task An_applied_vetting_update_answered_with_a_negative_topology_serial_reports_UndecodableBody_and_Committed()
+    {
+        var admin = AdminClientWith(
+            new RecordingHttpHandler().WithResponse(HttpStatusCode.OK, SnapshotWithANegativeTopologySerial));
+
+        var act = () => admin.UpdateVettedPackagesAsync(
+            [], dryRun: false, cancellationToken: TestContext.Current.CancellationToken);
+
+        var thrown = (await act.Should().ThrowAsync<LedgerOperationException>()).Which;
+        thrown.Status.Should().Be(new TransportStatus.UndecodableBody());
+        thrown.CommitState.Should().Be(CommitState.Committed);
+    }
+
     [Fact]
     public async Task A_dry_run_vetting_update_the_participant_never_answered_reports_NotCommitted()
     {
@@ -382,25 +413,53 @@ public sealed class RestCallKindFailureContractTests : IDisposable
 
     [Theory]
     [MemberData(nameof(AllReads))]
-    [MemberData(nameof(AllWrites))]
-    public async Task A_rejection_whose_error_body_cannot_be_read_propagates_unchanged_and_is_never_reported_as_committed(
+    public async Task A_read_rejected_with_an_error_body_that_cannot_be_decoded_is_treated_as_a_rejection_without_a_body(
         string operation)
     {
-        var act = () => InvokeAsync(operation, new RejectionWithAnUnreadableErrorBodyHandler());
+        var thrown = await ThrownAsync(operation, new RejectionWithAnUnreadableErrorBodyHandler());
 
-        var thrown = await act.Should().ThrowAsync<InvalidOperationException>();
-        thrown.Which.Should().NotBeOfType<LedgerOperationException>();
+        thrown.Status.Should().Be(new TransportStatus.Http(HttpStatusCode.ServiceUnavailable));
+        thrown.ErrorId.Should().BeNull();
+        thrown.Category.Should().BeNull();
+        thrown.CommitState.Should().Be(CommitState.NotCommitted);
+    }
+
+    [Theory]
+    [MemberData(nameof(AllWrites))]
+    public async Task A_write_rejected_with_an_error_body_that_cannot_be_decoded_reports_Unknown_and_never_Committed(
+        string operation)
+    {
+        var thrown = await ThrownAsync(operation, new RejectionWithAnUnreadableErrorBodyHandler());
+
+        thrown.Status.Should().Be(new TransportStatus.Http(HttpStatusCode.ServiceUnavailable));
+        thrown.ErrorId.Should().BeNull();
+        thrown.Category.Should().BeNull();
+        thrown.CommitState.Should().Be(CommitState.Unknown);
+        thrown.CommitState.Should().NotBe(CommitState.Committed);
     }
 
     [Fact]
-    public async Task TrySubmitAndWaitForTransactionAsync_does_not_report_CommittedUndecodable_for_a_rejection_with_an_unreadable_error_body()
+    public async Task GetLedgerEndAsync_answered_400_with_an_unknown_charset_raises_Http_400_and_NotCommitted()
+    {
+        var transport = new RejectionWithAnUnreadableErrorBodyHandler(
+            HttpStatusCode.BadRequest, "application/json; charset=bogus", """{"code": "X"}""");
+
+        var thrown = await ThrownAsync(nameof(RestLedgerClient.GetLedgerEndAsync), transport);
+
+        thrown.Status.Should().Be(new TransportStatus.Http(HttpStatusCode.BadRequest));
+        thrown.CommitState.Should().Be(CommitState.NotCommitted);
+    }
+
+    [Fact]
+    public async Task TrySubmitAndWaitForTransactionAsync_reports_a_rejection_with_an_unreadable_error_body_as_an_infrastructure_error()
     {
         var client = LedgerClientWith(new RejectionWithAnUnreadableErrorBodyHandler());
 
-        var act = () => client.TrySubmitAndWaitForTransactionAsync(
+        var outcome = await client.TrySubmitAndWaitForTransactionAsync(
             Submission(), cancellationToken: TestContext.Current.CancellationToken);
 
-        await act.Should().ThrowAsync<InvalidOperationException>();
+        outcome.Should().BeOfType<ExerciseOutcome<TransactionResult>.InfraError>()
+            .Which.Status.Should().Be(new TransportStatus.Http(HttpStatusCode.ServiceUnavailable));
     }
 
     [Fact]
@@ -567,14 +626,17 @@ public sealed class RestCallKindFailureContractTests : IDisposable
             Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK) { Content = new FailingBodyContent(failure) });
     }
 
-    private sealed class RejectionWithAnUnreadableErrorBodyHandler : HttpMessageHandler
+    private sealed class RejectionWithAnUnreadableErrorBodyHandler(
+        HttpStatusCode status = HttpStatusCode.ServiceUnavailable,
+        string contentType = "text/html; charset=bogus-charset",
+        string body = "<html>bad gateway</html>") : HttpMessageHandler
     {
         protected override Task<HttpResponseMessage> SendAsync(
             HttpRequestMessage request, CancellationToken cancellationToken)
         {
-            var body = new ByteArrayContent("<html>bad gateway</html>"u8.ToArray());
-            body.Headers.TryAddWithoutValidation("Content-Type", "text/html; charset=bogus-charset");
-            return Task.FromResult(new HttpResponseMessage(HttpStatusCode.ServiceUnavailable) { Content = body });
+            var content = new ByteArrayContent(System.Text.Encoding.UTF8.GetBytes(body));
+            content.Headers.TryAddWithoutValidation("Content-Type", contentType);
+            return Task.FromResult(new HttpResponseMessage(status) { Content = content });
         }
     }
 

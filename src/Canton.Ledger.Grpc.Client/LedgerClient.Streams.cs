@@ -56,7 +56,7 @@ internal sealed partial class LedgerClient
         var opening = await _invoker.OpenStreamAsync(activity, cancellationToken).ConfigureAwait(false);
         if (opening.Fault is { } openingFault)
         {
-            LogCompletionStreamError(_logger, openingFault.Status, _options.StatusDescriptionOf(openingFault.Status, openingFault.Message));
+            LogCompletionStreamFault(openingFault.Status, openingFault.Message);
             yield return new CompletionStreamEvent.StreamError(
                 openingFault.Status, openingFault.Message, openingFault.Category, openingFault.ErrorId, openingFault.SourceException);
             yield break;
@@ -84,7 +84,7 @@ internal sealed partial class LedgerClient
             var step = await StreamMoveResult.NextAsync(stream, cancellationToken).ConfigureAwait(false);
             if (step.RecordFault(activity, _options) is { } fault)
             {
-                LogCompletionStreamError(_logger, fault.Status, _options.StatusDescriptionOf(fault.Status, fault.Message));
+                LogCompletionStreamFault(fault.Status, fault.Message);
                 yield return new CompletionStreamEvent.StreamError(
                     fault.Status, fault.Message, fault.Category, fault.ErrorId, fault.SourceException);
                 yield break;
@@ -249,7 +249,7 @@ internal sealed partial class LedgerClient
         var opening = await _invoker.OpenStreamAsync(activity, cancellationToken).ConfigureAwait(false);
         if (opening.Fault is { } openingFault)
         {
-            LogSubscribeStreamError(_logger, typeof(T).Name, openingFault.Status, _options.StatusDescriptionOf(openingFault.Status, openingFault.Message));
+            LogSubscribeStreamFault(typeof(T).Name, openingFault.Status, openingFault.Message);
             yield return new ContractStreamEvent<T>.StreamError(
                 openingFault.Status, openingFault.Message, openingFault.Category, openingFault.ErrorId, openingFault.SourceException);
             yield break;
@@ -268,7 +268,7 @@ internal sealed partial class LedgerClient
             var step = await StreamMoveResult.NextAsync(stream, cancellationToken).ConfigureAwait(false);
             if (step.RecordFault(activity, _options) is { } fault)
             {
-                LogSubscribeStreamError(_logger, typeof(T).Name, fault.Status, _options.StatusDescriptionOf(fault.Status, fault.Message));
+                LogSubscribeStreamFault(typeof(T).Name, fault.Status, fault.Message);
                 yield return new ContractStreamEvent<T>.StreamError(
                     fault.Status, fault.Message, fault.Category, fault.ErrorId, fault.SourceException);
                 yield break;
@@ -337,7 +337,7 @@ internal sealed partial class LedgerClient
         var opening = await _invoker.OpenStreamAsync(activity, cancellationToken).ConfigureAwait(false);
         if (opening.Fault is { } openingFault)
         {
-            LogSubscribeStreamError(_logger, typeof(T).Name, openingFault.Status, _options.StatusDescriptionOf(openingFault.Status, openingFault.Message));
+            LogSubscribeStreamFault(typeof(T).Name, openingFault.Status, openingFault.Message);
             yield return new AcsSnapshotEntry<T>.StreamError(
                 openingFault.Status, openingFault.Message, openingFault.Category, openingFault.ErrorId, openingFault.SourceException);
             yield break;
@@ -365,7 +365,7 @@ internal sealed partial class LedgerClient
             var step = await StreamMoveResult.NextAsync(stream, cancellationToken).ConfigureAwait(false);
             if (step.RecordFault(activity, _options) is { } fault)
             {
-                LogSubscribeStreamError(_logger, typeof(T).Name, fault.Status, _options.StatusDescriptionOf(fault.Status, fault.Message));
+                LogSubscribeStreamFault(typeof(T).Name, fault.Status, fault.Message);
                 yield return new AcsSnapshotEntry<T>.StreamError(
                     fault.Status, fault.Message, fault.Category, fault.ErrorId, fault.SourceException);
                 yield break;
@@ -403,11 +403,32 @@ internal sealed partial class LedgerClient
             response => response,
             cancellationToken);
 
+    private void LogCompletionStreamFault(TransportStatus status, string message)
+    {
+        LogCompletionStreamError(_logger, status, ActivityHelper.DetailFreeDescriptionOf(status, message));
+        if (_options.EmitPartyAndContractSpanTags && status is not TransportStatus.NoResponse)
+        {
+            LogCompletionStreamErrorDetail(_logger, status, message);
+        }
+    }
+
+    private void LogSubscribeStreamFault(string templateType, TransportStatus status, string message)
+    {
+        LogSubscribeStreamError(_logger, templateType, status, ActivityHelper.DetailFreeDescriptionOf(status, message));
+        if (_options.EmitPartyAndContractSpanTags && status is not TransportStatus.NoResponse)
+        {
+            LogSubscribeStreamErrorDetail(_logger, templateType, status, message);
+        }
+    }
+
     [LoggerMessage(Level = LogLevel.Information, Message = "Completion stream started from offset {BeginExclusiveOffset}")]
     private static partial void LogCompletionStreamStarted(ILogger logger, long beginExclusiveOffset);
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "Completion stream failed: {Status} {Detail}")]
     private static partial void LogCompletionStreamError(ILogger logger, TransportStatus status, string detail);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "Completion stream failure detail: {Status} {Detail}")]
+    private static partial void LogCompletionStreamErrorDetail(ILogger logger, TransportStatus status, string detail);
 
     [LoggerMessage(Level = LogLevel.Debug, Message = "Completion stream skipped variant {Variant}")]
     private static partial void LogCompletionStreamVariantSkipped(ILogger logger, CompletionStreamResponse.CompletionResponseOneofCase variant);
@@ -423,6 +444,9 @@ internal sealed partial class LedgerClient
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "Subscribe stream failed for {TemplateType}: {Status} {Detail}")]
     private static partial void LogSubscribeStreamError(ILogger logger, string templateType, TransportStatus status, string detail);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "Subscribe stream failure detail for {TemplateType}: {Status} {Detail}")]
+    private static partial void LogSubscribeStreamErrorDetail(ILogger logger, string templateType, TransportStatus status, string detail);
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "Active contracts snapshot for {TemplateType} could not classify entry {ContractEntryCase} — surfaced as Unclassified ({Kind}) carrying offset {Offset}")]
     private static partial void LogActiveContractEntryUnclassified(ILogger logger, string templateType, GetActiveContractsResponse.ContractEntryOneofCase contractEntryCase, UnclassifiedKind kind, long? offset);

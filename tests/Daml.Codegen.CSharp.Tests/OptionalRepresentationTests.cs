@@ -30,7 +30,6 @@ public class OptionalRepresentationTests
             Version = new Version(1, 0, 0),
             LfVersion = "2.1",
             Modules = modules,
-            DependencyReferences = []
         };
 
     private static DarCrossPackageResolver ResolverOver(DamlPackage local, params DamlPackage[] dependencies) =>
@@ -58,7 +57,6 @@ public class OptionalRepresentationTests
             Version = new Version(1, 0, 0),
             LfVersion = "2.1",
             Modules = [ShapesModule(dataTypes)],
-            DependencyReferences = []
         };
 
     private static DamlPackage StdlibPackage(params DamlDataType[] dataTypes) =>
@@ -75,7 +73,6 @@ public class OptionalRepresentationTests
                 Interfaces = [],
                 DataTypes = dataTypes,
             }],
-            DependencyReferences = []
         };
 
     private static DamlType RewriteAgainst(DamlType type, params DamlDataType[] declarations) =>

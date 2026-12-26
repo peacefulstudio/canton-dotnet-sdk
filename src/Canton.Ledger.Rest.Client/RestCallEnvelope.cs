@@ -26,6 +26,17 @@ internal sealed partial class RestCallEnvelope(
         CancellationToken cancellationToken)
         where TResponse : class
     {
+        return await SendAsync<TResponse, TResult>(call, (response, _) => project(response), timeout, cancellationToken)
+            .ConfigureAwait(false);
+    }
+
+    public async Task<TResult> SendAsync<TResponse, TResult>(
+        RestCall call,
+        Func<TResponse, long, TResult> project,
+        TimeSpan? timeout,
+        CancellationToken cancellationToken)
+        where TResponse : class
+    {
         var attempt = await AttemptJsonAsync(call, project, updateIdOf: null, timeout, cancellationToken).ConfigureAwait(false);
         return Unwrap(attempt, call);
     }
@@ -61,7 +72,8 @@ internal sealed partial class RestCallEnvelope(
         Func<RetriedDuplicateVerdict, ExerciseOutcome<TProjection>, CancellationToken, Task<ExerciseOutcome<TProjection>>>? resolveRetriedDuplicate = null)
         where TResponse : class
     {
-        var attempt = await AttemptJsonAsync(call, project, updateIdOf, timeout, cancellationToken).ConfigureAwait(false);
+        var attempt = await AttemptJsonAsync<TResponse, ExerciseOutcome<TProjection>>(
+            call, (response, _) => project(response), updateIdOf, timeout, cancellationToken).ConfigureAwait(false);
         var outcome = attempt switch
         {
             Attempt<ExerciseOutcome<TProjection>>.Ok ok => ok.Result,
@@ -88,15 +100,25 @@ internal sealed partial class RestCallEnvelope(
     internal Task<byte[]> ReadBodyBytesAsync(HttpResponseMessage response, CancellationToken cancellationToken) =>
         ResponseBodyCap.ReadBytesAsync(response.Content, MaxResponseBodyBytes, cancellationToken);
 
-    internal Task<string> ReadBodyTextAsync(HttpResponseMessage response, CancellationToken cancellationToken) =>
-        ResponseBodyCap.ReadTextAsync(response.Content, MaxResponseBodyBytes, cancellationToken);
+    internal async Task<string> ReadBodyTextAsync(HttpResponseMessage response, CancellationToken cancellationToken)
+    {
+        try
+        {
+            return await ResponseBodyCap.ReadTextAsync(response.Content, MaxResponseBodyBytes, cancellationToken)
+                .ConfigureAwait(false);
+        }
+        catch (InvalidOperationException refusedCharset) when (ResponseBodyCap.IsCharsetRefusal(refusedCharset))
+        {
+            throw ResponseBodyCap.CharsetRefusal(response.Content, refusedCharset);
+        }
+    }
 
     internal HttpClient CreateClient() =>
         httpClientFactory.CreateClient(ServiceCollectionExtensions.HttpClientName);
 
     private Task<Attempt<TResult>> AttemptJsonAsync<TResponse, TResult>(
         RestCall call,
-        Func<TResponse, TResult> project,
+        Func<TResponse, long, TResult> project,
         Func<TResponse, string?>? updateIdOf,
         TimeSpan? timeout,
         CancellationToken cancellationToken)
@@ -109,13 +131,24 @@ internal sealed partial class RestCallEnvelope(
             {
                 using var capped = await ResponseBodyCap.CapAsync(response.Content, MaxResponseBodyBytes, token)
                     .ConfigureAwait(false);
-                decoded = await capped
-                    .ReadFromJsonAsync<TResponse>(RestRefitSettings.SerializerOptions, token)
-                    .ConfigureAwait(false);
+                try
+                {
+                    decoded = await capped.Content
+                        .ReadFromJsonAsync<TResponse>(RestRefitSettings.SerializerOptions, token)
+                        .ConfigureAwait(false);
+                }
+                catch (JsonException unreadableBody)
+                {
+                    return Failed<TResult>(ClassifyUndecodable(unreadableBody, call.MalformedBodyMessagePrefix, updateId: null));
+                }
+                catch (InvalidOperationException refusedCharset) when (ResponseBodyCap.IsCharsetRefusal(refusedCharset))
+                {
+                    throw ResponseBodyCap.CharsetRefusal(response.Content, refusedCharset);
+                }
 
                 return decoded is null
                     ? Failed<TResult>(new LedgerCallEnding.Unreadable(call.MissingBodyMessage, Cause: null, UpdateId: null))
-                    : new Attempt<TResult>.Ok(project(decoded));
+                    : new Attempt<TResult>.Ok(project(decoded, capped.BytesRead));
             },
             () => decoded is null || updateIdOf is null ? null : updateIdOf(decoded),
             timeout,
@@ -250,9 +283,8 @@ internal sealed partial class RestCallEnvelope(
 
     private static bool IsUndecodableBody(Exception failure) =>
         MalformedResponse.IsWireDecodeFailure(failure)
-        || (MalformedResponse.IsUndecodableWireValue(failure) && failure is not ProjectionRefusalException)
         || IsPayloadRefusal(failure)
-        || failure is ResponseBodyTooLargeException;
+        || failure is ResponseTooLargeException;
 
     private const string CommittedButUndecodablePrefix =
         "The command committed, but its transaction could not be decoded: ";
@@ -283,6 +315,11 @@ internal sealed partial class RestCallEnvelope(
                 : new LedgerCallEnding.Unreadable(TransportMessage(failure, deadlineExceeded), failure, updateId);
         }
 
+        return ClassifyUndecodable(failure, malformedBodyMessagePrefix, updateId);
+    }
+
+    private LedgerCallEnding ClassifyUndecodable(Exception failure, string malformedBodyMessagePrefix, string? updateId)
+    {
         LogUndecodableResponseBody(logger, failure);
         var messagePrefix = IsPayloadRefusal(failure) ? CommittedButUndecodablePrefix : malformedBodyMessagePrefix;
         return new LedgerCallEnding.Unreadable($"{messagePrefix}{failure.Message}", failure, updateId);

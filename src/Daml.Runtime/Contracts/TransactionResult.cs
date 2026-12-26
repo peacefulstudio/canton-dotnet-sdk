@@ -33,7 +33,8 @@ public sealed record SubmitAndWaitResult(
 /// typed <see cref="ContractId{T}"/> values via <see cref="TransactionResultExtensions"/>.</param>
 /// <param name="ArchivedContractIds">Raw contract IDs archived by the transaction. No element may be
 /// null, empty or whitespace; the record throws <see cref="ArgumentException"/> otherwise, at
-/// construction and through a <c>with</c> expression.</param>
+/// construction and through a <c>with</c> expression. A <c>System.Text.Json</c> read with a blank
+/// id throws the same <see cref="ArgumentException"/>, not a <see cref="System.Text.Json.JsonException"/>.</param>
 /// <param name="CommandId">The effective command id the participant recorded for the
 /// submission that produced this transaction, used for deduplication; <c>null</c> when
 /// the participant reported none. The Ledger API omits the command id on transactions
@@ -99,7 +100,8 @@ public sealed record TransactionResult(
 /// <param name="EventId">The ledger-assigned event identifier.</param>
 /// <param name="ContractId">The on-ledger contract ID. Must not be null,
 /// empty or whitespace; the record throws <see cref="ArgumentException"/> otherwise, at
-/// construction and through a <c>with</c> expression.</param>
+/// construction and through a <c>with</c> expression. A <c>System.Text.Json</c> read with a blank
+/// id throws the same <see cref="ArgumentException"/>, not a <see cref="System.Text.Json.JsonException"/>.</param>
 /// <param name="TemplateId">The template identifier (package + module + entity).</param>
 /// <param name="Payload">The create-arguments record — <see cref="TreeEvent.Created.CreateArguments"/>
 /// under the name the snapshot-side shapes use for the same slot (compare

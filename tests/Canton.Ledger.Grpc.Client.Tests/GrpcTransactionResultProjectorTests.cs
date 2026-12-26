@@ -29,8 +29,8 @@ public class GrpcTransactionResultProjectorTests
 
         var act = () => GrpcTransactionResultProjector.Project(responseWithNoTransaction);
 
-        act.Should().Throw<InvalidOperationException>()
-            .WithMessage("*no Transaction was present*");
+        act.Should().ThrowExactly<MalformedResponseException>()
+            .WithMessage("Malformed response from ledger: Server returned a successful response but no Transaction was present.");
     }
 
     public static TheoryData<Event, string> EventsMissingRequiredFields => new()

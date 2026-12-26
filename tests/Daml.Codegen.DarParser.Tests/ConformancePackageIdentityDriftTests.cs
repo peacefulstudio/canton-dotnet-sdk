@@ -93,10 +93,10 @@ public sealed class ConformancePackageIdentityDriftTests
             ["contractkeys/contractkeys.dar"] = "111f6672984fc59edda613fad3fab08a4c25815181d6843312a5c5b46225c337",
             ["crossmodulecollision/crossmodulecollision.dar"] = "674d886bc72e1fe8d4b9eb85203eb56ca29116dfc769eeeafc977c0e1a887c74",
             ["defaulttarget/defaulttarget.dar"] = "b4407177424383cbb474e2b574411c43024435e8007bdf90445a30da9add2251",
-            ["lf24/lf24.dar"] = "11b83285dfaaaf75d535bf22a3b1e9501f3e9c7df7c2adeec439ec77c40de400",
+            ["lf24/lf24.dar"] = "f1d073524a2f032f8c8e474dfe196d6a5902c193a5aa2c267f32054aa8c267ac",
             ["lf25rc1/lf25rc1.dar"] = "708ff3391df8290ab903cb84c6ac119ccb84dce2bb96aa39e5438d19a45fce88",
             ["collectionoptionals/collectionoptionals.dar"] = "7764b4d970a119786e5c0c11f971d447e09a0ac75f2fe29162723ba6c7f6f002",
-            ["nonserializable/nonserializable.dar"] = "9945469c2677bb8ba341678233b394f3222cc1cf72687301cbff3a3aa5ad912b",
+            ["nonserializable/nonserializable.dar"] = "8a4c82c3175d0c4ab6783981a6c2be77c3d2c0ffb6998f658f7bfc76951a067e",
             ["richtypes/richtypes.dar"] = "3acb9f11503a1c56db40eb057c7f630247329f66bde28d381d31955a1b334a2c",
         };
 
@@ -244,5 +244,22 @@ public sealed class ConformancePackageIdentityDriftTests
             + "re-running scripts/set-conformance-package-name.sh, so its package name no longer "
             + "matches its own content — the exact fixed-name collision content-addressing exists "
             + "to prevent");
+    }
+
+    [Theory]
+    [InlineData("nonserializable")]
+    [InlineData("lf24")]
+    public async Task Live_target_built_dar_carries_the_package_name_its_current_sources_hash_to(string package)
+    {
+        var archive = await DarArchive.ReadAsync(
+            Path.Combine(LocateRepoRoot(), "conformance", package, $"{package}.dar"),
+            TestContext.Current.CancellationToken);
+        var expectedName = ExpectedContentAddressedName(package, package);
+
+        archive.MainPackage.Name.Should().Be(
+            expectedName,
+            $"conformance/{package}/{package}.dar was rebuilt without first re-running "
+            + "scripts/set-conformance-package-name.sh, so a LocalNet that already holds the previous build "
+            + "answers the upload with KNOWN_PACKAGE_VERSION and the live tests run against the old package");
     }
 }

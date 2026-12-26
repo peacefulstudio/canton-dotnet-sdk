@@ -12,6 +12,7 @@ namespace Daml.Runtime.Stdlib;
 /// <summary>
 /// Generated from Daml record GeneralError
 /// </summary>
+[global::Daml.Runtime.Data.DamlEntityAttribute("f181cd661f7af3a60bdaae4b0285a2a67beb55d6910fc8431dbae21a5825ec0f", "DA.Exception.GeneralError", "GeneralError")]
 public sealed record GeneralError(
     [property: global::Daml.Runtime.Data.DamlFieldAttribute("message")] string Message
 ) : global::Daml.Runtime.Data.IDamlRecord<GeneralError>

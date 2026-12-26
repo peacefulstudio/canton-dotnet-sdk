@@ -16,6 +16,7 @@ namespace Splice.Ans.AmuletConversionRateFeed;
 /// <summary>
 /// Generated from Daml record MarkerContext
 /// </summary>
+[global::Daml.Runtime.Data.DamlEntityAttribute(global::Splice.Ans.AmuletConversionRateFeed.DamlPackage.Id, "Splice.Ans.AmuletConversionRateFeed", "MarkerContext")]
 public sealed record MarkerContext(
     global::Daml.Runtime.Contracts.ContractId<global::Splice.Api.FeaturedAppRightV1.IFeaturedAppRight> FeaturedAppRightCid,
     global::System.Collections.Generic.IReadOnlyList<global::Splice.Api.FeaturedAppRightV1.AppRewardBeneficiary> Beneficiaries

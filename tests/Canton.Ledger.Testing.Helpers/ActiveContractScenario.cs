@@ -41,6 +41,55 @@ public enum InterfaceViewRendering
 }
 
 /// <summary>
+/// Which component of which identifier the scenario's own event carries as nothing but whitespace.
+/// Every identifier an event carries is held to the same rule, so each transport's parity subclass
+/// renders the one this names blank and leaves every other identifier well formed.
+/// </summary>
+public enum BlankIdentifierComponent
+{
+    /// <summary>Every identifier the event carries is well formed.</summary>
+    None,
+
+    /// <summary>The package id of the event's template identifier.</summary>
+    TemplatePackageId,
+
+    /// <summary>The module name of the event's template identifier.</summary>
+    TemplateModuleName,
+
+    /// <summary>The entity name of the event's template identifier.</summary>
+    TemplateEntityName,
+
+    /// <summary>The package id of the interface a created event's interface view names.</summary>
+    InterfaceViewPackageId,
+
+    /// <summary>The package id of an interface an archived or exercised event lists as implemented.</summary>
+    ImplementedInterfacePackageId,
+
+    /// <summary>The package id of the interface an exercised event's choice was exercised through.</summary>
+    ExercisedInterfacePackageId,
+
+    /// <summary>
+    /// The package id of the template identifier on the unassigned event of an
+    /// <see cref="ActiveContractEntry.IncompleteUnassigned"/> entry.
+    /// </summary>
+    UnassignedTemplatePackageId,
+}
+
+/// <summary>Renders the component a <see cref="BlankIdentifierComponent"/> names.</summary>
+public static class BlankIdentifierComponentRendering
+{
+    /// <summary>The whitespace a blank identifier component is rendered as.</summary>
+    public const string Blank = " ";
+
+    /// <summary>
+    /// <see cref="Blank"/> when <paramref name="blank"/> names <paramref name="component"/>, otherwise
+    /// <paramref name="wellFormed"/>.
+    /// </summary>
+    public static string Render(this BlankIdentifierComponent blank, BlankIdentifierComponent component, string wellFormed) =>
+        blank == component ? Blank : wellFormed;
+}
+
+/// <summary>
 /// A transport-neutral description of one active-contract entry. Each transport's parity subclass
 /// renders it into its own wire shape — protobuf messages for gRPC, a JSON body for HTTP — so the
 /// shared assertions compare classification outcomes rather than encodings.
@@ -49,6 +98,9 @@ public sealed record ActiveContractScenario
 {
     /// <summary>The wire fixture values both transports render, so their outcomes are comparable.</summary>
     public const string ContractId = "00holding";
+
+    /// <summary>The package id a well-formed created event's template identifier carries.</summary>
+    public const string DefaultTemplatePackageId = "tmpl-pkg";
 
     /// <summary>The module name of <see cref="TemplateMarker"/>.</summary>
     public static string ModuleName { get; } = TemplateMarker.TemplateId.ModuleName;
@@ -127,6 +179,15 @@ public sealed record ActiveContractScenario
 
     /// <summary>The created event's entity name — the lever that decides whether the marker matches.</summary>
     public string EntityName { get; init; } = MatchingEntityName;
+
+    /// <summary>Renders the created event with a contract key and its hash.</summary>
+    public bool IncludeContractKey { get; init; }
+
+    /// <summary>The package id the created event's template identifier carries.</summary>
+    public string TemplatePackageId { get; init; } = DefaultTemplatePackageId;
+
+    /// <summary>The identifier component the entry renders blank.</summary>
+    public BlankIdentifierComponent BlankComponent { get; init; }
 
     /// <summary>The synchronizer the entry carries, or <c>null</c> to omit it entirely.</summary>
     public string? Synchronizer { get; init; } = SynchronizerId;

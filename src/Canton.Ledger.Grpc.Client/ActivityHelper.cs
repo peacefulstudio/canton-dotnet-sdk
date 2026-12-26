@@ -99,9 +99,10 @@ internal static class ActivityHelper
         options.EmitPartyAndContractSpanTags ? exception.Message : exception.GetType().Name;
 
     internal static string StatusDescriptionOf(this LedgerClientOptions options, TransportStatus status, string message) =>
-        options.EmitPartyAndContractSpanTags || status is TransportStatus.NoResponse
-            ? message
-            : ErrorTypeOf(status);
+        options.EmitPartyAndContractSpanTags ? message : DetailFreeDescriptionOf(status, message);
+
+    internal static string DetailFreeDescriptionOf(TransportStatus status, string message) =>
+        status is TransportStatus.NoResponse ? message : ErrorTypeOf(status);
 
     internal static string StatusDescriptionOfCommittedUndecodable(this LedgerClientOptions options, string message) =>
         options.EmitPartyAndContractSpanTags ? message : CommittedUndecodableErrorType;

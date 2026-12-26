@@ -228,6 +228,10 @@ internal sealed partial class PackageNameTable
             {
                 names.Add(registration.ClassName);
             }
+            if (DamlPackageClassName(module.Name) is { } damlPackageClassName)
+            {
+                names.Add(damlPackageClassName);
+            }
             namesByModule[module.Name] = names;
         }
         return namesByModule;

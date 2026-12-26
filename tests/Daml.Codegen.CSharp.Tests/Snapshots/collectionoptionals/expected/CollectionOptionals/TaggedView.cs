@@ -15,6 +15,7 @@ namespace CollectionOptionals;
 /// <summary>
 /// Generated from Daml record TaggedView
 /// </summary>
+[global::Daml.Runtime.Data.DamlEntityAttribute(global::CollectionOptionals.DamlPackage.Id, "CollectionOptionals", "TaggedView")]
 public sealed record TaggedView(
     global::System.Collections.Generic.IReadOnlyList<string?> Tags
 ) : global::CollectionOptionals.ITagged, global::Daml.Runtime.Data.IDamlRecord<TaggedView>

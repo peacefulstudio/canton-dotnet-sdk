@@ -25,6 +25,7 @@ namespace Canton.Ledger.Client.Parity.Tests;
 public abstract class ExplicitDisclosureParityTests
 {
     private const long OfferPrice = 4217L;
+    private const string CorpusPackageId = "111f6672984fc59edda613fad3fab08a4c25815181d6843312a5c5b46225c337";
 
     /// <summary>Opens a lane with an issuer and a reader party the client may act as, for one test.</summary>
     protected abstract Task<CapabilityLane<(ICantonLedgerClient Client, Party Issuer, Party Reader)>>
@@ -59,7 +60,7 @@ public abstract class ExplicitDisclosureParityTests
 
         var disclosure = activeOffer.Disclosure.Should().NotBeNull().And.Subject.As<DisclosedContract>();
         disclosure.ContractId.Should().Be(offerCid.Value);
-        disclosure.TemplateId.Should().Be(Offer.TemplateId);
+        disclosure.TemplateId.Should().Be(new Identifier(CorpusPackageId, "Disclosure", "Offer"));
         disclosure.SynchronizerId.Should().Be(activeOffer.SynchronizerId);
 
         var inspected = await client.TrySubmitAndWaitForTransactionTreeAsync(
@@ -107,7 +108,7 @@ public abstract class ExplicitDisclosureParityTests
 
         byId.Should().NotBeNull();
         byId!.ContractId.Should().Be(fromAcs.ContractId);
-        byId.TemplateId.Should().Be(Offer.TemplateId);
+        byId.TemplateId.Should().Be(new Identifier(CorpusPackageId, "Disclosure", "Offer"));
         byId.CreatedEventBlob.ToArray().Should().Equal(fromAcs.CreatedEventBlob.ToArray());
         byId.SynchronizerId.Should().BeNull();
     }
@@ -173,7 +174,7 @@ public abstract class ExplicitDisclosureParityTests
 
         disclosure.Should().NotBeNull();
         disclosure!.ContractId.Should().Be(stewardCid.Value);
-        disclosure.TemplateId.Should().Be(Steward.TemplateId);
+        disclosure.TemplateId.Should().Be(new Identifier(CorpusPackageId, "ContractKeys", "Steward"));
         disclosure.CreatedEventBlob.Length.Should().BePositive();
         disclosure.SynchronizerId.Should().BeNull();
     }

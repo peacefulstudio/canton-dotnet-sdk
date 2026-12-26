@@ -13,6 +13,7 @@ namespace Splice.Ans;
 /// <summary>
 /// Generated from Daml record AnsEntryContext_RejectEntryInitialPaymentResult
 /// </summary>
+[global::Daml.Runtime.Data.DamlEntityAttribute(global::Splice.Ans.DamlPackage.Id, "Splice.Ans", "AnsEntryContext_RejectEntryInitialPaymentResult")]
 public sealed record AnsEntryContext_RejectEntryInitialPaymentResult(
     [property: global::Daml.Runtime.Data.DamlFieldAttribute("amuletSum")] global::Splice.Amulet.AmuletCreateSummary<global::Daml.Runtime.Contracts.ContractId<global::Splice.Amulet.Amulet>> AmuletSum
 ) : global::Daml.Runtime.Data.IDamlRecord<AnsEntryContext_RejectEntryInitialPaymentResult>

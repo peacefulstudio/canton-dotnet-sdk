@@ -5,7 +5,7 @@ Part of the [Canton .NET SDK](https://github.com/peacefulstudio/canton-dotnet-sd
 ## Installation
 
 ```bash
-dotnet add package Canton.Ledger.Kernel --version 0.8.3
+dotnet add package Canton.Ledger.Kernel --version 0.8.4
 ```
 
 ## Key Types
@@ -144,3 +144,7 @@ Raw calls are the exception to "retried when enabled": the gRPC `CreateCallInvok
 - `Canton.Ledger.Abstractions` — transport-neutral contract layer that declares `ITokenProvider`
 - `Canton.Ledger.Grpc.Client` — gRPC client that consumes `ITokenProvider`
 - `Canton.Ledger.Pqs.Client` — PQS query client
+
+## Trademarks
+
+Canton and Daml are registered trademarks of Digital Asset (Switzerland) GmbH. Digital Asset is not affiliated with, and has not sponsored or endorsed, this SDK.

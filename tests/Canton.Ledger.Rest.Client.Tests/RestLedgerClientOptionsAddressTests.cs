@@ -21,7 +21,7 @@ public class RestLedgerClientOptionsAddressTests
         var failure = results.Should().ContainSingle().Subject;
         failure.MemberNames.Should().Equal("HttpAddress");
         failure.ErrorMessage.Should().Be(
-            $"HttpAddress '{address}' must be an absolute http or https URI, for example 'http://localhost:7575'.");
+            $"HttpAddress '{address}' must be an absolute http or https URI, for example 'https://localhost:7575'.");
     }
 
     [Theory]

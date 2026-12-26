@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 
 using System.Globalization;
+using System.Runtime.CompilerServices;
 using System.Numerics;
 using System.Text.Json;
 using System.Text.Json.Nodes;
@@ -24,12 +25,12 @@ namespace Daml.Runtime.Serialization;
 /// the same instance for callers who want it by reference rather than by construction.
 /// </remarks>
 /// <param name="MaxInputCharacters">Maximum accepted JSON string length in UTF-16 code units.</param>
-/// <param name="MaxArrayElements">Maximum accepted element count for any single JSON array.</param>
+/// <param name="MaxArrayElements">Maximum accepted element count for any single JSON array, and property count for any single JSON object read without a type schema.</param>
 public sealed record DamlJsonDeserializationLimits(
     int MaxInputCharacters = 16 * 1024 * 1024,
     int MaxArrayElements = 100_000)
 {
-    /// <summary>The hardened default limits: 16 MiB of input, 100,000 elements per array.</summary>
+    /// <summary>The hardened default limits: 16 MiB of input, 100,000 elements per array or properties per object.</summary>
     public static DamlJsonDeserializationLimits Default { get; } = new();
 }
 
@@ -60,6 +61,8 @@ public static class DamlJsonSerializer
         Converters = { new DamlValueJsonConverter() }
     };
 
+    private static readonly ConditionalWeakTable<JsonSerializerOptions, JsonSerializerOptions> ReadOnlyOptionsWithConverter = new();
+
     internal static readonly JsonDocumentOptions DocumentOptions = new()
     {
         MaxDepth = JsonReaderWriterMaxDepth,
@@ -73,13 +76,17 @@ public static class DamlJsonSerializer
     /// Supplying <paramref name="options"/> replaces the hardened defaults entirely:
     /// re-apply <c>AllowDuplicateProperties = false</c> and a bounded <c>MaxDepth</c>
     /// on the caller-supplied options or those protections are bypassed.
+    /// The Daml-LF JSON shape is always written: when <paramref name="options"/> does not register
+    /// <see cref="DamlValueJsonConverter"/>, a copy of it that does is used, and the caller's instance
+    /// is left unchanged. Callers who want the <c>$case</c> CLR shape call
+    /// <c>JsonSerializer.Serialize&lt;DamlValue&gt;</c> directly.
     /// </remarks>
     /// <exception cref="JsonException">
     /// A record has an empty or duplicate field label, a variant or enum has an empty constructor,
     /// or the value nests deeper than the supported depth. An empty <see cref="DamlTextMap"/> key is accepted.
     /// </exception>
     public static string Serialize(DamlValue value, JsonSerializerOptions? options = null) =>
-        JsonSerializer.Serialize(value, options ?? DefaultOptions);
+        JsonSerializer.Serialize(value, WithDamlValueConverter(options));
 
     /// <summary>
     /// Serializes a DamlRecord to JSON.
@@ -102,7 +109,7 @@ public static class DamlJsonSerializer
     /// <remarks>
     /// Untyped deserialization disambiguates <c>GenMap</c> from <c>List (List a)</c>
     /// heuristically: a top-level JSON array whose every element is a 2-element
-    /// JSON array with non-null first and second elements is reconstructed as a
+    /// JSON array with a non-null first element is reconstructed as a
     /// <see cref="DamlGenMap"/>. This disambiguation is necessarily lossy for some
     /// untyped JSON, and callers needing exact round-trip behavior for these
     /// shapes must deserialize against a type schema rather than through this
@@ -114,18 +121,19 @@ public static class DamlJsonSerializer
     /// <see cref="DamlList"/>, never as an empty <see cref="DamlGenMap"/> — empty <c>[]</c>
     /// is genuinely indistinguishable from an empty list without a type schema, and the
     /// far more common case is the empty list.</description></item>
-    /// <item><description>A pair whose first or second element is JSON <c>null</c> is treated as
-    /// a list element, not a GenMap entry, so <c>List [[None, Some 5]]</c> and
-    /// <c>List [[Some 5, None]]</c> shapes both surface the original
-    /// "Null array elements not supported" error rather than a misleading
-    /// "GenMap key/value must not be null".</description></item>
+    /// <item><description>A JSON <c>null</c> array element is read as <see cref="DamlOptional.None"/>.
+    /// A pair whose first element is JSON <c>null</c> is a list element, not a GenMap entry, so
+    /// <c>List [[None, Some 5]]</c> reads as a list holding a two-element list; a pair whose second
+    /// element is <c>null</c> is a GenMap entry whose value is <see cref="DamlOptional.None"/>, so
+    /// <c>[["k", null]]</c> reads as a GenMap.</description></item>
     /// <item><description>A JSON string is inferred as <see cref="DamlDate"/>,
     /// <see cref="DamlTimestamp"/>, <see cref="DamlNumeric"/>, or <see cref="DamlInt64"/>
     /// only when it matches the exact canonical shape this serializer emits
-    /// (<c>yyyy-MM-dd</c>, ISO-8601 <c>T</c>-separated timestamp, <c>-?digits.digits</c>,
+    /// (<c>yyyy-MM-dd</c>, ISO-8601 <c>T</c>-separated timestamp, <c>-?digits.digits?</c>,
     /// or a bare <c>-?digits</c> integer); every other string stays
     /// <see cref="DamlText"/>. A Text value that happens to match a canonical shape —
-    /// including a numeric-looking identifier consisting only of digits — is therefore
+    /// including a numeric-looking identifier consisting only of digits, or digits
+    /// followed by a single trailing dot such as <c>123.</c>, the scale-0 Numeric form — is therefore
     /// reinterpreted on an untyped round-trip.</description></item>
     /// <item><description>A bare integer string that overflows <see cref="long"/>
     /// (Daml Int's 64-bit range) stays <see cref="DamlText"/> rather than being
@@ -164,17 +172,24 @@ public static class DamlJsonSerializer
     /// Those two protections — duplicate-property rejection and the depth bound — live
     /// on the default options: supplying <paramref name="options"/> replaces them
     /// entirely, so caller-supplied <see cref="JsonSerializerOptions"/> must re-apply
-    /// <c>AllowDuplicateProperties = false</c> and a bounded <c>MaxDepth</c>
-    /// (and register <see cref="DamlValueJsonConverter"/>) or that hardening is bypassed.
+    /// <c>AllowDuplicateProperties = false</c> and a bounded <c>MaxDepth</c> or that hardening is bypassed.
+    /// The Daml-LF JSON shape is always read: when <paramref name="options"/> does not register
+    /// <see cref="DamlValueJsonConverter"/>, a copy of it that does is used, and the caller's instance
+    /// is left unchanged. Callers who want the <c>$case</c> CLR shape call
+    /// <c>JsonSerializer.Deserialize&lt;DamlValue&gt;</c> directly.
     /// The 16 MiB input-size cap is a separate, unconditional check applied before
     /// <paramref name="options"/> is consulted, so it always applies regardless of the
     /// options supplied.
+    /// </para>
+    /// <para>
+    /// A bare <see langword="null"/> second argument is ambiguous between this overload and the
+    /// <see cref="DamlJsonDeserializationLimits"/> overload; name the argument, <c>options: null</c>.
     /// </para>
     /// </remarks>
     public static DamlValue Deserialize(string json, JsonSerializerOptions? options = null)
     {
         EnsureWithinInputLimit(json, DefaultDeserializationLimits);
-        return JsonSerializer.Deserialize<DamlValue>(json, options ?? DefaultOptions)
+        return JsonSerializer.Deserialize<DamlValue>(json, WithDamlValueConverter(options))
             ?? throw new JsonException("Failed to deserialize JSON to DamlValue");
     }
 
@@ -183,7 +198,9 @@ public static class DamlJsonSerializer
     /// </summary>
     /// <remarks>
     /// A <see langword="null"/> <paramref name="limits"/>, including <c>default(DamlJsonDeserializationLimits)</c>,
-    /// applies <see cref="DamlJsonDeserializationLimits.Default"/>.
+    /// applies <see cref="DamlJsonDeserializationLimits.Default"/>. A bare <see langword="null"/> second
+    /// argument is ambiguous between this overload and the <see cref="JsonSerializerOptions"/> overload;
+    /// name the argument, <c>limits: null</c>.
     /// </remarks>
     /// <exception cref="ArgumentOutOfRangeException"><paramref name="limits"/> is not a valid limit configuration.</exception>
     public static DamlValue Deserialize(string json, DamlJsonDeserializationLimits? limits)
@@ -214,6 +231,30 @@ public static class DamlJsonSerializer
             throw new JsonException($"Expected a JSON object for a Daml record but found {node.GetValueKind()}");
         }
         return JsonObjectToRecord(obj, effectiveLimits, depth: 0);
+    }
+
+    private static JsonSerializerOptions WithDamlValueConverter(JsonSerializerOptions? options)
+    {
+        if (options is null)
+        {
+            return DefaultOptions;
+        }
+
+        if (options.Converters.Any(converter => converter is DamlValueJsonConverter))
+        {
+            return options;
+        }
+
+        return options.IsReadOnly
+            ? ReadOnlyOptionsWithConverter.GetValue(options, CopyWithDamlValueConverter)
+            : CopyWithDamlValueConverter(options);
+    }
+
+    private static JsonSerializerOptions CopyWithDamlValueConverter(JsonSerializerOptions options)
+    {
+        var copy = new JsonSerializerOptions(options);
+        copy.Converters.Add(new DamlValueJsonConverter());
+        return copy;
     }
 
     internal static void ValidateLimits(DamlJsonDeserializationLimits limits)
@@ -335,6 +376,10 @@ public static class DamlJsonSerializer
 
     private static DamlRecord JsonObjectToRecord(JsonObject obj, DamlJsonDeserializationLimits limits, int depth)
     {
+        if (obj.Count > limits.MaxArrayElements)
+        {
+            throw DamlLfJsonDecoders.MapBreadthExceeded(obj.Count, limits.MaxArrayElements);
+        }
         var fields = new List<DamlField>(obj.Count);
         foreach (var prop in obj)
         {
@@ -354,7 +399,7 @@ public static class DamlJsonSerializer
         JsonArray arr when arr.Count > limits.MaxArrayElements => throw ArrayBreadthExceeded(arr.Count, limits.MaxArrayElements),
         JsonArray arr when LooksLikeGenMapEntries(arr) => GenMapFromJsonArray(arr, limits, depth),
         JsonArray arr => new DamlList(arr.Select(n => n is null
-            ? throw new JsonException("Null array elements not supported")
+            ? DamlOptional.None
             : JsonNodeToValue(n, limits, depth + 1)).ToList()),
         JsonObject obj when IsVariantShape(obj) =>
             new DamlVariant(null, obj[VariantTagKey]!.GetValue<string>(),
@@ -381,7 +426,7 @@ public static class DamlJsonSerializer
         }
         foreach (var element in arr)
         {
-            if (element is not JsonArray pair || pair.Count != 2 || pair[0] is null || pair[1] is null)
+            if (element is not JsonArray pair || pair.Count != 2 || pair[0] is null)
             {
                 return false;
             }
@@ -395,7 +440,8 @@ public static class DamlJsonSerializer
         foreach (var element in arr)
         {
             var pair = (JsonArray)element!;
-            entries.Add((JsonNodeToValue(pair[0]!, limits, depth + 1), JsonNodeToValue(pair[1]!, limits, depth + 1)));
+            var value = pair[1] is null ? DamlOptional.None : JsonNodeToValue(pair[1]!, limits, depth + 1);
+            entries.Add((JsonNodeToValue(pair[0]!, limits, depth + 1), value));
         }
         try
         {
@@ -515,7 +561,7 @@ public static class DamlJsonSerializer
     {
         var digitsStart = s.StartsWith('-') ? 1 : 0;
         var dotIndex = s.IndexOf('.', StringComparison.Ordinal);
-        if (dotIndex <= digitsStart || dotIndex == s.Length - 1)
+        if (dotIndex <= digitsStart)
         {
             return false;
         }

@@ -22,6 +22,7 @@ namespace Splice.Testing.Tokens.TestTokenV1;
 /// <summary>
 /// Generated from Daml template Splice.Testing.Tokens.TestTokenV1:TokenAllocation
 /// </summary>
+[global::Daml.Runtime.Data.DamlEntityAttribute(global::Splice.Testing.Tokens.TestTokenV1.DamlPackage.Id, "Splice.Testing.Tokens.TestTokenV1", "TokenAllocation")]
 public sealed partial record TokenAllocation(
     [property: global::Daml.Runtime.Data.DamlFieldAttribute("allocation")] global::Splice.Api.Token.AllocationV1.AllocationSpecification Allocation
 ) : global::Daml.Runtime.Contracts.ITemplate, global::Daml.Runtime.Contracts.IImplements<global::Splice.Api.Token.HoldingV1.IHolding>, global::Daml.Runtime.Contracts.IImplements<global::Splice.Api.Token.AllocationV1.IAllocation>, global::Daml.Runtime.Contracts.IHasChoices<TokenAllocation>, global::Daml.Runtime.Contracts.IArchivable<TokenAllocation>, global::Daml.Runtime.Data.IDamlRecord<TokenAllocation>
@@ -35,10 +36,10 @@ public sealed partial record TokenAllocation(
     }
 
     /// <summary>Gets the template identifier.</summary>
-    public static global::Daml.Runtime.Data.Identifier TemplateId { get; } = new("da294b5651ed00af8565fd31351d0c1d8778f10393d250e32c9844311f681436", "Splice.Testing.Tokens.TestTokenV1", "TokenAllocation");
+    public static global::Daml.Runtime.Data.Identifier TemplateId { get; } = new(global::Splice.Testing.Tokens.TestTokenV1.DamlPackage.Id, "Splice.Testing.Tokens.TestTokenV1", "TokenAllocation");
 
     /// <summary>Gets the package ID.</summary>
-    public static string PackageId => "da294b5651ed00af8565fd31351d0c1d8778f10393d250e32c9844311f681436";
+    public static string PackageId => global::Splice.Testing.Tokens.TestTokenV1.DamlPackage.Id;
 
     /// <summary>Gets the package name.</summary>
     public static string PackageName => "splice-test-token-v1";

@@ -14,6 +14,7 @@ public sealed partial record Enrollment
     /// <summary>
     /// Choice argument type for Toggle.
     /// </summary>
+    [global::Daml.Runtime.Data.DamlEntityAttribute(global::Daml.Codegen.Testing.Conformance.ContractKeys.DamlPackage.Id, "ContractKeys", "Toggle")]
     public sealed record Toggle : global::Daml.Runtime.Data.IDamlRecord<Toggle>
     {
         /// <summary>Converts this value to a DamlRecord.</summary>

@@ -75,6 +75,7 @@ internal sealed class InterfaceEmitter(
         }
         var interfaces = string.Join(", ", interfacesList);
 
+        DamlEntityAttributeWriter.Write(indent, context, options, module.Name, iface.Name);
         indent.AppendLine($"public interface {interfaceName} : {interfaces}");
         indent.AppendLine("{");
         indent.Indent();
@@ -162,14 +163,14 @@ internal sealed class InterfaceEmitter(
         {
             indent.AppendLine("/// <summary>Gets the interface identifier.</summary>");
         }
-        indent.AppendLine($"public static new {TypeReferenceQualifier.Qualify(RuntimeTypeNames.Identifier)} InterfaceId {{ get; }} = new(\"{package.PackageId}\", \"{module.Name}\", \"{iface.Name}\");");
+        indent.AppendLine($"public static new {TypeReferenceQualifier.Qualify(RuntimeTypeNames.Identifier)} InterfaceId {{ get; }} = new({DamlPackageConstant.ReferenceFrom(context)}, \"{module.Name}\", \"{iface.Name}\");");
         indent.AppendLine();
 
         if (options.GenerateXmlDocs)
         {
             indent.AppendLine("/// <summary>Gets the package ID.</summary>");
         }
-        indent.AppendLine($"static string {TypeReferenceQualifier.Qualify(RuntimeTypeNames.IDamlInterface)}.{nameof(Daml.Runtime.Contracts.IDamlInterface.PackageId)} => \"{package.PackageId}\";");
+        indent.AppendLine($"static string {TypeReferenceQualifier.Qualify(RuntimeTypeNames.IDamlInterface)}.{nameof(Daml.Runtime.Contracts.IDamlInterface.PackageId)} => {DamlPackageConstant.ReferenceFrom(context)};");
         indent.AppendLine();
 
         if (options.GenerateXmlDocs)
@@ -193,7 +194,7 @@ internal sealed class InterfaceEmitter(
         {
             indent.AppendLine("/// <summary>Gets the compile-time Daml type descriptor.</summary>");
         }
-        indent.AppendLine($"static {descriptorType} global::Daml.Runtime.IDamlType.DamlTypeId => new(new {identifierType}(\"{package.PackageId}\", \"{module.Name}\", \"{iface.Name}\"), {kindType}.Interface, \"{package.Name}\");");
+        indent.AppendLine($"static {descriptorType} global::Daml.Runtime.IDamlType.DamlTypeId => new(new {identifierType}({DamlPackageConstant.ReferenceFrom(context)}, \"{module.Name}\", \"{iface.Name}\"), {kindType}.Interface, \"{package.Name}\");");
         indent.AppendLine();
     }
 }

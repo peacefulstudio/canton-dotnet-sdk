@@ -19,9 +19,10 @@ public sealed partial class FakeLedgerClient
         CancellationToken cancellationToken = default)
     {
         PerCallTimeoutRule.ThrowIfInvalid(timeout);
+        cancellationToken.ThrowIfCancellationRequested();
 
         ArgumentNullException.ThrowIfNull(submission);
-        return Answering(() => _interactive.PreparedSubmission ?? throw StagingMissing(
+        return Answering(nameof(PrepareSubmissionAsync), [submission, hashingSchemeVersion, timeout], () => _interactive.PreparedSubmission ?? throw StagingMissing(
             "prepared submission", nameof(PrepareSubmissionAsync), "WithPreparedSubmission"));
     }
 
@@ -32,9 +33,12 @@ public sealed partial class FakeLedgerClient
         CancellationToken cancellationToken = default)
     {
         PerCallTimeoutRule.ThrowIfInvalid(timeout);
+        cancellationToken.ThrowIfCancellationRequested();
 
         RecordSigned(submission, timeout);
-        return ThrowingCallFailure is { } failure ? Task.FromException(failure) : Task.CompletedTask;
+        return CallFailures.For(nameof(ExecuteSubmissionAsync), [submission, timeout]) is { } failure
+            ? Task.FromException(failure)
+            : Task.CompletedTask;
     }
 
     /// <inheritdoc />
@@ -44,9 +48,10 @@ public sealed partial class FakeLedgerClient
         CancellationToken cancellationToken = default)
     {
         PerCallTimeoutRule.ThrowIfInvalid(timeout);
+        cancellationToken.ThrowIfCancellationRequested();
 
         RecordSigned(submission, timeout);
-        return Answering(() =>
+        return Answering(nameof(ExecuteSubmissionAndWaitAsync), [submission, timeout], () =>
         {
             var executed = _interactive.ExecutedSubmission ?? throw StagingMissing(
                 "executed submission", nameof(ExecuteSubmissionAndWaitAsync), "WithExecutedSubmission");
@@ -63,9 +68,10 @@ public sealed partial class FakeLedgerClient
         CancellationToken cancellationToken = default)
     {
         PerCallTimeoutRule.ThrowIfInvalid(timeout);
+        cancellationToken.ThrowIfCancellationRequested();
 
         RecordSigned(submission, timeout);
-        return Answering(() =>
+        return Answering(nameof(ExecuteSubmissionAndWaitForTransactionAsync), [submission, submitter, timeout], () =>
         {
             var transaction = _interactive.ExecutedTransaction ?? throw StagingMissing(
                 "executed transaction", nameof(ExecuteSubmissionAndWaitForTransactionAsync), "WithExecutedTransaction");
@@ -83,9 +89,10 @@ public sealed partial class FakeLedgerClient
         CancellationToken cancellationToken = default)
     {
         PerCallTimeoutRule.ThrowIfInvalid(timeout);
+        cancellationToken.ThrowIfCancellationRequested();
 
         ArgumentNullException.ThrowIfNull(requirements);
-        return Answering(() => _interactive.PreferredPackages ?? throw StagingMissing(
+        return Answering(nameof(GetPreferredPackagesAsync), [requirements, synchronizerId, vettingValidAt, timeout], () => _interactive.PreferredPackages ?? throw StagingMissing(
             "preferred packages", nameof(GetPreferredPackagesAsync), "WithPreferredPackages"));
     }
 

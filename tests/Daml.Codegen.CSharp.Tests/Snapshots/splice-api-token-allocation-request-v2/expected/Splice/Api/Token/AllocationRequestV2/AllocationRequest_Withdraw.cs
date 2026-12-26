@@ -15,6 +15,7 @@ namespace Splice.Api.Token.AllocationRequestV2;
 /// <summary>
 /// Generated from Daml record AllocationRequest_Withdraw
 /// </summary>
+[global::Daml.Runtime.Data.DamlEntityAttribute(global::Splice.Api.Token.AllocationRequestV2.DamlPackage.Id, "Splice.Api.Token.AllocationRequestV2", "AllocationRequest_Withdraw")]
 public sealed record AllocationRequest_Withdraw(
     global::System.Collections.Generic.IReadOnlyList<global::Daml.Runtime.Data.Party> Actors,
     global::Splice.Api.Token.MetadataV1.ExtraArgs ExtraArgs

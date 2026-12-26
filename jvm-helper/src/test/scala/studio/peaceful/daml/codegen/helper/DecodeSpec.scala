@@ -92,7 +92,7 @@ class DecodeSpec extends AnyWordSpec with Matchers with EitherValues with Option
       Decode.parseArgs(List("--dar", "a.dar", "--out", "b.binpb")) match {
         case Right(Decode.CliCommand.Run(args)) =>
           args.darPath.toString shouldBe "a.dar"
-          args.outPath.toString  shouldBe "b.binpb"
+          args.output            shouldBe Decode.ProtoOutput.File(Paths.get("b.binpb"))
           args.schemaOnly        shouldBe false
         case other => fail(s"expected Run, got $other")
       }
@@ -116,8 +116,43 @@ class DecodeSpec extends AnyWordSpec with Matchers with EitherValues with Option
       Decode.parseArgs(List("--out", "b.binpb")) shouldBe Left("Missing required argument: --dar")
     }
 
-    "reject missing --out" in {
-      Decode.parseArgs(List("--dar", "a.dar")) shouldBe Left("Missing required argument: --out")
+    "reject missing --out and --stdout" in {
+      Decode.parseArgs(List("--dar", "a.dar")) shouldBe Left("Missing required argument: --out or --stdout")
+    }
+
+    "parse --stdout as the proto destination" in {
+      Decode.parseArgs(List("--dar", "a.dar", "--stdout")) match {
+        case Right(Decode.CliCommand.Run(args)) =>
+          args.darPath.toString shouldBe "a.dar"
+          args.output shouldBe Decode.ProtoOutput.Stdout
+        case other => fail(s"expected Run, got $other")
+      }
+    }
+
+    "reject --out together with --stdout" in {
+      Decode.parseArgs(List("--dar", "a.dar", "--out", "b.binpb", "--stdout")) shouldBe
+        Left("--out and --stdout are mutually exclusive")
+      Decode.parseArgs(List("--stdout", "--dar", "a.dar", "--out", "b.binpb")) shouldBe
+        Left("--out and --stdout are mutually exclusive")
+    }
+
+    "write exactly the bytes --out writes, and nothing else, to stdout under --stdout" in {
+      Files.exists(FixtureDar) shouldBe true
+      val outPath = Files.createTempFile("intermediate-dar-stdout-", ".binpb")
+      try {
+        Decode.runCli(List("--dar", FixtureDar.toString, "--out", outPath.toString)) shouldBe 0
+        val originalOut = System.out
+        val capturedOut = new ByteArrayOutputStream()
+        System.setOut(new java.io.PrintStream(capturedOut, true, "UTF-8"))
+        val code =
+          try Decode.runCli(List("--dar", FixtureDar.toString, "--stdout"))
+          finally System.setOut(originalOut)
+        code shouldBe 0
+        capturedOut.toByteArray shouldBe Files.readAllBytes(outPath)
+        IntermediateDar.parseFrom(capturedOut.toByteArray).main.value.packageName shouldBe "splice-api-token-holding-v1"
+      } finally {
+        Files.deleteIfExists(outPath)
+      }
     }
 
     "report a trailing --dar as a missing value, not an unrecognised argument" in {
@@ -198,7 +233,7 @@ class DecodeSpec extends AnyWordSpec with Matchers with EitherValues with Option
       Files.exists(FixtureDar) shouldBe true
       val outPath = Files.createTempFile("intermediate-dar-", ".binpb")
       try {
-        Decode.run(Decode.ParsedArgs(FixtureDar, outPath)) shouldBe Right(())
+        Decode.run(Decode.ParsedArgs(FixtureDar, Decode.ProtoOutput.File(outPath))) shouldBe Right(())
         Files.exists(outPath) shouldBe true
         Files.size(outPath) should be > 0L
         val proto = IntermediateDar.parseFrom(Files.readAllBytes(outPath))
@@ -213,7 +248,7 @@ class DecodeSpec extends AnyWordSpec with Matchers with EitherValues with Option
       Files.exists(TemplatesFixtureDar) shouldBe true
       val outPath = Files.createTempFile("intermediate-dar-default-static-", ".binpb")
       try {
-        Decode.run(Decode.ParsedArgs(TemplatesFixtureDar, outPath, schemaOnly = false)) shouldBe Right(())
+        Decode.run(Decode.ParsedArgs(TemplatesFixtureDar, Decode.ProtoOutput.File(outPath), schemaOnly = false)) shouldBe Right(())
         val proto = IntermediateDar.parseFrom(Files.readAllBytes(outPath))
         val allTemplates = (proto.main.toSeq ++ proto.dependencies).flatMap(_.modules).flatMap(_.templates)
         allTemplates should not be empty
@@ -244,7 +279,7 @@ class DecodeSpec extends AnyWordSpec with Matchers with EitherValues with Option
       Files.exists(FixtureDar) shouldBe true
       val outPath = Files.createTempFile("intermediate-dar-schemaonly-", ".binpb")
       try {
-        Decode.run(Decode.ParsedArgs(FixtureDar, outPath, schemaOnly = true)) shouldBe Right(())
+        Decode.run(Decode.ParsedArgs(FixtureDar, Decode.ProtoOutput.File(outPath), schemaOnly = true)) shouldBe Right(())
         val proto = IntermediateDar.parseFrom(Files.readAllBytes(outPath))
         val mainModules = proto.main.value.modules
         val templates = mainModules.flatMap(_.templates)
@@ -266,8 +301,8 @@ class DecodeSpec extends AnyWordSpec with Matchers with EitherValues with Option
       val fullOut   = Files.createTempFile("intermediate-dar-full-", ".binpb")
       val schemaOut = Files.createTempFile("intermediate-dar-schema-", ".binpb")
       try {
-        Decode.run(Decode.ParsedArgs(FixtureDar, fullOut, schemaOnly = false))   shouldBe Right(())
-        Decode.run(Decode.ParsedArgs(FixtureDar, schemaOut, schemaOnly = true)) shouldBe Right(())
+        Decode.run(Decode.ParsedArgs(FixtureDar, Decode.ProtoOutput.File(fullOut), schemaOnly = false))   shouldBe Right(())
+        Decode.run(Decode.ParsedArgs(FixtureDar, Decode.ProtoOutput.File(schemaOut), schemaOnly = true)) shouldBe Right(())
         val full   = IntermediateDar.parseFrom(Files.readAllBytes(fullOut))
         val schema = IntermediateDar.parseFrom(Files.readAllBytes(schemaOut))
         val fullStripped   = stripBodyDerivedContent(full)
@@ -284,8 +319,8 @@ class DecodeSpec extends AnyWordSpec with Matchers with EitherValues with Option
       val fullOut        = Files.createTempFile("intermediate-dar-constants-full-", ".binpb")
       val schemaOut      = Files.createTempFile("intermediate-dar-constants-schema-", ".binpb")
       try {
-        Decode.run(Decode.ParsedArgs(conformanceDar, fullOut, schemaOnly = false))   shouldBe Right(())
-        Decode.run(Decode.ParsedArgs(conformanceDar, schemaOut, schemaOnly = true)) shouldBe Right(())
+        Decode.run(Decode.ParsedArgs(conformanceDar, Decode.ProtoOutput.File(fullOut), schemaOnly = false))   shouldBe Right(())
+        Decode.run(Decode.ParsedArgs(conformanceDar, Decode.ProtoOutput.File(schemaOut), schemaOnly = true)) shouldBe Right(())
         val full   = IntermediateDar.parseFrom(Files.readAllBytes(fullOut))
         val schema = IntermediateDar.parseFrom(Files.readAllBytes(schemaOut))
 
@@ -443,7 +478,7 @@ class DecodeSpec extends AnyWordSpec with Matchers with EitherValues with Option
       val tmpRoot = Files.createTempDirectory("intermediate-dar-parentdir-")
       val nested  = tmpRoot.resolve("a").resolve("b").resolve("c").resolve("out.binpb")
       try {
-        Decode.run(Decode.ParsedArgs(FixtureDar, nested)) shouldBe Right(())
+        Decode.run(Decode.ParsedArgs(FixtureDar, Decode.ProtoOutput.File(nested))) shouldBe Right(())
         Files.exists(nested.getParent) shouldBe true
         Files.size(nested) should be > 0L
       } finally {
@@ -458,7 +493,7 @@ class DecodeSpec extends AnyWordSpec with Matchers with EitherValues with Option
     "report a Left when the output path cannot be opened for writing" in {
       val tmpDir = Files.createTempDirectory("intermediate-dar-asdir-")
       try {
-        Decode.run(Decode.ParsedArgs(FixtureDar, tmpDir)) match {
+        Decode.run(Decode.ParsedArgs(FixtureDar, Decode.ProtoOutput.File(tmpDir))) match {
           case Left(message) => (message: String) should include(tmpDir.toString)
           case Right(())     => fail("expected Left when output path is a directory, not a file")
         }

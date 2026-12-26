@@ -102,16 +102,20 @@ public class FakeLedgerClientTests
     [Fact]
     public async Task SubscribeLedgerEffectsAsync_replays_staged_contract_stream_events()
     {
-        var archived = ContractEvents.Archived<DemoAsset>(
+        var archiving = ContractEvents.Exercised<DemoAsset>(
             new ContractId<DemoAsset>("cid1"),
+            new ChoiceName("Archive"),
+            DamlRecord.Create(),
+            DamlUnit.Instance,
+            true,
             LedgerOffset.At(3),
             (SynchronizerId)"sync1",
             [Alice]);
-        var client = FakeLedgerClient.Create().WithLedgerEffects(archived).Build();
+        var client = FakeLedgerClient.Create().WithLedgerEffects(archiving).Build();
 
         var entries = await CollectAsync(client.SubscribeLedgerEffectsAsync<DemoAsset>(Alice, cancellationToken: TestContext.Current.CancellationToken));
 
-        entries.Should().ContainSingle().Which.Should().Be(archived);
+        entries.Should().ContainSingle().Which.Should().Be(archiving);
     }
 
     [Fact]

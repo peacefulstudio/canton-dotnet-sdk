@@ -109,16 +109,32 @@ public sealed class SslClientAuthenticationOptionsFactoryTests : IDisposable
             .Which.Thumbprint.Should().Be(_certificateAuthority.Thumbprint);
     }
 
-    [Fact]
-    public void Create_leaves_CertificateChainPolicy_null_whatever_RevocationMode_asks_for()
+    [Theory]
+    [InlineData(X509RevocationMode.Online)]
+    [InlineData(X509RevocationMode.Offline)]
+    [InlineData(X509RevocationMode.NoCheck)]
+    public void Create_carries_the_configured_RevocationMode_onto_the_handshake_when_the_operating_system_trust_store_is_used(
+        X509RevocationMode revocationMode)
     {
         var authenticationOptions = SslClientAuthenticationOptionsFactory.Create(new TlsOptions
         {
             ClientCertificate = _clientCertificate,
-            RevocationMode = X509RevocationMode.Online
+            RevocationMode = revocationMode
         });
 
         authenticationOptions.CertificateChainPolicy.Should().BeNull();
+        authenticationOptions.CertificateRevocationCheckMode.Should().Be(revocationMode);
+    }
+
+    [Fact]
+    public void Create_installs_no_chain_policy_when_UseOperatingSystemTrust_is_set()
+    {
+        var authenticationOptions = SslClientAuthenticationOptionsFactory.Create(
+            new TlsOptions { UseOperatingSystemTrust = true });
+
+        authenticationOptions.CertificateChainPolicy.Should().BeNull();
+        authenticationOptions.RemoteCertificateValidationCallback.Should().BeNull();
+        authenticationOptions.ClientCertificateContext.Should().BeNull();
     }
 
     [Fact]

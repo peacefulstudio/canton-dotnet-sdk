@@ -61,8 +61,10 @@ public static class CreateByExercise
     /// same created contracts compare equal.
     /// A conforming writer yields only <see cref="ExerciseOutcome{T}.One"/> (whose array holds
     /// all created <typeparamref name="TTemplate"/> contracts, in transaction order — it may be
-    /// empty when the choice created none), <see cref="ExerciseOutcome{T}.DamlError"/>, or
-    /// <see cref="ExerciseOutcome{T}.InfraError"/>. A writer-level
+    /// empty when the choice created none), <see cref="ExerciseOutcome{T}.DamlError"/>,
+    /// <see cref="ExerciseOutcome{T}.InfraError"/>, or
+    /// <see cref="ExerciseOutcome{T}.CommittedUndecodable"/> (a success response the client could
+    /// not read; the command committed, so do not resubmit it). A writer-level
     /// <see cref="ExerciseOutcome{T}.None"/> or <see cref="ExerciseOutcome{T}.Many"/> is
     /// only reachable from a non-conforming writer and is propagated faithfully rather
     /// than collapsed.
@@ -95,7 +97,12 @@ public static class CreateByExercise
     /// <typeparamref name="TTemplate"/> (expected exactly one), when it created more than
     /// one (use
     /// <see cref="CreateManyByExerciseAsync{TTemplate}(ILedgerWriter,ExerciseCommand,SubmitterInfo,string?,CommandId?,TimeSpan?,Func{CommandsSubmission,CommandsSubmission}?,CancellationToken)"/>
-    /// instead), or on a Daml or infrastructure error. For structured handling, use
+    /// instead), or on a Daml or infrastructure error.
+    /// When the cancellation token is already cancelled and the outcome is an infrastructure
+    /// error, a bare <see cref="OperationCanceledException"/> is thrown instead of the
+    /// <see cref="LedgerOperationException"/>; the command id, status and commit state are
+    /// not available from it.
+    /// For structured handling, use
     /// <see cref="TryCreateOneByExerciseAsync{TTemplate}(ILedgerWriter,ExerciseCommand,SubmitterInfo,string?,CommandId?,TimeSpan?,Func{CommandsSubmission,CommandsSubmission}?,CancellationToken)"/>.
     /// </summary>
     public static Task<ContractId<TTemplate>> CreateOneByExerciseAsync<TTemplate>(
@@ -129,8 +136,8 @@ public static class CreateByExercise
             outcome,
             ValueIntent.RequireOne,
             "TryCreateOneByExerciseAsync",
-            static () => $"Exercising the choice created no {typeof(TTemplate).Name}; expected exactly one.",
-            static count => $"Exercising the choice created {count} {typeof(TTemplate).Name} contracts; expected exactly one. Use CreateManyByExerciseAsync to collect them.",
+            static () => $"Exercising the choice yielded no result (None) for {typeof(TTemplate).Name}; expected exactly one.",
+            static count => $"Exercising the choice yielded Many ({count}) for {typeof(TTemplate).Name}; expected exactly one. Use CreateManyByExerciseAsync to collect them.",
             submittedCommandId,
             cancellationToken);
     }
@@ -144,8 +151,12 @@ public static class CreateByExercise
     /// created contracts compare equal; it may be empty when the choice created no
     /// <typeparamref name="TTemplate"/>. Throws
     /// <see cref="LedgerOperationException"/> on a Daml or infrastructure error, or when a
-    /// non-conforming writer yields a <c>None</c> / <c>Many</c> outcome. For structured
-    /// handling, use
+    /// non-conforming writer yields a <c>None</c> / <c>Many</c> outcome.
+    /// When the cancellation token is already cancelled and the outcome is an infrastructure
+    /// error, a bare <see cref="OperationCanceledException"/> is thrown instead of the
+    /// <see cref="LedgerOperationException"/>; the command id, status and commit state are
+    /// not available from it.
+    /// For structured handling, use
     /// <see cref="TryCreateManyByExerciseAsync{TTemplate}(ILedgerWriter,ExerciseCommand,SubmitterInfo,string?,CommandId?,TimeSpan?,Func{CommandsSubmission,CommandsSubmission}?,CancellationToken)"/>.
     /// </summary>
     public static Task<EquatableArray<ContractId<TTemplate>>> CreateManyByExerciseAsync<TTemplate>(

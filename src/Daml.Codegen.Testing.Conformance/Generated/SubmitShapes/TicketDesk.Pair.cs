@@ -14,6 +14,7 @@ public sealed partial record TicketDesk
     /// <summary>
     /// Choice argument type for Pair.
     /// </summary>
+    [global::Daml.Runtime.Data.DamlEntityAttribute(global::Daml.Codegen.Testing.Conformance.SubmitShapes.DamlPackage.Id, "SubmitShapes", "Pair")]
     public sealed record Pair(
         [property: global::Daml.Runtime.Data.DamlFieldAttribute("withSecond")] bool WithSecond
     ) : global::Daml.Runtime.Data.IDamlRecord<Pair>

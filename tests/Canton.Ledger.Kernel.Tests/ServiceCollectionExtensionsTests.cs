@@ -107,6 +107,28 @@ public class ServiceCollectionExtensionsTests
     }
 
     [Fact]
+    public void AddCantonAuth_binds_UseOperatingSystemTrust_from_configuration()
+    {
+        var services = new ServiceCollection();
+        var config = new ConfigurationBuilder()
+            .AddInMemoryCollection(new Dictionary<string, string?>
+            {
+                ["ClientId"] = "my-client",
+                ["ClientSecret"] = "my-secret",
+                ["Domain"] = "https://auth.example.com",
+                ["Tls:UseOperatingSystemTrust"] = "true"
+            })
+            .Build();
+
+        services.AddCantonAuth(config);
+
+        using var provider = services.BuildServiceProvider();
+        var tls = provider.GetRequiredService<IOptions<ClientCredentialsOptions>>().Value.Tls;
+
+        tls.UseOperatingSystemTrust.Should().BeTrue();
+    }
+
+    [Fact]
     public void AddCantonAuth_binds_nested_tls_options_from_configuration()
     {
         var services = new ServiceCollection();
@@ -247,6 +269,33 @@ public class ServiceCollectionExtensionsTests
         var socketsHandler = handler.Should().BeOfType<SocketsHttpHandler>().Subject;
         socketsHandler.SslOptions.CertificateChainPolicy!.CustomTrustStore
             .Should().ContainSingle().Which.Thumbprint.Should().Be(authority.Thumbprint);
+    }
+
+    [Theory]
+    [InlineData(X509RevocationMode.Online)]
+    [InlineData(X509RevocationMode.Offline)]
+    [InlineData(X509RevocationMode.NoCheck)]
+    public void AddCantonAuth_carries_the_RevocationMode_onto_the_primary_handler_when_no_certificate_authority_is_configured(
+        X509RevocationMode revocationMode)
+    {
+        var services = new ServiceCollection();
+        services.AddCantonAuth(options =>
+        {
+            options.ClientId = "my-client";
+            options.ClientSecret = "my-secret";
+            options.Domain = "https://auth.example.com";
+            options.Tls = new TlsOptions { RevocationMode = revocationMode };
+        });
+
+        using var provider = services.BuildServiceProvider();
+        var handler = provider.GetRequiredService<IHttpMessageHandlerFactory>()
+            .CreateHandler("CantonAuth");
+        while (handler is DelegatingHandler delegating)
+            handler = delegating.InnerHandler!;
+
+        var socketsHandler = handler.Should().BeOfType<SocketsHttpHandler>().Subject;
+        socketsHandler.SslOptions.CertificateChainPolicy.Should().BeNull();
+        socketsHandler.SslOptions.CertificateRevocationCheckMode.Should().Be(revocationMode);
     }
 
     [Fact]

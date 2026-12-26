@@ -29,16 +29,17 @@ namespace Splice.Api.Token.HoldingV1;
 /// materialize as concrete <see cref="global::Splice.Api.Token.HoldingV1.HoldingView"/> values, whose record value equality
 /// applies once concretely typed.
 /// </remarks>
+[global::Daml.Runtime.Data.DamlEntityAttribute(global::Splice.Api.Token.HoldingV1.DamlPackage.Id, "Splice.Api.Token.HoldingV1", "Holding")]
 public interface IHolding : global::Daml.Runtime.Contracts.IDamlInterface, global::Daml.Runtime.Contracts.IHasView<global::Splice.Api.Token.HoldingV1.HoldingView>, global::Daml.Runtime.Contracts.IHasChoices<IHolding>, global::Daml.Runtime.Contracts.IArchivable<IHolding>
 {
     /// <summary>Gets the interface identifier.</summary>
     static global::Daml.Runtime.Data.Identifier global::Daml.Runtime.Contracts.IDamlInterface.InterfaceId => InterfaceId;
 
     /// <summary>Gets the interface identifier.</summary>
-    public static new global::Daml.Runtime.Data.Identifier InterfaceId { get; } = new("718a0f77e505a8de22f188bd4c87fe74101274e9d4cb1bfac7d09aec7158d35b", "Splice.Api.Token.HoldingV1", "Holding");
+    public static new global::Daml.Runtime.Data.Identifier InterfaceId { get; } = new(global::Splice.Api.Token.HoldingV1.DamlPackage.Id, "Splice.Api.Token.HoldingV1", "Holding");
 
     /// <summary>Gets the package ID.</summary>
-    static string global::Daml.Runtime.Contracts.IDamlInterface.PackageId => "718a0f77e505a8de22f188bd4c87fe74101274e9d4cb1bfac7d09aec7158d35b";
+    static string global::Daml.Runtime.Contracts.IDamlInterface.PackageId => global::Splice.Api.Token.HoldingV1.DamlPackage.Id;
 
     /// <summary>Gets the package name.</summary>
     static string global::Daml.Runtime.Contracts.IDamlInterface.PackageName => "splice-api-token-holding-v1";
@@ -47,7 +48,7 @@ public interface IHolding : global::Daml.Runtime.Contracts.IDamlInterface, globa
     static global::System.Version global::Daml.Runtime.Contracts.IDamlInterface.PackageVersion => new(1, 0, 0);
 
     /// <summary>Gets the compile-time Daml type descriptor.</summary>
-    static global::Daml.Runtime.Contracts.DamlTypeDescriptor global::Daml.Runtime.IDamlType.DamlTypeId => new(new global::Daml.Runtime.Data.Identifier("718a0f77e505a8de22f188bd4c87fe74101274e9d4cb1bfac7d09aec7158d35b", "Splice.Api.Token.HoldingV1", "Holding"), global::Daml.Runtime.Contracts.DamlTypeKind.Interface, "splice-api-token-holding-v1");
+    static global::Daml.Runtime.Contracts.DamlTypeDescriptor global::Daml.Runtime.IDamlType.DamlTypeId => new(new global::Daml.Runtime.Data.Identifier(global::Splice.Api.Token.HoldingV1.DamlPackage.Id, "Splice.Api.Token.HoldingV1", "Holding"), global::Daml.Runtime.Contracts.DamlTypeKind.Interface, "splice-api-token-holding-v1");
 
     /// <summary>Gets the pure type witness pairing this marker with its view record <see cref="global::Splice.Api.Token.HoldingV1.HoldingView"/>; passing it to a generic method infers both type parameters from one argument.</summary>
     public static global::Daml.Runtime.Contracts.ViewDescriptor<IHolding, global::Splice.Api.Token.HoldingV1.HoldingView> View { get; } = new();

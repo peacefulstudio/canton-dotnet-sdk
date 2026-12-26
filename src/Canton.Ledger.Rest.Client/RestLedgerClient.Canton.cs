@@ -255,12 +255,14 @@ internal sealed partial class RestLedgerClient
         }
     }
 
-    private static long? CompletionResumeOffset(WireCompletionStreamResponse response)
+    private static EntryOffset? CompletionResumeOffset(WireCompletionStreamResponse response)
     {
-        var wireOffset = response.CompletionResponse?.Completion?.Offset
-            ?? response.CompletionResponse?.OffsetCheckpoint?.Offset;
+        var dataOffset = response.CompletionResponse?.Completion?.Offset;
+        var wireOffset = dataOffset ?? response.CompletionResponse?.OffsetCheckpoint?.Offset;
 
-        return RestWireConversions.TryParseOffset(wireOffset, out var offset) ? offset : null;
+        return RestWireConversions.TryParseOffset(wireOffset, out var offset)
+            ? new EntryOffset(offset, IsCheckpoint: dataOffset is null)
+            : null;
     }
 
     private CompletionStreamEvent? ProjectCompletionEntry(WireCompletionStreamResponse entry)
@@ -350,7 +352,7 @@ internal sealed partial class RestLedgerClient
                 MissingBody("Ledger API version"), MalformedBody("Ledger API version"),
                 LedgerCallKind.Read),
             body => body.Version
-                ?? throw new JsonException("no version was present for the Ledger API version query."),
+                ?? throw MalformedResponse.WithDetail("no version was present for the Ledger API version query."),
             timeout,
             cancellationToken);
     }

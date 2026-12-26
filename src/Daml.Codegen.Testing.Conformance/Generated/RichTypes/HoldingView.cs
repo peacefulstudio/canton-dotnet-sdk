@@ -12,6 +12,7 @@ namespace Daml.Codegen.Testing.Conformance.RichTypes;
 /// <summary>
 /// Generated from Daml record HoldingView
 /// </summary>
+[global::Daml.Runtime.Data.DamlEntityAttribute(global::Daml.Codegen.Testing.Conformance.RichTypes.DamlPackage.Id, "RichTypes", "HoldingView")]
 public sealed record HoldingView(
     [property: global::Daml.Runtime.Data.DamlFieldAttribute("amount")] decimal Amount
 ) : global::Daml.Codegen.Testing.Conformance.RichTypes.IHolding, global::Daml.Runtime.Data.IDamlRecord<HoldingView>

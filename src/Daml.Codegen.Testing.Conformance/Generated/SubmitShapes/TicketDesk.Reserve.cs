@@ -14,6 +14,7 @@ public sealed partial record TicketDesk
     /// <summary>
     /// Choice argument type for Reserve.
     /// </summary>
+    [global::Daml.Runtime.Data.DamlEntityAttribute(global::Daml.Codegen.Testing.Conformance.SubmitShapes.DamlPackage.Id, "SubmitShapes", "Reserve")]
     public sealed record Reserve : global::Daml.Runtime.Data.IDamlRecord<Reserve>
     {
         /// <summary>Converts this value to a DamlRecord.</summary>

@@ -105,10 +105,13 @@ public sealed class RestLedgerClientCompletionStreamTests : IDisposable
     private const string CheckpointWindow =
         """[{"completionResponse": {"OffsetCheckpoint": {"value": {"offset": "7"}}}}]""";
 
+    private const string CheckpointWindowPastOffset17 =
+        """[{"completionResponse": {"OffsetCheckpoint": {"value": {"offset": "18"}}}}]""";
+
     [Fact]
     public async Task CompletionStreamAsync_posts_the_submitter_parties_and_begin_exclusive_offset_to_v2_commands_completions()
     {
-        var transport = RespondingWith(CheckpointWindow);
+        var transport = RespondingWith(CheckpointWindowPastOffset17);
         var client = ClientWith(transport, userId: "app-1");
         using var cancellation = new CancellationTokenSource();
 
@@ -270,7 +273,7 @@ public sealed class RestLedgerClientCompletionStreamTests : IDisposable
     [Fact]
     public async Task GetCompletionsAsync_posts_the_parties_and_begin_exclusive_offset_to_v2_commands_command_completions()
     {
-        var transport = RespondingWith(CheckpointWindow);
+        var transport = RespondingWith(CheckpointWindowPastOffset17);
         var client = ClientWith(transport, userId: "app-1");
         using var cancellation = new CancellationTokenSource();
 

@@ -22,6 +22,7 @@ namespace Splice.Ans.AmuletConversionRateFeed;
 /// <summary>
 /// Generated from Daml template Splice.Ans.AmuletConversionRateFeed:AmuletConversionRateFeed
 /// </summary>
+[global::Daml.Runtime.Data.DamlEntityAttribute(global::Splice.Ans.AmuletConversionRateFeed.DamlPackage.Id, "Splice.Ans.AmuletConversionRateFeed", "AmuletConversionRateFeed")]
 public sealed partial record AmuletConversionRateFeed(
     [property: global::Daml.Runtime.Data.DamlFieldAttribute("publisher")] global::Daml.Runtime.Data.Party Publisher,
     [property: global::Daml.Runtime.Data.DamlFieldAttribute("dso")] global::Daml.Runtime.Data.Party Dso,
@@ -41,10 +42,10 @@ public sealed partial record AmuletConversionRateFeed(
     }
 
     /// <summary>Gets the template identifier.</summary>
-    public static global::Daml.Runtime.Data.Identifier TemplateId { get; } = new("cc7d11e790174d2b18ad3e148d8762340e58de35616b399f9397a1b1d5b752f1", "Splice.Ans.AmuletConversionRateFeed", "AmuletConversionRateFeed");
+    public static global::Daml.Runtime.Data.Identifier TemplateId { get; } = new(global::Splice.Ans.AmuletConversionRateFeed.DamlPackage.Id, "Splice.Ans.AmuletConversionRateFeed", "AmuletConversionRateFeed");
 
     /// <summary>Gets the package ID.</summary>
-    public static string PackageId => "cc7d11e790174d2b18ad3e148d8762340e58de35616b399f9397a1b1d5b752f1";
+    public static string PackageId => global::Splice.Ans.AmuletConversionRateFeed.DamlPackage.Id;
 
     /// <summary>Gets the package name.</summary>
     public static string PackageName => "splice-amulet-name-service";

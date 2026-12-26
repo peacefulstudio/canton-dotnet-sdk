@@ -127,6 +127,8 @@ public sealed partial class CSharpCodeGenerator(CodeGenOptions options, ILogger<
     /// </summary>
     private IEnumerable<GeneratedFile> GeneratePackage(DarCrossPackageResolver resolver, TypeRootFilter rootFilter, IReadOnlyList<PackageEmitContext> moduleContexts, List<EmittedModule> emittedModules, EmittedFilePathClashes filePathClashes)
     {
+        var packageFilePaths = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var emittingModules = new List<PackageEmitContext>();
         foreach (var context in moduleContexts)
         {
             EmittedMemberNameClashes.RequireForModule(context, rootFilter.Includes);
@@ -138,15 +140,21 @@ public sealed partial class CSharpCodeGenerator(CodeGenOptions options, ILogger<
                 moduleFiles);
             filePathClashes.Require(context.Package.Name, context.Module.Name, moduleFiles);
             emittedModules.Add(EmittedModuleOf(context, EmittedTypeNameClashes.TopLevelTypeNamesOf(moduleFiles)));
+            if (moduleFiles.Count > 0)
+            {
+                emittingModules.Add(context);
+            }
             foreach (var emitted in moduleFiles)
             {
+                packageFilePaths.Add(emitted.File.RelativePath);
                 yield return emitted.File;
             }
         }
 
-        foreach (var registrationFile in GenerateRegistration(resolver, moduleContexts))
+        if (GenerateRegistration(resolver, moduleContexts, emittingModules, packageFilePaths) is { } registrationFile)
         {
-            yield return registrationFile;
+            filePathClashes.Require(registrationFile.PackageName, registrationFile.ModuleName, [registrationFile.Declaration]);
+            yield return registrationFile.Declaration.File;
         }
     }
 
@@ -158,10 +166,37 @@ public sealed partial class CSharpCodeGenerator(CodeGenOptions options, ILogger<
             yield return typeFile;
         }
 
+        var moduleFiles = typeFiles.ToList();
         if (GenerateConstants(rootFilter, context, typeFiles) is { } constantsFile)
         {
+            moduleFiles.Add(constantsFile);
             yield return constantsFile;
         }
+
+        if (GenerateDamlPackageHolder(context, moduleFiles) is { } holderFile)
+        {
+            yield return holderFile;
+        }
+    }
+
+    private EmittedDeclarationFile? GenerateDamlPackageHolder(PackageEmitContext context, IReadOnlyList<EmittedDeclarationFile> moduleFiles)
+    {
+        if (context.NameTable.DamlPackageClassName(context.Module.Name) is not { } className)
+        {
+            return null;
+        }
+
+        var code = EmitFile(context.Namespace, indent =>
+        {
+            indent.AppendLine($"internal static class {className}");
+            indent.AppendLine("{");
+            indent.Indent();
+            indent.AppendLine($"internal const string {DamlPackageConstant.MemberName} = {ConstantsEmitter.TextLiteral(context.Package.PackageId)};");
+            indent.Dedent();
+            indent.AppendLine("}");
+        });
+        var path = FreeFilePath(context.Namespace, DamlPackageFileBaseName, moduleFiles.Select(file => file.File.RelativePath).ToHashSet(StringComparer.OrdinalIgnoreCase));
+        return new EmittedDeclarationFile("module package id", DamlPackageFileBaseName, GeneratedFile.Text(path, code));
     }
 
     private EmittedDeclarationFile? GenerateConstants(TypeRootFilter rootFilter, PackageEmitContext context, IReadOnlyList<EmittedDeclarationFile> typeFiles)

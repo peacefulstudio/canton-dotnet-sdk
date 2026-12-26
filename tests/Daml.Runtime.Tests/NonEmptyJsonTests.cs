@@ -53,13 +53,6 @@ public class NonEmptyJsonTests
     private static readonly JsonSerializerOptions IgnoringNullsOnWrite =
         new() { DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull };
 
-    private static readonly JsonSerializerOptions IgnoringNullsOnWriteWithRequiredConstructorParameters =
-        new()
-        {
-            DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull,
-            RespectRequiredConstructorParameters = true,
-        };
-
     private sealed record Committee(string Name, NonEmpty<Party> Members);
 
     private sealed record OptionalCommittee(string Name, NonEmpty<Party>? Members);
@@ -209,14 +202,19 @@ public class NonEmptyJsonTests
     }
 
     [Fact]
-    public void NonEmpty_reads_an_omitted_value_typed_Hd_as_the_default_when_required_constructor_parameters_are_not_respected()
+    public void NonEmpty_rejects_an_omitted_value_typed_Hd_even_when_required_constructor_parameters_are_not_respected()
     {
-        var tally = JsonSerializer.Deserialize<VoteTally>("""{"Name":"board","Members":{"Tl":[2,3]}}""");
+        var act = () => JsonSerializer.Deserialize<VoteTally>("""{"Name":"board","Members":{"Tl":[2,3]}}""");
 
-        tally!.Members.Hd.Should().Be(
-            0L,
-            "RespectRequiredConstructorParameters defaults to false, matching System.Text.Json's own "
-            + "pre-converter behavior for a missing non-optional value-typed constructor parameter");
+        act.Should().Throw<JsonException>().WithMessage("*NonEmpty<Int64>*requires*Hd*");
+    }
+
+    [Fact]
+    public void NonEmpty_rejects_a_payload_that_carries_only_Tl()
+    {
+        var act = () => JsonSerializer.Deserialize<NonEmpty<long>>("""{"Tl":[]}""");
+
+        act.Should().Throw<JsonException>().WithMessage("*NonEmpty<Int64>*requires*Hd*");
     }
 
     [Fact]
@@ -246,18 +244,13 @@ public class NonEmptyJsonTests
     }
 
     [Fact]
-    public void NonEmpty_omits_a_default_valued_Hd_under_WhenWritingDefault()
+    public void NonEmpty_writes_a_default_valued_Hd_under_WhenWritingDefault()
     {
         var group = new NonEmpty<long>(0, []);
 
         var json = JsonSerializer.Serialize(group, IgnoringDefaultsOnWrite);
 
-        json.Should().Be(
-            """{"Tl":[],"All":[0]}""",
-            "the previous reflection-based writer omitted Hd under this setting when it equalled "
-            + "its default of 0, the same posture it held for every other property, and a direct "
-            + "write bypassing DefaultIgnoreCondition changed that shape for a consumer suppressing "
-            + "default-valued properties");
+        json.Should().Be("""{"Hd":0,"Tl":[],"All":[0]}""");
     }
 
     [Fact]
@@ -271,25 +264,26 @@ public class NonEmptyJsonTests
     }
 
     [Fact]
-    public void NonEmpty_still_rejects_its_own_output_when_WhenWritingDefault_drops_Hd_and_required_constructor_parameters_are_respected()
+    public void NonEmpty_reads_back_its_own_default_valued_Hd_when_required_constructor_parameters_are_respected()
     {
-        var written = JsonSerializer.Serialize(
-            new NonEmpty<long>(0, [2, 3]), IgnoringDefaultsOnWriteWithRequiredConstructorParameters);
+        var group = new NonEmpty<long>(0, [2, 3]);
+        var written = JsonSerializer.Serialize(group, IgnoringDefaultsOnWriteWithRequiredConstructorParameters);
 
-        var act = () => JsonSerializer.Deserialize<NonEmpty<long>>(
-            written, IgnoringDefaultsOnWriteWithRequiredConstructorParameters);
-
-        act.Should().Throw<JsonException>().WithMessage(
-            "*NonEmpty<Int64>*requires*Hd*",
-            "System.Text.Json's own reflection contract carried this same footgun before the "
-            + "converter existed: combining WhenWritingDefault with "
-            + "RespectRequiredConstructorParameters drops a default-valued required parameter on "
-            + "write and then refuses to read it back, so the converter must reproduce that "
-            + "behavior rather than paper over it");
+        JsonSerializer.Deserialize<NonEmpty<long>>(
+            written, IgnoringDefaultsOnWriteWithRequiredConstructorParameters).Should().Be(group);
     }
 
     [Fact]
-    public void NonEmpty_omits_a_null_Hd_under_WhenWritingNull()
+    public void NonEmpty_reads_back_its_own_default_valued_Hd_under_WhenWritingDefault()
+    {
+        var group = new NonEmpty<long>(0, [2, 3]);
+        var written = JsonSerializer.Serialize(group, IgnoringDefaultsOnWrite);
+
+        JsonSerializer.Deserialize<NonEmpty<long>>(written, IgnoringDefaultsOnWrite).Should().Be(group);
+    }
+
+    [Fact]
+    public void NonEmpty_writes_a_null_Hd_under_WhenWritingNull()
     {
 #pragma warning disable CS8714
         var group = new NonEmpty<long?>(null, []);
@@ -297,13 +291,7 @@ public class NonEmptyJsonTests
 
         var json = JsonSerializer.Serialize(group, IgnoringNullsOnWrite);
 
-        json.Should().Be(
-            """{"Tl":[],"All":[null]}""",
-            "the previous reflection-based writer omitted Hd under this setting when it was null "
-            + "for a nullable value type element, the same posture it held for every other "
-            + "reference- or nullable-valued property, and a direct write bypassing "
-            + "DefaultIgnoreCondition changed that shape for a consumer suppressing null-valued "
-            + "properties");
+        json.Should().Be("""{"Hd":null,"Tl":[],"All":[null]}""");
     }
 
     [Fact]
@@ -316,27 +304,6 @@ public class NonEmptyJsonTests
         var json = JsonSerializer.Serialize(group, IgnoringNullsOnWrite);
 
         json.Should().Be("""{"Hd":7,"Tl":[],"All":[7]}""");
-    }
-
-    [Fact]
-    public void NonEmpty_still_rejects_its_own_output_when_WhenWritingNull_drops_Hd_and_required_constructor_parameters_are_respected()
-    {
-#pragma warning disable CS8714
-        var group = new NonEmpty<long?>(null, [2, 3]);
-#pragma warning restore CS8714
-        var written = JsonSerializer.Serialize(group, IgnoringNullsOnWriteWithRequiredConstructorParameters);
-
-#pragma warning disable CS8714
-        var act = () => JsonSerializer.Deserialize<NonEmpty<long?>>(
-            written, IgnoringNullsOnWriteWithRequiredConstructorParameters);
-#pragma warning restore CS8714
-
-        act.Should().Throw<JsonException>().WithMessage(
-            "*NonEmpty*requires*Hd*",
-            "System.Text.Json's own reflection contract carried this same footgun before the "
-            + "converter existed: combining WhenWritingNull with RespectRequiredConstructorParameters "
-            + "drops a null required parameter on write and then refuses to read it back, so the "
-            + "converter must reproduce that behavior rather than paper over it");
     }
 
     [Fact]
@@ -490,7 +457,7 @@ public class NonEmptyJsonTests
         var act = () => JsonSerializer.Deserialize<NonEmpty<string>>("{}");
 
         act.Should().Throw<JsonException>()
-            .WithMessage("Invalid element in NonEmpty<String>: Hd is null*");
+            .WithMessage("*NonEmpty<String>*requires*Hd*");
     }
 
     [Fact]

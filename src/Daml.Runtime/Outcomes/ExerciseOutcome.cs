@@ -43,7 +43,7 @@ namespace Daml.Runtime.Outcomes;
 ///   structured rejection of a write the retry pipeline re-sent (other than <c>DUPLICATE_COMMAND</c>), which
 ///   cannot show that the first attempt did not commit. Its Canton error id and metadata are not attached.</item>
 ///   <item><see cref="CommittedUndecodable"/> — the command committed, but the participant's
-///   response could not be decoded into <typeparamref name="T"/>; do not resubmit, and read the
+///   response could not be decoded or projected into <typeparamref name="T"/>; do not resubmit, and read the
 ///   transaction by <see cref="CommittedUndecodable.UpdateId"/> instead.</item>
 /// </list>
 /// <para>
@@ -61,6 +61,12 @@ public abstract record ExerciseOutcome<T>
 {
     /// <summary>Sealed; new variants live alongside the existing ones.</summary>
     private protected ExerciseOutcome() { }
+
+    private static string RequiredMessage(string message, string parameterName)
+    {
+        ArgumentNullException.ThrowIfNull(message, parameterName);
+        return message;
+    }
 
     /// <summary>
     /// The command id the submission behind this outcome was sent with, including one the SDK or a
@@ -160,15 +166,25 @@ public abstract record ExerciseOutcome<T>
     /// construction and on <c>init</c>, so a producer that retains the dictionary it supplied
     /// cannot change this outcome's contents, equality or hash code afterwards. The copy uses
     /// the default comparer, so a source dictionary's custom one does not carry over.</param>
-    /// <exception cref="ArgumentNullException"><paramref name="Metadata"/> is <c>null</c>.</exception>
+    /// <exception cref="ArgumentNullException"><paramref name="Message"/> or <paramref name="Metadata"/> is <c>null</c>.</exception>
     public sealed record DamlError(
         DamlErrorCategory Category,
         string ErrorId,
         string Message,
         IReadOnlyDictionary<string, string> Metadata) : ExerciseOutcome<T>
     {
+        private readonly string _message = RequiredMessage(Message, nameof(Message));
+
         private readonly IReadOnlyDictionary<string, string> _metadata =
             EventCollections.Copy(Metadata, nameof(Metadata));
+
+        /// <summary>Status message from the participant; never <c>null</c>, though it may be empty.</summary>
+        /// <exception cref="ArgumentNullException">The supplied message is <c>null</c>.</exception>
+        public string Message
+        {
+            get => _message;
+            init => _message = RequiredMessage(value, nameof(Message));
+        }
 
         /// <summary>
         /// Structured detail from <c>ErrorInfo.metadata</c>. Copied at construction and on
@@ -249,12 +265,24 @@ public abstract record ExerciseOutcome<T>
     /// <see cref="Streams.ContractStreamEvent{T}.StreamError"/>: a read restores it as
     /// <see langword="null"/>.
     /// A diagnostic only: excluded from <see cref="Equals(InfraError)"/> and <see cref="GetHashCode"/>.</param>
+    /// <exception cref="ArgumentNullException"><paramref name="Message"/> is <c>null</c>.</exception>
     public sealed record InfraError(
         TransportStatus Status,
         string Message,
-        DamlErrorCategory? Category = null,
+        [property: JsonPropertyOrder(2)] DamlErrorCategory? Category = null,
         [property: JsonIgnore] Exception? SourceException = null) : ExerciseOutcome<T>
     {
+        private readonly string _message = RequiredMessage(Message, nameof(Message));
+
+        /// <summary>Status detail / message from the participant or transport; never <c>null</c>, though it may be empty.</summary>
+        /// <exception cref="ArgumentNullException">The supplied message is <c>null</c>.</exception>
+        [JsonPropertyOrder(1)]
+        public string Message
+        {
+            get => _message;
+            init => _message = RequiredMessage(value, nameof(Message));
+        }
+
         /// <summary>
         /// Compares two infrastructure failures by <see cref="Status"/>, <see cref="Message"/>, <see cref="Category"/>, <see cref="ExerciseOutcome{T}.CommandId"/> and <see cref="ExerciseOutcome{T}.Operation"/>, ignoring <see cref="SourceException"/>.
         /// </summary>
@@ -283,26 +311,39 @@ public abstract record ExerciseOutcome<T>
     }
 
     /// <summary>
-    /// The command committed, but the participant's response could not be decoded into
-    /// <typeparamref name="T"/>. Unlike every other failure arm, the command must not be
+    /// The command committed, but the participant's response could not be decoded or projected into
+    /// <typeparamref name="T"/>: a payload failed to decode, or the transaction carries no exercised
+    /// event the projection can read. Unlike every other failure arm, the command must not be
     /// resubmitted — resubmitting a command that already committed risks executing it twice.
     /// The caller should instead read the resulting transaction by <see cref="UpdateId"/>.
     /// </summary>
     /// <param name="UpdateId">The committed transaction's update id, when the response was
     /// decoded far enough to read one before decoding failed; <c>null</c> when the decode
     /// failure happened before the id was read.</param>
-    /// <param name="Message">Description of the decode failure.</param>
-    /// <param name="SourceException">The exception the decode failure raised, when available.
+    /// <param name="Message">Description of the decode or projection failure.</param>
+    /// <param name="SourceException">The exception the decode failure raised, when available;
+    /// <c>null</c> for a projection failure, which raises none.
     /// Carries <see cref="JsonIgnoreAttribute"/> and is excluded from the
     /// <see cref="System.Text.Json"/> round trip, as on
     /// <see cref="Streams.ContractStreamEvent{T}.StreamError"/>: a read restores it as
     /// <see langword="null"/>.
     /// A diagnostic only: excluded from <see cref="Equals(CommittedUndecodable)"/> and <see cref="GetHashCode"/>.</param>
+    /// <exception cref="ArgumentNullException"><paramref name="Message"/> is <c>null</c>.</exception>
     public sealed record CommittedUndecodable(
         string? UpdateId,
         string Message,
         [property: JsonIgnore] Exception? SourceException = null) : ExerciseOutcome<T>
     {
+        private readonly string _message = RequiredMessage(Message, nameof(Message));
+
+        /// <summary>Description of the decode failure; never <c>null</c>, though it may be empty.</summary>
+        /// <exception cref="ArgumentNullException">The supplied message is <c>null</c>.</exception>
+        public string Message
+        {
+            get => _message;
+            init => _message = RequiredMessage(value, nameof(Message));
+        }
+
         /// <summary>
         /// Compares two committed-but-undecodable outcomes by <see cref="UpdateId"/>, <see cref="Message"/>, <see cref="ExerciseOutcome{T}.CommandId"/> and <see cref="ExerciseOutcome{T}.Operation"/>, ignoring <see cref="SourceException"/>.
         /// </summary>

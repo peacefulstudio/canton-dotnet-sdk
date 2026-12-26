@@ -9,7 +9,7 @@ Reach for this package only when you need an endpoint the adapter does not surfa
 ## Installation
 
 ```bash
-dotnet add package Canton.Ledger.Rest --version 0.8.3
+dotnet add package Canton.Ledger.Rest --version 0.8.4
 ```
 
 ## Related Packages
@@ -185,3 +185,7 @@ off-spec interfaces. The raw Refit interfaces carry `[Experimental("CANTONREST00
 from the companion `Generated/RawApisExperimental.cs` — a set of `partial interface`
 declarations that Refitter never overwrites — so regeneration re-applies neither the
 namespace nor the attribute by hand.
+
+## Trademarks
+
+Canton and Daml are registered trademarks of Digital Asset (Switzerland) GmbH. Digital Asset is not affiliated with, and has not sponsored or endorsed, this SDK.

@@ -154,7 +154,9 @@ public sealed record DamlTypeApp(DamlType Base, IReadOnlyList<DamlType> Argument
 }
 
 /// <summary>
-/// A type variable.
+/// A type variable. A name made only of digits is not a variable but a <c>Numeric</c> scale
+/// (the Daml-LF <c>Nat</c> type argument): a Daml-LF <c>Name</c> cannot start with a digit, so the
+/// two never collide.
 /// </summary>
 public sealed record DamlTypeVar(string Name) : DamlType
 {

@@ -15,6 +15,7 @@ namespace Daml.Codegen.Testing.Conformance.RichTypes;
 /// <summary>
 /// Generated from Daml record Branch
 /// </summary>
+[global::Daml.Runtime.Data.DamlEntityAttribute(global::Daml.Codegen.Testing.Conformance.RichTypes.DamlPackage.Id, "RichTypes", "Branch")]
 public sealed record Branch(
     string Label,
     global::System.Collections.Generic.IReadOnlyList<global::Daml.Codegen.Testing.Conformance.RichTypes.Branch> Children

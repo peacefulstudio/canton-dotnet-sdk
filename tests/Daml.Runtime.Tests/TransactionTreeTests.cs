@@ -110,6 +110,74 @@ public class TransactionTreeTests
     }
 
     [Fact]
+    public void TreeEventExercised_compares_a_deep_tree_by_content_without_overflowing_the_stack()
+    {
+        const int depth = 50_000;
+        var first = ChainAbove(MakeCreated("00leaf"), depth);
+        var equalCopy = ChainAbove(MakeCreated("00leaf"), depth);
+        var differingLeaf = ChainAbove(MakeCreated("00other"), depth);
+        var verdicts = new List<bool>();
+        Exception? failure = null;
+        var compare = new Thread(
+            () =>
+            {
+                try
+                {
+                    verdicts.Add(first.Equals(equalCopy));
+                    verdicts.Add(first.Equals(differingLeaf));
+                    verdicts.Add(first.Equals((object)equalCopy));
+                }
+                catch (Exception exception)
+                {
+                    failure = exception;
+                }
+            },
+            maxStackSize: 1024 * 1024);
+
+        compare.Start();
+        compare.Join();
+
+        failure.Should().BeNull();
+        verdicts.Should().Equal(true, false, true);
+    }
+
+    [Fact]
+    public void TreeEventExercised_is_unequal_when_a_nested_node_differs_in_one_field()
+    {
+        var baseline = MakeExercised("00outer", children: [MakeExercised("00inner", children: [MakeCreated("00leaf")])]);
+        var otherChoice = MakeExercised("00outer", children: [MakeExercised("00inner", children: [MakeCreated("00leaf")], choiceName: "Other")]);
+        var otherConsuming = MakeExercised("00outer", children: [MakeExercised("00inner", children: [MakeCreated("00leaf")], consuming: true)]);
+
+        baseline.Equals(otherChoice).Should().BeFalse();
+        baseline.Equals(otherConsuming).Should().BeFalse();
+    }
+
+    [Fact]
+    public void TreeEventExercised_is_unequal_when_children_differ_in_count_or_kind()
+    {
+        var oneChild = MakeExercised("00outer", children: [MakeCreated("00leaf")]);
+        var twoChildren = MakeExercised("00outer", children: [MakeCreated("00leaf"), MakeCreated("00leaf")]);
+        var exercisedChild = MakeExercised("00outer", children: [MakeExercised("00leaf", children: [])]);
+
+        oneChild.Equals(twoChildren).Should().BeFalse();
+        oneChild.Equals(exercisedChild).Should().BeFalse();
+        exercisedChild.Equals(oneChild).Should().BeFalse();
+    }
+
+    [Fact]
+    public void TreeEventExercised_is_unequal_to_null_and_equal_to_itself()
+    {
+        var node = MakeExercised("00outer", children: [MakeCreated("00leaf")]);
+
+        TreeEvent.Exercised? absent = null;
+        var comparedWithNull = node.Equals(absent);
+        var comparedWithItself = node.Equals(node);
+
+        comparedWithNull.Should().BeFalse();
+        comparedWithItself.Should().BeTrue();
+    }
+
+    [Fact]
     public void TransactionTree_compares_root_events_by_content()
     {
         var first = new TransactionTree("u1", LedgerOffset.At(1), [MakeCreated("00alice")]);

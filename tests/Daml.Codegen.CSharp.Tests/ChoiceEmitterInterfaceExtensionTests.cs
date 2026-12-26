@@ -24,7 +24,6 @@ public class ChoiceEmitterInterfaceExtensionTests
             Version = new Version(1, 0, 0),
             LfVersion = "2.1",
             Modules = [new DamlModule { Name = "Main", Templates = [], DataTypes = [], Interfaces = [] }],
-            DependencyReferences = [],
         };
 
     private static DamlChoice Choice(string name, DamlType argumentType) =>

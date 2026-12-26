@@ -24,7 +24,6 @@ public class ChoiceEmitterCrossPackageChoiceTests
             Version = new Version(1, 0, 0),
             LfVersion = "2.1",
             Modules = [module],
-            DependencyReferences = [],
         };
 
     private static CodeGenOptions Options => new() { NamespacePrefix = "Test.Package" };
@@ -222,7 +221,6 @@ public class ChoiceEmitterCrossPackageChoiceTests
         Version = new Version(1, 0, 0),
         LfVersion = "2.1",
         Modules = [],
-        DependencyReferences = [],
     };
 
     private static DarModel CreateDar(DamlModule module) =>
@@ -235,7 +233,6 @@ public class ChoiceEmitterCrossPackageChoiceTests
                 Version = new Version(1, 0, 0),
                 LfVersion = "2.1",
                 Modules = [module],
-                DependencyReferences = [],
             },
             Dependencies = [StdlibStub],
         };

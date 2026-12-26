@@ -22,6 +22,7 @@ namespace Lf24;
 /// <summary>
 /// Generated from Daml template Lf24:Marker
 /// </summary>
+[global::Daml.Runtime.Data.DamlEntityAttribute(global::Lf24.DamlPackage.Id, "Lf24", "Marker")]
 public sealed partial record Marker(
     [property: global::Daml.Runtime.Data.DamlFieldAttribute("owner")] global::Daml.Runtime.Data.Party Owner,
     [property: global::Daml.Runtime.Data.DamlFieldAttribute("label")] string Label
@@ -37,13 +38,13 @@ public sealed partial record Marker(
     }
 
     /// <summary>Gets the template identifier.</summary>
-    public static global::Daml.Runtime.Data.Identifier TemplateId { get; } = new("11b83285dfaaaf75d535bf22a3b1e9501f3e9c7df7c2adeec439ec77c40de400", "Lf24", "Marker");
+    public static global::Daml.Runtime.Data.Identifier TemplateId { get; } = new(global::Lf24.DamlPackage.Id, "Lf24", "Marker");
 
     /// <summary>Gets the package ID.</summary>
-    public static string PackageId => "11b83285dfaaaf75d535bf22a3b1e9501f3e9c7df7c2adeec439ec77c40de400";
+    public static string PackageId => global::Lf24.DamlPackage.Id;
 
     /// <summary>Gets the package name.</summary>
-    public static string PackageName => "lf24";
+    public static string PackageName => "lf24-h049144514b0a";
 
     /// <summary>Gets the package version.</summary>
     public static global::System.Version PackageVersion { get; } = new(0, 0, 1);

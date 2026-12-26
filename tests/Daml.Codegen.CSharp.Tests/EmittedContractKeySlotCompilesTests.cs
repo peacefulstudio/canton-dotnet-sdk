@@ -86,7 +86,6 @@ public class EmittedContractKeySlotCompilesTests
                 Version = new Version(1, 0, 0),
                 LfVersion = "2.3",
                 Modules = [module],
-                DependencyReferences = [],
             },
             Dependencies = [],
         };

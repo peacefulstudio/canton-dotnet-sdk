@@ -33,7 +33,6 @@ public class ChoiceEmitterValueReturnExerciserTests
                 },
                 .. otherModules,
             ],
-            DependencyReferences = [],
         };
 
     private static DamlChoice Choice(string name, DamlType argumentType, DamlType returnType) =>

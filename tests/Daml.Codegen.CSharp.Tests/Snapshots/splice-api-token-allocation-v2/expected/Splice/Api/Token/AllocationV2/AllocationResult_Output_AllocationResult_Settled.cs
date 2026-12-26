@@ -13,6 +13,7 @@ namespace Splice.Api.Token.AllocationV2;
 /// <summary>
 /// Generated from Daml record AllocationResult_Output.AllocationResult_Settled
 /// </summary>
+[global::Daml.Runtime.Data.DamlEntityAttribute(global::Splice.Api.Token.AllocationV2.DamlPackage.Id, "Splice.Api.Token.AllocationV2", "AllocationResult_Output.AllocationResult_Settled")]
 public sealed record AllocationResult_Output_AllocationResult_Settled(
     [property: global::Daml.Runtime.Data.DamlFieldAttribute("nextIterationAllocationCid")] global::Daml.Runtime.Contracts.ContractId<global::Splice.Api.Token.AllocationV2.IAllocation>? NextIterationAllocationCid
 ) : global::Daml.Runtime.Data.IDamlRecord<AllocationResult_Output_AllocationResult_Settled>

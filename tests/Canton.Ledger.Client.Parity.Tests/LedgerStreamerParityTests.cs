@@ -26,6 +26,8 @@ namespace Canton.Ledger.Client.Parity.Tests;
 /// </summary>
 public abstract class LedgerStreamerParityTests
 {
+    private const string RichTypesPackageId = "3acb9f11503a1c56db40eb057c7f630247329f66bde28d381d31955a1b334a2c";
+
     /// <summary>
     /// The amount the interface-family rows create their <see cref="Asset"/> with, and therefore the
     /// amount the <see cref="HoldingView"/> the participant computes for it must carry. Lanes that
@@ -276,7 +278,7 @@ public abstract class LedgerStreamerParityTests
         var disclosure = await DisclosureOfTheActiveMarkerAsync(lane, client, owner, ledgerEnd, markerCid);
 
         disclosure.ContractId.Should().Be(markerCid.Value);
-        disclosure.TemplateId.Should().Be(Marker.TemplateId);
+        disclosure.TemplateId.Should().Be(new Identifier(RichTypesPackageId, "RichTypes", "Marker"));
         disclosure.CreatedEventBlob.IsEmpty.Should().BeFalse();
 
         var archived = await writer.TrySubmitAndWaitForTransactionAsync(
@@ -358,7 +360,7 @@ public abstract class LedgerStreamerParityTests
         var disclosure = holdings.Should().ContainSingle(holding => holding.Contract.Id.Value == assetCid.Value)
             .Which.Disclosure.Should().NotBeNull().And.Subject.As<DisclosedContract>();
         disclosure.ContractId.Should().Be(assetCid.Value);
-        disclosure.TemplateId.Should().Be(Asset.TemplateId);
+        disclosure.TemplateId.Should().Be(new Identifier(RichTypesPackageId, "RichTypes", "Asset"));
         disclosure.CreatedEventBlob.IsEmpty.Should().BeFalse();
 
         var archived = await writer.TrySubmitAndWaitForTransactionAsync(

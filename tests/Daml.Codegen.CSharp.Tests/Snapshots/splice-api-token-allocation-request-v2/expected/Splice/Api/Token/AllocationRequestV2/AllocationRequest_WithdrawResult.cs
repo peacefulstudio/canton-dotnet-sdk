@@ -12,6 +12,7 @@ namespace Splice.Api.Token.AllocationRequestV2;
 /// <summary>
 /// Generated from Daml record AllocationRequest_WithdrawResult
 /// </summary>
+[global::Daml.Runtime.Data.DamlEntityAttribute(global::Splice.Api.Token.AllocationRequestV2.DamlPackage.Id, "Splice.Api.Token.AllocationRequestV2", "AllocationRequest_WithdrawResult")]
 public sealed record AllocationRequest_WithdrawResult(
     [property: global::Daml.Runtime.Data.DamlFieldAttribute("meta")] global::Splice.Api.Token.MetadataV1.Metadata Meta
 ) : global::Daml.Runtime.Data.IDamlRecord<AllocationRequest_WithdrawResult>

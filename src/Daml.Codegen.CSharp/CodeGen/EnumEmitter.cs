@@ -33,6 +33,7 @@ internal sealed class EnumEmitter(CodeGenOptions options)
             indent.AppendLine("/// </summary>");
         }
 
+        DamlEntityAttributeWriter.Write(indent, context, options, context.Module.Name, dataType.Name);
         indent.AppendLine($"public enum {enumName}");
         indent.AppendLine("{");
         indent.Indent();

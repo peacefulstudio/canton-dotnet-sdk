@@ -355,4 +355,42 @@ public class LedgerOperationExceptionTests
         exception.CommitState.Should().Be(CommitState.Unknown);
         exception.ErrorId.Should().Be("SOME_ERROR_ID");
     }
+
+    [Fact]
+    public void LedgerOperationException_refuses_a_null_message_on_every_constructor_except_the_commit_state_one()
+    {
+        var constructions = new Dictionary<string, Action>
+        {
+            ["message only"] = () => _ = new LedgerOperationException(null!),
+            ["message and inner exception"] = () => _ = new LedgerOperationException(null!, new TimeoutException()),
+            ["committed undecodable"] = () => _ = new LedgerOperationException(null!, "update-1", null),
+            ["daml error"] = () => _ = new LedgerOperationException(
+                null!, DamlErrorCategory.ContentionOnSharedResources, "SOME_ERROR_ID", new Dictionary<string, string>()),
+            ["infra error"] = () => _ = new LedgerOperationException(null!, new TransportStatus.NoResponse()),
+        };
+
+        foreach (var (name, construct) in constructions)
+        {
+            construct.Should().Throw<ArgumentNullException>(name).WithParameterName("message");
+        }
+    }
+
+    [Fact]
+    public void LedgerOperationException_explicit_commit_state_constructor_forwards_a_null_status_and_message_as_they_are()
+    {
+        var exception = new LedgerOperationException(null!, null!, CommitState.NotCommitted);
+
+        exception.Message.Should().Be("Operation is not valid due to the current state of the object.");
+        exception.Status.Should().BeNull();
+        exception.CommitState.Should().Be(CommitState.NotCommitted);
+    }
+
+    [Fact]
+    public void LedgerOperationException_accepts_an_empty_message()
+    {
+        var exception = new LedgerOperationException("", new TransportStatus.NoResponse());
+
+        exception.Message.Should().NotBeNull();
+        exception.Status.Should().Be(new TransportStatus.NoResponse());
+    }
 }

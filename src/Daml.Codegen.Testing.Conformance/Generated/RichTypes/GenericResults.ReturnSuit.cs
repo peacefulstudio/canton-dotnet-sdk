@@ -14,6 +14,7 @@ public sealed partial record GenericResults
     /// <summary>
     /// Choice argument type for ReturnSuit.
     /// </summary>
+    [global::Daml.Runtime.Data.DamlEntityAttribute(global::Daml.Codegen.Testing.Conformance.RichTypes.DamlPackage.Id, "RichTypes", "ReturnSuit")]
     public sealed record ReturnSuit : global::Daml.Runtime.Data.IDamlRecord<ReturnSuit>
     {
         /// <summary>Converts this value to a DamlRecord.</summary>

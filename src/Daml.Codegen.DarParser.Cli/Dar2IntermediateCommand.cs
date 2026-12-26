@@ -12,7 +12,8 @@ namespace Daml.Codegen.DarParser.Cli;
 /// <summary>
 /// The pure-.NET <c>dar2intermediate</c> entry point: reads a <c>.dar</c> with
 /// <c>Daml.Codegen.DarParser</c> and writes the corresponding
-/// <c>IntermediateDar</c> protobuf to an <c>intermediate.binpb</c> file. This is
+/// <c>IntermediateDar</c> protobuf to a file, or to stdout for
+/// <c>Daml.Codegen.CSharp.Cli --dar</c>. This is
 /// the JDK-free alternative to the JVM helper: the emitted
 /// <c>.binpb</c> is consumed unchanged by <c>Daml.Codegen.CSharp.Cli --intermediate</c>.
 /// </summary>
@@ -45,12 +46,16 @@ public static partial class Dar2IntermediateCommand
             }
         });
 
-        var outputOption = new Option<FileInfo>("-o")
+        var outputOption = new Option<FileInfo?>("-o")
         {
-            Description = "Output path for the IntermediateDar protobuf",
-            Required = true
+            Description = "Output path for the IntermediateDar protobuf"
         };
         outputOption.Aliases.Add("--output");
+
+        var stdoutOption = new Option<bool>("--stdout")
+        {
+            Description = "Write the IntermediateDar protobuf to stdout instead of a file; every log line goes to stderr"
+        };
 
         var verbosityOption = new Option<int>("-v")
         {
@@ -61,15 +66,76 @@ public static partial class Dar2IntermediateCommand
 
         command.Arguments.Add(darFileArgument);
         command.Options.Add(outputOption);
+        command.Options.Add(stdoutOption);
         command.Options.Add(verbosityOption);
+        command.Validators.Add(result =>
+        {
+            var hasOutput = result.GetValue(outputOption) is not null;
+            var toStdout = result.GetValue(stdoutOption);
+            if (hasOutput && toStdout)
+            {
+                result.AddError("--stdout and -o are mutually exclusive: give one of them.");
+            }
+            else if (!hasOutput && !toStdout)
+            {
+                result.AddError("Give -o <path> or --stdout to say where the IntermediateDar protobuf goes.");
+            }
+        });
 
-        command.SetAction((parseResult, cancellationToken) => Run(
-            parseResult.GetValue(darFileArgument)!,
-            parseResult.GetValue(outputOption)!,
-            parseResult.GetValue(verbosityOption),
-            cancellationToken));
+        command.SetAction((parseResult, cancellationToken) =>
+        {
+            var verbosity = parseResult.GetValue(verbosityOption);
+            var darFile = parseResult.GetValue(darFileArgument)!;
+            return parseResult.GetValue(outputOption) is { } output
+                ? Run(darFile, output, verbosity, cancellationToken)
+                : RunToStdout(darFile, verbosity, cancellationToken);
+        });
 
         return command;
+    }
+
+    private static async Task<int> RunToStdout(FileInfo darFile, int verbosity, CancellationToken cancellationToken)
+    {
+        using var loggerFactory = LoggerFactory.Create(builder =>
+            builder.AddProvider(new VerbosityConsoleLoggerProvider(verbosity, everyRecordToStandardError: true))
+                   .SetMinimumLevel(LogLevel.Trace));
+        var logger = loggerFactory.CreateLogger(nameof(Dar2IntermediateCommand));
+        try
+        {
+            var proto = await Decode(darFile, logger, cancellationToken).ConfigureAwait(false);
+            cancellationToken.ThrowIfCancellationRequested();
+            var stdout = Console.OpenStandardOutput();
+            await using (stdout.ConfigureAwait(false))
+            {
+                proto.WriteTo(stdout);
+                await stdout.FlushAsync(cancellationToken).ConfigureAwait(false);
+            }
+            return 0;
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            LogCanceled(logger);
+            return 130;
+        }
+        catch (Exception ex)
+        {
+            LogFailed(logger, ex.Message);
+            if (verbosity >= 3)
+            {
+                LogFailureDetail(logger, ex.ToString());
+            }
+            return 1;
+        }
+    }
+
+    private static async Task<Daml.Codegen.Intermediate.IntermediateDar> Decode(FileInfo darFile, ILogger logger, CancellationToken cancellationToken)
+    {
+        LogReadingDar(logger, darFile.Name);
+        var dar = await DarArchive.ReadAsync(darFile.FullName, cancellationToken).ConfigureAwait(false);
+        LogPackage(logger, dar.MainPackage.Name, dar.MainPackage.Version);
+        LogModuleCount(logger, dar.MainPackage.Modules.Count);
+        LogDependencyCount(logger, dar.Dependencies.Count);
+        return IntermediateDarWriter.Write(dar);
     }
 
     private static async Task<int> Run(FileInfo darFile, FileInfo output, int verbosity, CancellationToken cancellationToken)
@@ -80,13 +146,7 @@ public static partial class Dar2IntermediateCommand
         var logger = loggerFactory.CreateLogger(nameof(Dar2IntermediateCommand));
         try
         {
-            LogReadingDar(logger, darFile.Name);
-            var dar = await DarArchive.ReadAsync(darFile.FullName, cancellationToken).ConfigureAwait(false);
-            LogPackage(logger, dar.MainPackage.Name, dar.MainPackage.Version);
-            LogModuleCount(logger, dar.MainPackage.Modules.Count);
-            LogDependencyCount(logger, dar.Dependencies.Count);
-
-            var proto = IntermediateDarWriter.Write(dar);
+            var proto = await Decode(darFile, logger, cancellationToken).ConfigureAwait(false);
 
             var outputDirectory = output.Directory;
             if (outputDirectory is not null && !outputDirectory.Exists)

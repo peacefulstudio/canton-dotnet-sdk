@@ -106,7 +106,7 @@ internal static class ConstantsEmitter
         indent.AppendLine("}");
     }
 
-    private static string TextLiteral(string value)
+    internal static string TextLiteral(string value)
     {
         var literal = new StringBuilder("\"");
         foreach (var c in value)

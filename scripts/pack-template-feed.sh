@@ -10,10 +10,12 @@ Usage: $0 <feed-directory> <artifacts-directory> [<package-id>...]
 
 Packs published packages of this repository into <feed-directory> the way the
 dotnet new canton-app template tests consume them: one Release dotnet pack per
-package, building under <artifacts-directory>. With no <package-id>, packs every
-id in scripts/published-package-ids.txt, in order. Relative directories are
-resolved against the caller's working directory; both are created. Stops at
-the first failed pack.
+package, building under <artifacts-directory>, which also receives the codegen
+tools the umbrella package bundles (<artifacts-directory>/tools/), so a pack
+never rewrites the in-tree src/Daml.Codegen.CSharp.MSBuild/tools/. With no
+<package-id>, packs every id in scripts/published-package-ids.txt, in order.
+Relative directories are resolved against the caller's working directory; both
+are created. Stops at the first failed pack.
 
 The template tests' PackedTemplateFixture packs through this script, and reads
 an earlier run's feed instead when CANTON_PROJECT_TEMPLATES_PACKED_FEED names it.
@@ -55,7 +57,7 @@ fi
 cd "${root}"
 for package_id in "${package_ids[@]}"; do
   if ! dotnet pack "${root}/src/${package_id}/${package_id}.csproj" -c Release \
-    --artifacts-path "${artifacts}" -o "${feed}"; then
+    --artifacts-path "${artifacts}" -p:ToolPublishDir="${artifacts}/tools/" -o "${feed}"; then
     echo "::error::dotnet pack of ${package_id} failed, so the template feed in ${feed} is incomplete." >&2
     exit 1
   fi

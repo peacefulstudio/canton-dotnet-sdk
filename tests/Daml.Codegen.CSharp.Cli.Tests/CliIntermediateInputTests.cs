@@ -65,6 +65,50 @@ public class CliIntermediateInputTests : IDisposable
         stderr.Should().NotContain("invalid tag");
     }
 
+    [Fact]
+    public async Task CliIntermediateInput_warns_that_a_2_dev_package_is_not_a_supported_input_and_still_generates()
+    {
+        var intermediate = WriteEmptyIntermediate(languageVersion: "2.dev");
+
+        var (exit, stderr) = await Run(intermediate);
+
+        exit.Should().Be(0, stderr);
+        stderr.Should().Contain(
+            "WARN: Package 'versioned' is Daml-LF 2.dev, which is not a supported input. "
+            + "The supported inputs are Daml-LF 2.1, 2.2, 2.3 and 2.4; Daml-LF 2.5-rc1 is accepted as preview input. "
+            + "The bindings are generated anyway.");
+    }
+
+    [Theory]
+    [InlineData("2.1")]
+    [InlineData("2.2")]
+    [InlineData("2.3")]
+    [InlineData("2.4")]
+    [InlineData("2.5-rc1")]
+    public async Task CliIntermediateInput_does_not_warn_about_a_supported_or_preview_language_version(string languageVersion)
+    {
+        var intermediate = WriteEmptyIntermediate(languageVersion);
+
+        var (exit, stderr) = await Run(intermediate);
+
+        exit.Should().Be(0, stderr);
+        stderr.Should().NotContain("not a supported input");
+    }
+
+    private string WriteEmptyIntermediate(string languageVersion)
+    {
+        var package = new IntermediatePackage
+        {
+            PackageId = "5555555555555555555555555555555555555555555555555555555555555555",
+            PackageName = "versioned",
+            PackageVersion = "1.0.0",
+            LanguageVersion = languageVersion,
+        };
+        var path = Path.Combine(_workspace, "versioned.binpb");
+        File.WriteAllBytes(path, new IntermediateDar { Main = package }.ToByteArray());
+        return path;
+    }
+
     private string WriteIntermediateWithNestedListField(int levels)
     {
         PbType fieldType = new() { Builtin = BuiltinType.Int64 };

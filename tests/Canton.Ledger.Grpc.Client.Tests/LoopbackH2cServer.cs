@@ -1,6 +1,8 @@
 // Copyright 2026 Peaceful Studio OÜ
 // SPDX-License-Identifier: Apache-2.0
 
+using System.Buffers.Binary;
+using System.Globalization;
 using System.Net;
 using System.Net.Sockets;
 using Microsoft.AspNetCore.Builder;
@@ -25,6 +27,8 @@ internal sealed class LoopbackH2cServer : IAsyncDisposable
     private readonly TaskCompletionSource<string?> _capturedTimeout =
         new(TaskCreationOptions.RunContinuationsAsynchronously);
 
+    private int _requestCount;
+
     private LoopbackH2cServer(WebApplication app, string grpcAddress)
     {
         _app = app;
@@ -33,11 +37,41 @@ internal sealed class LoopbackH2cServer : IAsyncDisposable
 
     internal string GrpcAddress { get; }
 
+    internal int RequestCount => Volatile.Read(ref _requestCount);
+
     internal Task<string?> CapturedGrpcTimeout => _capturedTimeout.Task;
 
     internal Task<string?> CapturedTraceparent => _captured.Task;
 
-    internal static async Task<LoopbackH2cServer> StartAsync()
+    internal static Task<LoopbackH2cServer> StartAsync() =>
+        StartAsync(context =>
+        {
+            context.Response.StatusCode = StatusCodes.Status200OK;
+            return Task.CompletedTask;
+        });
+
+    internal static Task<LoopbackH2cServer> StartAnsweringOneMessageAsync(int messageBytes) =>
+        StartAsync(async context =>
+        {
+            context.Response.StatusCode = StatusCodes.Status200OK;
+            context.Response.ContentType = "application/grpc";
+            var frame = new byte[5 + messageBytes];
+            BinaryPrimitives.WriteUInt32BigEndian(frame.AsSpan(1), (uint)messageBytes);
+            await context.Response.Body.WriteAsync(frame, context.RequestAborted).ConfigureAwait(false);
+            context.Response.AppendTrailer("grpc-status", "0");
+        });
+
+    internal static Task<LoopbackH2cServer> StartRefusingAsync(int grpcStatus, string grpcMessage) =>
+        StartAsync(context =>
+        {
+            context.Response.StatusCode = StatusCodes.Status200OK;
+            context.Response.ContentType = "application/grpc";
+            context.Response.Headers["grpc-status"] = grpcStatus.ToString(CultureInfo.InvariantCulture);
+            context.Response.Headers["grpc-message"] = grpcMessage;
+            return Task.CompletedTask;
+        });
+
+    private static async Task<LoopbackH2cServer> StartAsync(RequestDelegate respond)
     {
         var port = GetFreeTcpPort();
         var builder = WebApplication.CreateBuilder();
@@ -51,8 +85,8 @@ internal sealed class LoopbackH2cServer : IAsyncDisposable
         {
             server._captured.TrySetResult(context.Request.Headers["traceparent"]);
             server._capturedTimeout.TrySetResult(context.Request.Headers["grpc-timeout"]);
-            context.Response.StatusCode = StatusCodes.Status200OK;
-            return Task.CompletedTask;
+            Interlocked.Increment(ref server._requestCount);
+            return respond(context);
         });
 
         await app.StartAsync().ConfigureAwait(false);

@@ -107,7 +107,13 @@ public static class DamlValueExtensions
         if (value is (DamlOptional or DamlOptionalChain) && IsStdlibOptional(targetType))
             return (TResult)InvokeUnwrapped(StdlibOptionalFactory(targetType), value)!;
 
-        if (value is DamlOptional || (value is DamlOptionalChain && !IsDamlValueType(typeof(TResult))))
+        if (value is DamlOptionalChain && IsDamlValueType(typeof(TResult)))
+            throw new NotSupportedException(
+                $"Cannot convert {value.GetType()} to {typeof(TResult)}. " +
+                "A DamlOptionalChain is not flattened into a DamlValue-derived target, which would lose its levels. " +
+                "Call .AsOptional() to read it as a DamlOptional, or use a typed target such as Optional<T> or T?.");
+
+        if (value is DamlOptional or DamlOptionalChain)
             return FromOptional<TResult>(value.AsOptional());
 
         if (targetType == typeof(string))

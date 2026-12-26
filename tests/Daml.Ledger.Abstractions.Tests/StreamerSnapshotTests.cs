@@ -192,6 +192,37 @@ public sealed partial class StreamerSnapshotTests
     }
 
     [Fact]
+    public async Task SnapshotAsync_throws_a_LedgerOperationException_for_a_stream_error_that_carries_no_status()
+    {
+        var streamer = new FakeStreamer(
+            Created("cid-1", "alice", 1),
+            new AcsSnapshotEntry<Probe>.StreamError(null!, "unavailable"));
+
+        var snapshot = async () => await streamer.SnapshotAsync<Probe>(Alice, cancellationToken: TestContext.Current.CancellationToken);
+
+        var thrown = (await snapshot.Should().ThrowAsync<LedgerOperationException>()).Which;
+        thrown.GetType().Should().Be<LedgerOperationException>();
+        thrown.Status.Should().BeNull();
+        thrown.CommitState.Should().Be(CommitState.NotCommitted);
+        thrown.Message.Should().Contain("faulted after 1 ").And.Contain(": unavailable.");
+    }
+
+    [Fact]
+    public async Task SnapshotAsync_throws_a_LedgerOperationException_for_a_stream_error_that_carries_no_message()
+    {
+        var streamer = new FakeStreamer(
+            Created("cid-1", "alice", 1),
+            new AcsSnapshotEntry<Probe>.StreamError(new TransportStatus.NoResponse(), null!));
+
+        var snapshot = async () => await streamer.SnapshotAsync<Probe>(Alice, cancellationToken: TestContext.Current.CancellationToken);
+
+        var thrown = (await snapshot.Should().ThrowAsync<LedgerOperationException>()).Which;
+        thrown.GetType().Should().Be<LedgerOperationException>();
+        thrown.CommitState.Should().Be(CommitState.NotCommitted);
+        thrown.Message.Should().Contain("faulted after 1 ").And.Contain(": . Use ");
+    }
+
+    [Fact]
     public async Task SnapshotAsync_carries_the_stream_errors_source_exception_onto_the_thrown_exception()
     {
         var transportFault = new InvalidOperationException("the channel went away");

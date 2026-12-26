@@ -12,6 +12,7 @@ namespace CollectionOptionals;
 /// <summary>
 /// Generated from Daml record Tag
 /// </summary>
+[global::Daml.Runtime.Data.DamlEntityAttribute(global::CollectionOptionals.DamlPackage.Id, "CollectionOptionals", "Tag")]
 public sealed record Tag(
     [property: global::Daml.Runtime.Data.DamlFieldAttribute("label")] string Label
 ) : global::Daml.Runtime.Data.IDamlRecord<Tag>

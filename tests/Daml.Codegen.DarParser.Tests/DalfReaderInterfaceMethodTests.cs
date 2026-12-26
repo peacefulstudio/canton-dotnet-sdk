@@ -79,23 +79,4 @@ public sealed class DalfReaderInterfaceMethodTests
 
         methods.Should().BeEmpty();
     }
-
-    [Fact]
-    public void Parse_collects_dependency_from_an_interface_method_return_type()
-    {
-        var builder = new DalfPackageBuilder();
-        var foreign = new Type
-        {
-            Con = new Type.Types.Con
-            {
-                Tycon = builder.ImportedTypeConId(
-                    builder.DottedName("Foreign"), builder.DottedName("Other"), builder.Intern("method-dep"))
-            }
-        };
-        var iface = InterfaceWith(builder, MethodNamed(builder, "getForeign", foreign));
-
-        var package = ParseModuleHolding(builder, iface);
-
-        package.DependencyReferences.Select(reference => reference.PackageId).Should().Equal("method-dep");
-    }
 }

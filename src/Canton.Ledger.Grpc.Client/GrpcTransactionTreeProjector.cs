@@ -19,7 +19,7 @@ internal static class GrpcTransactionTreeProjector
     public static TransactionTree Project(SubmitAndWaitForTransactionResponse response)
     {
         var transaction = response.Transaction
-            ?? throw new InvalidOperationException(
+            ?? throw MalformedResponse.WithDetail(
                 "Server returned a successful response but no Transaction was present.");
         return Project(transaction);
     }
@@ -52,6 +52,7 @@ internal static class GrpcTransactionTreeProjector
 
     private static TreeEvent Close(ProtoExercisedEvent exercised, int nodeId, EquatableArray<TreeEvent> children)
     {
+        LedgerWireConversions.RequireNonBlankIdentifiers(exercised);
         var templateId = exercised.TemplateId
             ?? throw MalformedResponse.MissingRequiredField(
                 $"ExercisedEvent for contract '{exercised.ContractId}' has no template_id");
@@ -84,6 +85,7 @@ internal static class GrpcTransactionTreeProjector
         }
 
         var created = evt.Created;
+        LedgerWireConversions.RequireNonBlankIdentifiers(created);
         var templateId = created.TemplateId
             ?? throw MalformedResponse.MissingRequiredField(
                 $"CreatedEvent for contract '{created.ContractId}' has no template_id");

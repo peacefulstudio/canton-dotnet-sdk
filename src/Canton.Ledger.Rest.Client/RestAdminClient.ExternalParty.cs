@@ -79,7 +79,7 @@ internal sealed partial class RestAdminClient
                 Mutate(HttpMethod.Post, AllocateExternalPartyPath, body, "allocated external party"),
                 response => string.IsNullOrEmpty(response.PartyId)
                     ? throw MalformedResponse.MissingRequiredField("The response carries no partyId")
-                    : ExternalPartyIdentity.VerifyAllocated(expectedParty, new Party(response.PartyId)),
+                    : ExternalPartyIdentity.VerifyAllocated(expectedParty, RestWireConversions.ToParty(response.PartyId)),
                 timeout: null,
                 cancellationToken));
     }
@@ -88,7 +88,7 @@ internal sealed partial class RestAdminClient
         new(
             string.IsNullOrEmpty(response.PartyId)
                 ? throw MalformedResponse.MissingRequiredField("The response carries no partyId")
-                : new Party(response.PartyId),
+                : RestWireConversions.ToParty(response.PartyId),
             response.PublicKeyFingerprint
                 ?? throw MalformedResponse.MissingRequiredField("The response carries no publicKeyFingerprint"),
             [

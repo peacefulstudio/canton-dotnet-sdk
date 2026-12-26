@@ -22,6 +22,7 @@ namespace Splice.Testing.Tokens.TestTokenV1;
 /// <summary>
 /// Generated from Daml template Splice.Testing.Tokens.TestTokenV1:TokenRules
 /// </summary>
+[global::Daml.Runtime.Data.DamlEntityAttribute(global::Splice.Testing.Tokens.TestTokenV1.DamlPackage.Id, "Splice.Testing.Tokens.TestTokenV1", "TokenRules")]
 public sealed partial record TokenRules(
     [property: global::Daml.Runtime.Data.DamlFieldAttribute("admin")] global::Daml.Runtime.Data.Party Admin
 ) : global::Daml.Runtime.Contracts.ITemplate, global::Daml.Runtime.Contracts.IImplements<global::Splice.Api.Token.AllocationInstructionV1.IAllocationFactory>, global::Daml.Runtime.Contracts.IImplements<global::Splice.Api.Token.TransferInstructionV1.ITransferFactory>, global::Daml.Runtime.Contracts.IHasChoices<TokenRules>, global::Daml.Runtime.Contracts.IArchivable<TokenRules>, global::Daml.Runtime.Data.IDamlRecord<TokenRules>
@@ -35,10 +36,10 @@ public sealed partial record TokenRules(
     }
 
     /// <summary>Gets the template identifier.</summary>
-    public static global::Daml.Runtime.Data.Identifier TemplateId { get; } = new("da294b5651ed00af8565fd31351d0c1d8778f10393d250e32c9844311f681436", "Splice.Testing.Tokens.TestTokenV1", "TokenRules");
+    public static global::Daml.Runtime.Data.Identifier TemplateId { get; } = new(global::Splice.Testing.Tokens.TestTokenV1.DamlPackage.Id, "Splice.Testing.Tokens.TestTokenV1", "TokenRules");
 
     /// <summary>Gets the package ID.</summary>
-    public static string PackageId => "da294b5651ed00af8565fd31351d0c1d8778f10393d250e32c9844311f681436";
+    public static string PackageId => global::Splice.Testing.Tokens.TestTokenV1.DamlPackage.Id;
 
     /// <summary>Gets the package name.</summary>
     public static string PackageName => "splice-test-token-v1";

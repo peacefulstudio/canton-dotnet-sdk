@@ -135,7 +135,6 @@ public class CodeGenOptionsTests
             Version = new Version(2, 0, 0),
             LfVersion = "2.1",
             Modules = [depModule],
-            DependencyReferences = []
         };
 
         var options = new CodeGenOptions
@@ -165,7 +164,6 @@ public class CodeGenOptionsTests
             Version = new Version(2, 0, 0),
             LfVersion = "2.1",
             Modules = [depModule],
-            DependencyReferences = []
         };
 
         var options = new CodeGenOptions
@@ -195,7 +193,6 @@ public class CodeGenOptionsTests
             Version = new Version(1, 0, 0),
             LfVersion = "2.1",
             Modules = [dep1Module],
-            DependencyReferences = []
         };
 
         var dep2Module = CreateSimpleModule("Dep2.Module", "Dep2Template");
@@ -206,7 +203,6 @@ public class CodeGenOptionsTests
             Version = new Version(2, 0, 0),
             LfVersion = "2.1",
             Modules = [dep2Module],
-            DependencyReferences = []
         };
 
         var options = new CodeGenOptions
@@ -286,7 +282,6 @@ public class CodeGenOptionsTests
                     Interfaces = []
                 }
             ],
-            DependencyReferences = []
         };
         var dar = MainPackageDar().WithModule(CreateSimpleModule("Main.Module", "MainTemplate")).WithDependencies(dependency).Build();
         var options = new CodeGenOptions { GenerateProjectFile = true, IncludeDependencies = true, TargetFramework = "net10.0" };
@@ -308,7 +303,6 @@ public class CodeGenOptionsTests
             Version = new Version(2, 0, 0),
             LfVersion = "2.1",
             Modules = [CreateSimpleModule("Dep.Module", "DepTemplate")],
-            DependencyReferences = []
         };
         var mainModule = new DamlModule
         {

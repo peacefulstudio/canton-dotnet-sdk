@@ -37,7 +37,6 @@ public class ChoiceEmitterDescriptorTests
                     Interfaces = [],
                 },
             ],
-            DependencyReferences = [],
         };
 
     private static CodeGenOptions Options => new() { NamespacePrefix = "Test.Package" };
@@ -105,7 +104,6 @@ public class ChoiceEmitterDescriptorTests
             Version = new Version(1, 0, 0),
             LfVersion = "2.1",
             Modules = [],
-            DependencyReferences = [],
         };
         var choice = Choice("Archive", new DamlTypeRef(StdlibPackageId, "DA.Internal.Template", "Archive"), new DamlPrimitiveType(DamlPrimitive.Unit));
 
@@ -275,7 +273,6 @@ public class ChoiceEmitterDescriptorTests
                     Template(choice)),
                 ModuleWithExpireRecord("Offer", []),
             ],
-            DependencyReferences = [],
         };
         var resolution = Resolution(package);
         var emitter = Emitter(resolution.Contexts.Single(moduleContext => moduleContext.Module.Name == "Agreement"), resolution);

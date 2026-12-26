@@ -13,6 +13,7 @@ namespace Daml.Runtime.Stdlib;
 /// <summary>
 /// Generated from Daml variant Minstd
 /// </summary>
+[global::Daml.Runtime.Data.DamlEntityAttribute("bfda48f9aa2c89c895cde538ec4b4946c7085959e031ad61bde616b9849155d7", "DA.Random.Types", "Minstd")]
 [global::System.Text.Json.Serialization.JsonConverter(typeof(global::Daml.Runtime.Serialization.DamlVariantJsonConverterFactory))]
 public abstract record Minstd : global::Daml.Runtime.Data.IDamlVariant<Minstd>
 {

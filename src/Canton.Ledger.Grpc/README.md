@@ -5,7 +5,7 @@ Generated gRPC client stubs for the Canton Ledger API, part of the [Canton .NET 
 ## Installation
 
 ```bash
-dotnet add package Canton.Ledger.Grpc --version 0.8.3
+dotnet add package Canton.Ledger.Grpc --version 0.8.4
 ```
 
 ## Overview
@@ -60,3 +60,7 @@ Generated from Canton Ledger API protos version 3.7.7 (downloaded from Maven Cen
 
 - `Canton.Ledger.Grpc.Client` - High-level client with integration to `Daml.Runtime`
 - `Daml.Runtime` - Runtime types for generated Daml contracts
+
+## Trademarks
+
+Canton and Daml are registered trademarks of Digital Asset (Switzerland) GmbH. Digital Asset is not affiliated with, and has not sponsored or endorsed, this SDK.

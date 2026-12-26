@@ -46,6 +46,7 @@ internal sealed partial class PackageNameTable
         ReservedTopLevelTypeNames = Union(reservedByModule.Values);
         _interfaceMarkersByQualifiedName = InterfaceMarkers(ReservedTopLevelTypeNames);
         Registration = RegistrationOf(rootFilter);
+        AssignPackageIdentity(options, rootFilter, reservedByModule);
         _topLevelTypeNamesByModule = TopLevelTypeNamesByModule(reservedByModule);
     }
 

@@ -24,6 +24,12 @@ Back to the [README](../../README.md).
 | Variant | Abstract record + derived | `DamlVariant` |
 | Enum | `enum` | `DamlEnum` |
 
+A `Time` travels as `yyyy-MM-ddTHH:mm:ss` with at most six fractional digits (microseconds) and a
+mandatory `Z`. The typed read is strict: a timestamp with a seventh fractional digit, such as
+`2023-04-06T04:30:23.1234569Z` (the example in Canton's Daml-LF JSON table), or with an offset other
+than `Z` throws a `JsonException` naming the path. The untyped read does not throw on it; the string
+stays a `DamlText`. A writer truncates a `DateTimeOffset` finer than a microsecond to six digits.
+
 Daml standard-library types map to `Daml.Runtime.Stdlib`, a flat namespace shipped in `Daml.Runtime`, so a
 field of one compiles with or without `--include-dependencies`: `Tuple2` to `Tuple20`, `Either`,
 `Set`, `Map`, `NonEmpty`, `DayOfWeek`, `Month` (`DA.Date.Types:Month`), `RelTime`, `Ordering`,

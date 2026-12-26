@@ -154,21 +154,47 @@ public class DamlJsonSerializerStructuralTests
     }
 
     [Fact]
-    public void Deserialize_pair_with_null_key_should_surface_array_null_error_not_GenMap_error()
+    public void Deserialize_should_read_a_null_array_element_as_None()
     {
-        var act = () => DamlJsonSerializer.Deserialize("[[null, 5]]");
+        var value = DamlJsonSerializer.Deserialize("[null]");
 
-        act.Should().Throw<JsonException>()
-            .WithMessage("Null array elements not supported");
+        value.Should().BeOfType<DamlList>()
+            .Subject.Values.Should().ContainSingle()
+            .Which.Should().Be(DamlOptional.None);
     }
 
     [Fact]
-    public void Deserialize_pair_with_null_value_should_surface_array_null_error_not_GenMap_error()
+    public void Deserialize_should_read_a_pair_with_a_null_key_as_a_list_element_holding_None()
     {
-        var act = () => DamlJsonSerializer.Deserialize("[[5, null]]");
+        var value = DamlJsonSerializer.Deserialize("[[null, 5]]");
 
-        act.Should().Throw<JsonException>()
-            .WithMessage("Null array elements not supported");
+        var inner = value.Should().BeOfType<DamlList>().Subject.Values.Should().ContainSingle()
+            .Which.Should().BeOfType<DamlList>().Subject;
+        inner.Values.Should().Equal(DamlOptional.None, new DamlInt64(5));
+    }
+
+    [Fact]
+    public void Deserialize_should_read_a_pair_with_a_null_value_as_a_GenMap_entry_holding_None()
+    {
+        var value = DamlJsonSerializer.Deserialize("""[["k", null],["j", "v"]]""");
+
+        var entries = value.Should().BeOfType<DamlGenMap>().Subject.Entries;
+        entries.Should().HaveCount(2);
+        entries[0].Should().Be((new DamlText("k"), (DamlValue)DamlOptional.None));
+        entries[1].Should().Be((new DamlText("j"), (DamlValue)new DamlText("v")));
+    }
+
+    [Fact]
+    public void Deserialize_should_round_trip_a_list_of_optionals_holding_a_None()
+    {
+        var list = DamlList.Create(DamlOptional.Some(DamlOptional.None), DamlOptional.None);
+
+        var json = DamlJsonSerializer.Serialize(list);
+        var value = DamlJsonSerializer.Deserialize(json);
+
+        json.Should().Be("[[[]],null]");
+        value.Should().BeOfType<DamlList>().Subject.Values.Should().HaveCount(2)
+            .And.Subject.Last().Should().Be(DamlOptional.None);
     }
 
     [Fact]

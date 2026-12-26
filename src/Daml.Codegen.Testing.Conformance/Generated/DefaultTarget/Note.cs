@@ -22,6 +22,7 @@ namespace Daml.Codegen.Testing.Conformance.DefaultTarget;
 /// <summary>
 /// Generated from Daml template DefaultTarget:Note
 /// </summary>
+[global::Daml.Runtime.Data.DamlEntityAttribute(global::Daml.Codegen.Testing.Conformance.DefaultTarget.DamlPackage.Id, "DefaultTarget", "Note")]
 public sealed partial record Note(
     [property: global::Daml.Runtime.Data.DamlFieldAttribute("owner")] global::Daml.Runtime.Data.Party Owner,
     [property: global::Daml.Runtime.Data.DamlFieldAttribute("body")] string Body,
@@ -39,10 +40,10 @@ public sealed partial record Note(
     }
 
     /// <summary>Gets the template identifier.</summary>
-    public static global::Daml.Runtime.Data.Identifier TemplateId { get; } = new("b4407177424383cbb474e2b574411c43024435e8007bdf90445a30da9add2251", "DefaultTarget", "Note");
+    public static global::Daml.Runtime.Data.Identifier TemplateId { get; } = new(global::Daml.Codegen.Testing.Conformance.DefaultTarget.DamlPackage.Id, "DefaultTarget", "Note");
 
     /// <summary>Gets the package ID.</summary>
-    public static string PackageId => "b4407177424383cbb474e2b574411c43024435e8007bdf90445a30da9add2251";
+    public static string PackageId => global::Daml.Codegen.Testing.Conformance.DefaultTarget.DamlPackage.Id;
 
     /// <summary>Gets the package name.</summary>
     public static string PackageName => "defaulttarget-hb8eb5f9432d5";

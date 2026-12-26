@@ -149,9 +149,14 @@ The `lf24` and `lf25rc1` packages are one-template fixtures that build with `--t
 versions the codegen accepts. They prove those versions on the read path (the C# DAR parser
 and the JVM helper write byte-identical Intermediate DARs) and on the emit path (the
 `lf24` and `lf25rc1` drift snapshots under `tests/Daml.Codegen.CSharp.Tests/Snapshots`).
-Rebuild a DAR with the command below, then run `scripts/regenerate.sh write`:
+`lf24` is also uploaded to the shared LocalNet by the live round-trip tests, so its package
+name carries a hash of its sources and a plain `dpm build` would leave a stale name that the
+drift test rejects. Rebuild it with:
 
-    cd conformance/lf24 && dpm build && cp .daml/dist/lf24-*.dar ./lf24.dar
+    scripts/regenerate.sh rebuild-dar --package lf24 --base lf24
+
+Rebuild `lf25rc1` with the command below, then run `scripts/regenerate.sh write`:
+
     cd conformance/lf25rc1 && dpm build && cp .daml/dist/lf25rc1-*.dar ./lf25rc1.dar
 
 A Daml SDK bump that drops `2.5-rc1` from the targets `damlc` accepts fails the `lf25rc1`

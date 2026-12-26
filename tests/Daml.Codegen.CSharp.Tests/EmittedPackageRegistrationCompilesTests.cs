@@ -1,6 +1,7 @@
 // Copyright 2026 Peaceful Studio OÜ
 // SPDX-License-Identifier: Apache-2.0
 
+using System.Reflection;
 using AwesomeAssertions;
 using Daml.Codegen.CSharp.CodeGen;
 using Daml.Codegen.Intermediate.Model;
@@ -37,6 +38,9 @@ public class EmittedPackageRegistrationCompilesTests
         };
 
     private static DamlPackage PackageOf(string packageId, string packageName, params string[] templateNames) =>
+        PackageIn("Shared.Module", packageId, packageName, templateNames);
+
+    private static DamlPackage PackageIn(string moduleName, string packageId, string packageName, params string[] templateNames) =>
         new()
         {
             PackageId = packageId,
@@ -47,7 +51,7 @@ public class EmittedPackageRegistrationCompilesTests
             [
                 new DamlModule
                 {
-                    Name = "Shared.Module",
+                    Name = moduleName,
                     Templates = templateNames
                         .Select(name => new DamlTemplate { Name = name, Choices = [Choice("Ping")], Key = new DamlPrimitiveType(DamlPrimitive.Text) })
                         .ToList(),
@@ -55,7 +59,6 @@ public class EmittedPackageRegistrationCompilesTests
                     Interfaces = [new DamlInterface { Name = $"I{templateNames[0]}Facade", Choices = [Choice("Look")] }],
                 },
             ],
-            DependencyReferences = [],
         };
 
     private static IReadOnlyList<GeneratedFile> GenerateAlone(DamlPackage package) =>
@@ -68,12 +71,24 @@ public class EmittedPackageRegistrationCompilesTests
             .ToList();
 
     [Fact]
-    public void Two_versions_of_one_package_registered_into_one_namespace_declare_distinct_registration_classes()
+    public void Two_versions_of_one_package_generated_into_different_namespaces_compile_into_one_assembly()
+    {
+        var versionOne = GenerateAlone(PackageIn("Shared.One", "1111", "same-name", "Asset"));
+        var versionTwo = GenerateAlone(PackageIn("Shared.Two", "2222", "same-name", "Loan"));
+
+        Errors([.. versionOne, .. versionTwo]).Should().BeEmpty();
+    }
+
+    [Fact]
+    public void Two_packages_generated_into_one_namespace_clash_on_the_DamlPackage_class_and_nowhere_else()
     {
         var versionOne = GenerateAlone(PackageOf("1111", "same-name", "Asset"));
         var versionTwo = GenerateAlone(PackageOf("2222", "same-name", "Loan"));
 
-        Errors([.. versionOne, .. versionTwo]).Should().BeEmpty();
+        var errors = Errors([.. versionOne, .. versionTwo]);
+
+        errors.Should().Contain(error => error.Contains("CS0101", StringComparison.Ordinal) && error.Contains("'DamlPackage'", StringComparison.Ordinal));
+        errors.Should().NotContain(error => error.Contains("PackageRegistration", StringComparison.Ordinal));
     }
 
     [Fact]
@@ -100,7 +115,6 @@ public class EmittedPackageRegistrationCompilesTests
             Name = package.Name,
             Version = package.Version,
             LfVersion = package.LfVersion,
-            DependencyReferences = [],
             Modules =
             [
                 new DamlModule
@@ -115,7 +129,29 @@ public class EmittedPackageRegistrationCompilesTests
 
         var files = GenerateAlone(withClashingRecord);
 
-        files.Should().Contain(file => file.RelativePath == "Shared/Module/PackageRegistration_1111_.cs");
+        files.Should().ContainSingle(file => file.RelativePath == "Shared/Module/PackageRegistration.cs")
+            .Which.Content.Should().Contain("internal static class PackageRegistration_1111_");
         Errors(files).Should().BeEmpty();
+    }
+
+    [Fact]
+    public void Two_packages_whose_registration_files_stamp_different_runtime_floors_compile_into_one_assembly_carrying_both()
+    {
+        var older = GenerateAlone(PackageIn("Shared.Older", "1111", "older", "Asset"));
+        var newer = GenerateAlone(PackageIn("Shared.Newer", "2222", "newer", "Loan"))
+            .Select(file => file.RelativePath.EndsWith("/PackageRegistration.cs", StringComparison.Ordinal)
+                ? GeneratedFile.Text(file.RelativePath, file.Content.Replace(
+                    "AssemblyMetadata(\"Daml.Runtime.MinimumVersion\", \"0.8.4\")",
+                    "AssemblyMetadata(\"Daml.Runtime.MinimumVersion\", \"0.8.5\")",
+                    StringComparison.Ordinal))
+                : file)
+            .ToList();
+
+        var assembly = EmitToAssembly([.. older, .. newer]);
+
+        assembly.GetCustomAttributes<AssemblyMetadataAttribute>()
+            .Where(attribute => attribute.Key == "Daml.Runtime.MinimumVersion")
+            .Select(attribute => attribute.Value)
+            .Should().BeEquivalentTo(["0.8.4", "0.8.5"]);
     }
 }

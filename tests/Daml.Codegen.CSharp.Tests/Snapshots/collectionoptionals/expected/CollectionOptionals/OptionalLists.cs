@@ -15,6 +15,7 @@ namespace CollectionOptionals;
 /// <summary>
 /// Generated from Daml record OptionalLists
 /// </summary>
+[global::Daml.Runtime.Data.DamlEntityAttribute(global::CollectionOptionals.DamlPackage.Id, "CollectionOptionals", "OptionalLists")]
 public sealed record OptionalLists(
     global::System.Collections.Generic.IReadOnlyList<long?> Ints,
     global::System.Collections.Generic.IReadOnlyList<string?> Texts,

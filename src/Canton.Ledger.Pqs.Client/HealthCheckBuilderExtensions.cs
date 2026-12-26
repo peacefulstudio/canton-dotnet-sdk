@@ -12,8 +12,9 @@ namespace Canton.Ledger.Pqs.Client;
 public static class HealthCheckBuilderExtensions
 {
     /// <summary>
-    /// Adds a health check that verifies connectivity to the PQS PostgreSQL database
-    /// using the configured <see cref="PqsClientOptions.ConnectionString"/>.
+    /// Adds a health check that verifies connectivity to the PQS PostgreSQL database. It opens its
+    /// connection from the registered unkeyed <c>NpgsqlDataSource</c> when there is one, as the
+    /// client does, and otherwise from the configured <see cref="PqsClientOptions.ConnectionString"/>.
     /// </summary>
     public static IHealthChecksBuilder AddPqsClient(
         this IHealthChecksBuilder builder,

@@ -109,7 +109,10 @@ public class DamlJsonSerializerTextInferenceTests
     public static TheoryData<string> NumericLikeTextOutsideCanonicalGrammar() => new()
     {
         ".5",
-        "1.",
+        ".",
+        "-.",
+        "042.",
+        "-042.",
         "1.5.0",
         "1,5",
         "1e5",
@@ -130,6 +133,37 @@ public class DamlJsonSerializerTextInferenceTests
         var record = DamlJsonSerializer.DeserializeRecord(json);
 
         record.GetRequiredField("note").Should().Be(new DamlText(text));
+    }
+
+    public static TheoryData<string, string> TrailingDotNumericText() => new()
+    {
+        { "0.", "0.0" },
+        { "42.", "42.0" },
+        { "-7.", "-7.0" },
+        { "99999999999999999999999999999999999999.", "99999999999999999999999999999999999999." },
+        { "-99999999999999999999999999999999999999.", "-99999999999999999999999999999999999999." },
+    };
+
+    [Theory]
+    [MemberData(nameof(TrailingDotNumericText))]
+    public void DeserializeRecord_should_infer_DamlNumeric_from_trailing_dot_numeric_text(string text, string expectedCanonical)
+    {
+        var json = JsonSerializer.Serialize(new Dictionary<string, string> { ["amount"] = text });
+
+        var record = DamlJsonSerializer.DeserializeRecord(json);
+
+        record.GetRequiredField("amount").As<DamlNumeric>().ToCanonicalString().Should().Be(expectedCanonical);
+    }
+
+    [Theory]
+    [MemberData(nameof(TrailingDotNumericText))]
+    public void Deserialize_should_infer_DamlNumeric_from_trailing_dot_numeric_text(string text, string expectedCanonical)
+    {
+        var json = JsonSerializer.Serialize(text);
+
+        var value = DamlJsonSerializer.Deserialize(json);
+
+        value.As<DamlNumeric>().ToCanonicalString().Should().Be(expectedCanonical);
     }
 
     public static TheoryData<string> CanonicalNumericTextBeyondDecimalRange() => new()

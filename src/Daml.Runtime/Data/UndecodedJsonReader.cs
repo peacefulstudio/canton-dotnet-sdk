@@ -6,6 +6,7 @@ using System.Reflection;
 using System.Text.Json;
 using Daml.Runtime.Contracts;
 using Daml.Runtime.Serialization;
+using Daml.Runtime.Stdlib;
 
 namespace Daml.Runtime.Data;
 
@@ -32,6 +33,8 @@ internal static class UndecodedJsonReader
     {
         if (json.ValueKind == JsonValueKind.Null)
             return DamlOptional.None;
+        if (IsSingleLevelOptional(targetType) && json.ValueKind != JsonValueKind.Array)
+            return DamlOptional.Some(ReadAs(json, context, targetType.GetGenericArguments()[0]));
         if (targetType == typeof(string))
             return DamlLfJsonDecoders.ReadText(json, context);
         if (targetType == typeof(long))
@@ -56,6 +59,12 @@ internal static class UndecodedJsonReader
             $"Cannot decode carried Daml-LF JSON to {targetType}. " +
             $"Only a generated record, a scalar, a Party or a ContractId has a JSON reader to decode it with.");
     }
+
+    private static bool IsSingleLevelOptional(Type type) =>
+        type.IsGenericType
+        && type.GetGenericTypeDefinition() == typeof(Optional<>)
+        && !(type.GetGenericArguments()[0] is { IsGenericType: true } carried
+             && carried.GetGenericTypeDefinition() == typeof(Optional<>));
 
     private static bool IsGeneratedRecord(Type type) =>
         type.GetInterfaces().Any(contract =>

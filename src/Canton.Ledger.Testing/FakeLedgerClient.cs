@@ -29,7 +29,12 @@ namespace Canton.Ledger.Testing;
 /// <c>(fromOffset, toOffset]</c> window around a write. Staged event offsets are left exactly as
 /// the builder was given them. Any member or Daml type that was not staged throws a descriptive
 /// <see cref="NotSupportedException"/> naming the missing setup, so a test never silently
-/// exercises unconfigured behaviour. Construct instances through <see cref="Create"/>.
+/// exercises unconfigured behaviour. To test a read of a contract the ledger does not have, stage
+/// the not-found failure a participant reports through
+/// <see cref="FakeLedgerClientBuilder.WithThrowingCallFailure(Func{FakeCall, Exception}, bool)"/>, which
+/// can fail the call for that one contract id, rather than relying on the
+/// <see cref="NotSupportedException"/> of an unstaged read. Construct instances through
+/// <see cref="Create"/>.
 /// </remarks>
 public sealed partial class FakeLedgerClient : ICantonLedgerClient, IUnboundedStreamingCapability
 {
@@ -50,7 +55,7 @@ public sealed partial class FakeLedgerClient : ICantonLedgerClient, IUnboundedSt
     private long _committedWrites;
     private long _answeredSubmissions;
 
-    internal Exception? ThrowingCallFailure { get; init; }
+    internal FakeCallFailures CallFailures { get; init; } = new(null);
 
     internal bool ThrowingCallFailureAlsoFromTryMembers { get; init; }
 
@@ -88,16 +93,17 @@ public sealed partial class FakeLedgerClient : ICantonLedgerClient, IUnboundedSt
     }
 
     /// <summary>
-    /// The command ids the outcome-returning writes carried, in submission order — the caller's own
+    /// The command ids every command or reassignment write carried, in submission order — the caller's own
     /// when it supplied one, otherwise the id the fake minted in its place, which is exactly what a
     /// real transport sends the participant. Lets a test assert that a caller-supplied id reaches
-    /// the wire unchanged and that an omitted one is replaced rather than dropped.
+    /// the wire unchanged and that an omitted one is replaced rather than dropped. The interactive
+    /// executes take a signed submission rather than a command id and are not listed.
     /// </summary>
     public IReadOnlyList<CommandId> SubmittedCommandIds => [.. _submittedCommandIds];
 
     /// <summary>
-    /// The command id the most recent outcome-returning write carried, or <see langword="null"/>
-    /// before any such write.
+    /// The command id the most recent command or reassignment write carried, or
+    /// <see langword="null"/> before any such write.
     /// </summary>
     public CommandId? LastSubmittedCommandId => SubmittedCommandIds is [.., var last] ? last : null;
 
@@ -201,11 +207,12 @@ public sealed partial class FakeLedgerClient : ICantonLedgerClient, IUnboundedSt
         CancellationToken cancellationToken = default)
     {
         PerCallTimeoutRule.ThrowIfInvalid(timeout);
+        cancellationToken.ThrowIfCancellationRequested();
 
         ArgumentNullException.ThrowIfNull(command);
         var effectiveCommandId = RecordSingleCommandSubmission(
             command, submitter, workflowId ?? $"exercise-{command.Choice.Value.ToLowerInvariant()}", commandId, timeout);
-        return AnsweringTry(() =>
+        return AnsweringTry(nameof(TryExerciseAsync), [command, submitter, workflowId, commandId, timeout], () =>
             Staged<ExerciseOutcome<TResult>>(
                 _exerciseResults, typeof(TResult), "exercise outcome", $"WithExerciseResult<{typeof(TResult).Name}>")
                 .WithCommandId(effectiveCommandId.Value)
@@ -223,6 +230,7 @@ public sealed partial class FakeLedgerClient : ICantonLedgerClient, IUnboundedSt
         where TTemplate : ITemplate
     {
         PerCallTimeoutRule.ThrowIfInvalid(timeout);
+        cancellationToken.ThrowIfCancellationRequested();
 
         ArgumentNullException.ThrowIfNull(payload);
         var effectiveCommandId = RecordSingleCommandSubmission(
@@ -231,7 +239,7 @@ public sealed partial class FakeLedgerClient : ICantonLedgerClient, IUnboundedSt
             workflowId ?? $"create-{typeof(TTemplate).Name.ToLowerInvariant()}",
             commandId,
             timeout);
-        return AnsweringTry(() =>
+        return AnsweringTry(nameof(TryCreateAsync), [payload, submitter, workflowId, commandId, timeout], () =>
             Staged<ExerciseOutcome<ContractId<TTemplate>>>(
                 _createResults, typeof(TTemplate), "create outcome", $"WithCreateResult<{typeof(TTemplate).Name}>")
                 .WithCommandId(effectiveCommandId.Value)
@@ -245,16 +253,10 @@ public sealed partial class FakeLedgerClient : ICantonLedgerClient, IUnboundedSt
         CancellationToken cancellationToken = default)
     {
         PerCallTimeoutRule.ThrowIfInvalid(timeout);
+        cancellationToken.ThrowIfCancellationRequested();
 
         ArgumentNullException.ThrowIfNull(submission);
-        var sent = Recorded(submission, timeout);
-        return Answering(() =>
-        {
-            var staged = _submitAndWaitResult ?? throw StagingMissing(
-                "submit-and-wait result", nameof(SubmitAndWaitAsync), "WithSubmitAndWaitResult");
-            Interlocked.Increment(ref _committedWrites);
-            return staged with { CommandId = sent.CommandId!.Value };
-        });
+        return SubmittingAndWaiting(submission, timeout, [submission, timeout]);
     }
 
     /// <inheritdoc />
@@ -265,9 +267,10 @@ public sealed partial class FakeLedgerClient : ICantonLedgerClient, IUnboundedSt
         CancellationToken cancellationToken = default)
     {
         PerCallTimeoutRule.ThrowIfInvalid(timeout);
+        cancellationToken.ThrowIfCancellationRequested();
 
         ArgumentNullException.ThrowIfNull(submission);
-        return SubmitAndWaitAsync(submission.WithSubmitter(submitter), timeout, cancellationToken);
+        return SubmittingAndWaiting(submission.WithSubmitter(submitter), timeout, [submission, submitter, timeout]);
     }
 
     /// <inheritdoc />
@@ -277,14 +280,10 @@ public sealed partial class FakeLedgerClient : ICantonLedgerClient, IUnboundedSt
         CancellationToken cancellationToken = default)
     {
         PerCallTimeoutRule.ThrowIfInvalid(timeout);
+        cancellationToken.ThrowIfCancellationRequested();
 
         ArgumentNullException.ThrowIfNull(submission);
-        var sent = Recorded(submission, timeout);
-        return AnsweringTry(() =>
-        {
-            var staged = NextSubmissionOutcome();
-            return RecordingRequestedInterfaces(staged, submission).WithCommandId(SentCommandId(sent.CommandId));
-        });
+        return SubmittingAndWaitingForTransaction(submission, timeout, [submission, timeout]);
     }
 
     /// <inheritdoc />
@@ -295,9 +294,11 @@ public sealed partial class FakeLedgerClient : ICantonLedgerClient, IUnboundedSt
         CancellationToken cancellationToken = default)
     {
         PerCallTimeoutRule.ThrowIfInvalid(timeout);
+        cancellationToken.ThrowIfCancellationRequested();
 
         ArgumentNullException.ThrowIfNull(submission);
-        return TrySubmitAndWaitForTransactionAsync(submission.WithSubmitter(submitter), timeout, cancellationToken);
+        return SubmittingAndWaitingForTransaction(
+            submission.WithSubmitter(submitter), timeout, [submission, submitter, timeout]);
     }
 
     /// <inheritdoc />
@@ -317,8 +318,9 @@ public sealed partial class FakeLedgerClient : ICantonLedgerClient, IUnboundedSt
         CancellationToken cancellationToken = default)
     {
         PerCallTimeoutRule.ThrowIfInvalid(timeout);
+        cancellationToken.ThrowIfCancellationRequested();
 
-        return Answering(() => _ledgerEnd is { } seeded
+        return Answering(nameof(GetLedgerEndAsync), [timeout], () => _ledgerEnd is { } seeded
             ? LedgerOffset.At(seeded.Value + Interlocked.Read(ref _committedWrites))
             : throw new NotSupportedException(
                 $"FakeLedgerClient has no ledger end staged for '{nameof(GetLedgerEndAsync)}'. Stage one with " +
@@ -333,11 +335,36 @@ public sealed partial class FakeLedgerClient : ICantonLedgerClient, IUnboundedSt
     /// <inheritdoc />
     public ValueTask DisposeAsync() => ValueTask.CompletedTask;
 
-    private Task<T> Answering<T>(Func<T> answer) =>
-        ThrowingCallFailure is { } failure ? Task.FromException<T>(failure) : Task.FromResult(answer());
+    private Task<SubmitAndWaitResult> SubmittingAndWaiting(
+        CommandsSubmission submission, TimeSpan? timeout, object?[] arguments)
+    {
+        var sent = Recorded(submission, timeout);
+        return Answering(nameof(SubmitAndWaitAsync), arguments, () =>
+        {
+            var staged = _submitAndWaitResult ?? throw StagingMissing(
+                "submit-and-wait result", nameof(SubmitAndWaitAsync), "WithSubmitAndWaitResult");
+            Interlocked.Increment(ref _committedWrites);
+            return staged with { CommandId = sent.CommandId!.Value };
+        });
+    }
 
-    private Task<ExerciseOutcome<T>> AnsweringTry<T>(Func<ExerciseOutcome<T>> answer) =>
-        ThrowingCallFailureAlsoFromTryMembers && ThrowingCallFailure is { } failure
+    private Task<ExerciseOutcome<TransactionResult>> SubmittingAndWaitingForTransaction(
+        CommandsSubmission submission, TimeSpan? timeout, object?[] arguments)
+    {
+        var sent = Recorded(submission, timeout);
+        return AnsweringTry(nameof(TrySubmitAndWaitForTransactionAsync), arguments, () =>
+        {
+            var staged = NextSubmissionOutcome();
+            return RecordingRequestedInterfaces(staged, submission).WithCommandId(SentCommandId(sent.CommandId));
+        });
+    }
+
+    private Task<T> Answering<T>(string member, object?[] arguments, Func<T> answer) =>
+        CallFailures.For(member, arguments) is { } failure ? Task.FromException<T>(failure) : Task.FromResult(answer());
+
+    private Task<ExerciseOutcome<T>> AnsweringTry<T>(
+        string member, object?[] arguments, Func<ExerciseOutcome<T>> answer) =>
+        ThrowingCallFailureAlsoFromTryMembers && CallFailures.For(member, arguments) is { } failure
             ? Task.FromException<ExerciseOutcome<T>>(failure)
             : Task.FromResult(AdvancingLedgerEndOnCommit(answer()));
 
@@ -373,14 +400,14 @@ public sealed partial class FakeLedgerClient : ICantonLedgerClient, IUnboundedSt
 
     private CommandsSubmission Recorded(CommandsSubmission submission, TimeSpan? timeout)
     {
-        var sent = submission.CommandId is null ? submission.WithCommandId(MintedCommandId()) : submission;
+        var sent = submission.WithCommandId(RecordSubmittedCommandId(submission.CommandId));
         _submissions.Enqueue(new RecordedSubmission.Commands(sent, timeout));
         return sent;
     }
 
     private ReassignmentSubmission RecordedReassignment(ReassignmentSubmission submission, TimeSpan? timeout)
     {
-        var sent = submission.CommandId is null ? submission.WithCommandId(MintedCommandId()) : submission;
+        var sent = submission.WithCommandId(RecordSubmittedCommandId(submission.CommandId));
         _submissions.Enqueue(new RecordedSubmission.Reassignment(sent, timeout));
         return sent;
     }

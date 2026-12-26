@@ -110,7 +110,7 @@ public sealed class RestExerciseQuarantinePinTests : IDisposable
         """;
 
     [Fact]
-    public async Task TryExerciseAsync_requests_the_ledger_effects_shape_and_throws_when_the_transaction_carries_no_ExercisedEvent()
+    public async Task TryExerciseAsync_requests_the_ledger_effects_shape_and_returns_CommittedUndecodable_when_the_transaction_carries_no_ExercisedEvent()
     {
         _transport.WithResponse(
             HttpStatusCode.OK,
@@ -126,10 +126,12 @@ public sealed class RestExerciseQuarantinePinTests : IDisposable
             """);
         var client = Client();
 
-        var act = () => client.TryExerciseAsync<DamlUnit>(
+        var outcome = await client.TryExerciseAsync<DamlUnit>(
             ArchiveCommand(), Alice, cancellationToken: TestContext.Current.CancellationToken);
 
-        (await act.Should().ThrowAsync<InvalidOperationException>()).Which.Message.Should().StartWith(
+        var undecodable = outcome.Should().BeOfType<ExerciseOutcome<DamlUnit>.CommittedUndecodable>().Subject;
+        undecodable.UpdateId.Should().Be("upd-1");
+        undecodable.Message.Should().StartWith(
             "Submission succeeded but no 'Archive' exercise on contract '00marker' was recorded on transaction upd-1.");
         SubmittedTransactionShape().Should().Be("TRANSACTION_SHAPE_LEDGER_EFFECTS",
             "the exercise path asks for ledger effects so the ExercisedEvent is present at all");

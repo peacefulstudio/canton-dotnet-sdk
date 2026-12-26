@@ -37,7 +37,6 @@ public class EmittedStructuralQualificationCompileTests
                 [
                     new DamlModule { Name = Module, Templates = templates, DataTypes = dataTypes, Interfaces = [] },
                 ],
-                DependencyReferences = [],
             },
             Dependencies = [],
         };

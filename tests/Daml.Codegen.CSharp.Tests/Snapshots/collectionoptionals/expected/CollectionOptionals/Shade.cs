@@ -13,6 +13,7 @@ namespace CollectionOptionals;
 /// <summary>
 /// Generated from Daml enum Shade
 /// </summary>
+[global::Daml.Runtime.Data.DamlEntityAttribute(global::CollectionOptionals.DamlPackage.Id, "CollectionOptionals", "Shade")]
 public enum Shade
 {
     /// <summary>Light enum constructor.</summary>

@@ -476,7 +476,8 @@ internal sealed class DamlValueClrJsonConverter : JsonConverter<DamlValue>
                 continue;
             }
 
-            if (!options.AllowDuplicateProperties && (seen & (1 << member)) != 0)
+            var alreadySeen = (seen & (1 << member)) != 0;
+            if (alreadySeen && (member == CaseMember || !options.AllowDuplicateProperties))
             {
                 throw new JsonException($"{shape.Owner} has a duplicate member \"{shape[member]}\".");
             }
@@ -788,9 +789,7 @@ internal sealed class DamlValueClrJsonConverter : JsonConverter<DamlValue>
                 return member;
             }
 
-            return CarriesCase && string.Equals(name, DiscriminatedUnionJson.CaseProperty, StringComparison.OrdinalIgnoreCase)
-                ? CaseMember
-                : UnmappedMember;
+            return UnmappedMember;
         }
     }
 

@@ -13,7 +13,7 @@ The query surface itself — `IPqsClient`, the `Filter`/`PqsFilter` DSL, `PqsPag
 ## Installation
 
 ```bash
-dotnet add package Canton.Ledger.Pqs.Client --version 0.8.3
+dotnet add package Canton.Ledger.Pqs.Client --version 0.8.4
 ```
 
 ## Usage
@@ -115,7 +115,7 @@ services.AddPqsClient(options =>
     options.ConnectionString = "Host=localhost;Database=pqs";
 });
 
-// Health check (uses the configured connection string)
+// Health check (probes the registered NpgsqlDataSource when there is one, otherwise the connection string)
 services.AddHealthChecks().AddPqsClient(tags: ["database", "ready"]);
 ```
 
@@ -142,8 +142,11 @@ Decoding is strict:
 - PQS documents Daml `Numeric` and `Int64` as JSON strings by default, and `--target-encoding-numericasstring` / `--target-encoding-int64asstring` change that default. A bare JSON number where an `Int64` or `Numeric` is expected is refused.
 - PQS stores nullable fields as JSON nulls by default. A payload that omits the key of a Daml `Optional` field, as `--target-encoding-excludenulls` does, decodes that field as `None`; a payload that omits any other field's key fails to decode with an error naming the field.
 - A row over 16 MiB, 100,000 JSON nodes or nesting depth 128 fails to decode. These limits are not configurable.
+- One query may read at most 64 × 1024 × 1024 characters, counting every row's contract id and payload. This limit is not configurable either.
 
 A row that cannot be decoded throws `JsonException`.
+
+A query whose result is larger than the limit throws `ResponseTooLargeException` and returns nothing. Read a larger set in pages with `PqsPage`; each page is one query with its own budget. Paging by offset reads the active set as it is at each call, so pages taken while contracts are created or archived are not one consistent snapshot.
 
 ## Related Packages
 
@@ -152,3 +155,7 @@ A row that cannot be decoded throws `JsonException`.
 - `Canton.Ledger.Grpc.Client` - gRPC client for command submission
 - `Daml.Runtime` - Runtime types for generated Daml contracts
 - `Daml.Codegen.CSharp` - Code generator for Daml contracts
+
+## Trademarks
+
+Canton and Daml are registered trademarks of Digital Asset (Switzerland) GmbH. Digital Asset is not affiliated with, and has not sponsored or endorsed, this SDK.

@@ -16,6 +16,7 @@ namespace Splice.Api.Token.TransferInstructionV2;
 /// <summary>
 /// Generated from Daml record Transfer
 /// </summary>
+[global::Daml.Runtime.Data.DamlEntityAttribute(global::Splice.Api.Token.TransferInstructionV2.DamlPackage.Id, "Splice.Api.Token.TransferInstructionV2", "Transfer")]
 public sealed record Transfer(
     global::Splice.Api.Token.HoldingV2.Account Sender,
     global::Splice.Api.Token.HoldingV2.Account Receiver,

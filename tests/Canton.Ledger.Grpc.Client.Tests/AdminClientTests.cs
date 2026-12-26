@@ -27,7 +27,7 @@ using WireHashFunction = Com.Daml.Ledger.Api.V2.HashFunction;
 namespace Canton.Ledger.Grpc.Client.Tests;
 
 [Collection(nameof(AdminClientActivitySourceIsolation))]
-public sealed class AdminClientTests : IDisposable
+public sealed partial class AdminClientTests : IDisposable
 {
     private readonly LedgerClientOptions _options;
     private readonly GrpcChannel _channel;
@@ -367,8 +367,13 @@ public sealed class AdminClientTests : IDisposable
 
         var act = () => client.ListKnownPartiesAsync(cancellationToken: TestContext.Current.CancellationToken);
 
-        (await act.Should().ThrowAsync<InvalidOperationException>())
-            .Which.Message.Should().Contain("page-2");
+        var thrown = (await act.Should().ThrowAsync<LedgerOperationException>()).Which;
+        thrown.Status.Should().BeOfType<TransportStatus.UndecodableBody>();
+        thrown.CommitState.Should().Be(CommitState.NotCommitted);
+        thrown.InnerException.Should().BeOfType<MalformedResponseException>();
+        thrown.Message.Should().Be(
+            "Malformed response from ledger: ListKnownParties pagination is not progressing: the server returned "
+            + "a page token of 6 characters that was already used earlier in this call.");
     }
 
     [Fact]
@@ -624,8 +629,13 @@ public sealed class AdminClientTests : IDisposable
 
         var act = () => client.ListUsersAsync(cancellationToken: TestContext.Current.CancellationToken);
 
-        (await act.Should().ThrowAsync<InvalidOperationException>())
-            .Which.Message.Should().Contain("page-2");
+        var thrown = (await act.Should().ThrowAsync<LedgerOperationException>()).Which;
+        thrown.Status.Should().BeOfType<TransportStatus.UndecodableBody>();
+        thrown.CommitState.Should().Be(CommitState.NotCommitted);
+        thrown.InnerException.Should().BeOfType<MalformedResponseException>();
+        thrown.Message.Should().Be(
+            "Malformed response from ledger: ListUsers pagination is not progressing: the server returned "
+            + "a page token of 6 characters that was already used earlier in this call.");
     }
 
     [Fact]
@@ -1184,8 +1194,13 @@ public sealed class AdminClientTests : IDisposable
 
         var act = () => client.ListVettedPackagesAsync(cancellationToken: TestContext.Current.CancellationToken);
 
-        (await act.Should().ThrowAsync<InvalidOperationException>())
-            .Which.Message.Should().Contain("page-2");
+        var thrown = (await act.Should().ThrowAsync<LedgerOperationException>()).Which;
+        thrown.Status.Should().BeOfType<TransportStatus.UndecodableBody>();
+        thrown.CommitState.Should().Be(CommitState.NotCommitted);
+        thrown.InnerException.Should().BeOfType<MalformedResponseException>();
+        thrown.Message.Should().Be(
+            "Malformed response from ledger: ListVettedPackages pagination is not progressing: the server returned "
+            + "a page token of 6 characters that was already used earlier in this call.");
     }
 
     [Fact]
@@ -1212,15 +1227,16 @@ public sealed class AdminClientTests : IDisposable
 
         var act = () => client.ListVettedPackagesAsync(cancellationToken: TestContext.Current.CancellationToken);
 
-        (await act.Should().ThrowAsync<InvalidOperationException>())
-            .Which.Message.Should().Contain("token-a");
+        var thrown = (await act.Should().ThrowAsync<LedgerOperationException>()).Which;
+        thrown.InnerException.Should().BeOfType<MalformedResponseException>();
+        thrown.Message.Should().NotContain("token-a");
         pageRequestCount.Should().Be(3);
     }
 
     [Fact]
     public async Task ListVettedPackages_throws_at_page_cap_when_server_returns_endless_unique_page_tokens()
     {
-        var uniquePagesBeforeMockGivesUp = AdminClient.MaxPagesPerPaginatedCall + 10;
+        var uniquePagesBeforeMockGivesUp = 10_010;
         var pageRequestCount = 0;
         _packageService
             .ListVettedPackagesAsync(
@@ -1239,9 +1255,14 @@ public sealed class AdminClientTests : IDisposable
 
         var act = () => client.ListVettedPackagesAsync(cancellationToken: TestContext.Current.CancellationToken);
 
-        (await act.Should().ThrowAsync<InvalidOperationException>())
-            .Which.Message.Should().Contain(AdminClient.MaxPagesPerPaginatedCall.ToString(System.Globalization.CultureInfo.InvariantCulture));
-        pageRequestCount.Should().Be(AdminClient.MaxPagesPerPaginatedCall);
+        var thrown = (await act.Should().ThrowAsync<LedgerOperationException>()).Which;
+        thrown.Status.Should().BeOfType<TransportStatus.UndecodableBody>();
+        thrown.CommitState.Should().Be(CommitState.NotCommitted);
+        thrown.InnerException.Should().BeOfType<MalformedResponseException>();
+        thrown.Message.Should().Be(
+            "Malformed response from ledger: ListVettedPackages pagination did not complete after 10000 pages; "
+            + "aborting instead of following an unbounded page-token stream.");
+        pageRequestCount.Should().Be(10_000);
     }
 
     [Fact]

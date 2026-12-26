@@ -12,6 +12,7 @@ namespace Splice.Api.Token.TransferEventsV2;
 /// <summary>
 /// Generated from Daml record EventLogView
 /// </summary>
+[global::Daml.Runtime.Data.DamlEntityAttribute(global::Splice.Api.Token.TransferEventsV2.DamlPackage.Id, "Splice.Api.Token.TransferEventsV2", "EventLogView")]
 public sealed record EventLogView(
     [property: global::Daml.Runtime.Data.DamlFieldAttribute("admin")] global::Daml.Runtime.Data.Party Admin,
     [property: global::Daml.Runtime.Data.DamlFieldAttribute("meta")] global::Splice.Api.Token.MetadataV1.Metadata Meta

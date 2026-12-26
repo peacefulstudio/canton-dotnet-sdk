@@ -29,7 +29,6 @@ public class ChoiceAsyncExerciserTests
         Version = new Version(0, 0, 0),
         LfVersion = "2.1",
         Modules = [],
-        DependencyReferences = []
     };
 
     private static DamlType TupleType(params DamlType[] componentTypes) =>

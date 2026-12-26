@@ -396,6 +396,31 @@ public partial class DamlTypesTests
     }
 
     [Fact]
+    public void DamlTimestamp_MicrosecondsSinceEpoch_should_floor_a_pre_epoch_sub_microsecond_tick_count()
+    {
+        var timestamp = new DamlTimestamp(DateTimeOffset.UnixEpoch.AddTicks(-5));
+
+        timestamp.MicrosecondsSinceEpoch.Should().Be(-1);
+    }
+
+    [Fact]
+    public void DamlTimestamp_MicrosecondsSinceEpoch_should_floor_a_1969_value_to_the_microsecond_the_json_writer_emits()
+    {
+        var timestamp = new DamlTimestamp(DateTimeOffset.Parse("1969-07-20T20:17:40.1234567Z", System.Globalization.CultureInfo.InvariantCulture));
+
+        timestamp.MicrosecondsSinceEpoch.Should().Be(-14182939876544);
+        DamlJsonSerializer.Serialize(timestamp).Should().Be("\"1969-07-20T20:17:40.123456Z\"");
+    }
+
+    [Fact]
+    public void DamlTimestamp_MicrosecondsSinceEpoch_should_truncate_a_post_epoch_sub_microsecond_tick_count()
+    {
+        var timestamp = new DamlTimestamp(DateTimeOffset.UnixEpoch.AddTicks(15));
+
+        timestamp.MicrosecondsSinceEpoch.Should().Be(1);
+    }
+
+    [Fact]
     public void DamlTimestamp_should_support_implicit_conversions()
     {
         var dto = new DateTimeOffset(2023, 6, 15, 12, 30, 45, TimeSpan.Zero);

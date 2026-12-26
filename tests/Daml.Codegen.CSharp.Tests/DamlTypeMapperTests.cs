@@ -26,7 +26,6 @@ public class DamlTypeMapperTests
             Version = new Version(1, 0, 0),
             LfVersion = "2.1",
             Modules = modules,
-            DependencyReferences = []
         };
 
     private static DamlModule EmptyModule(string name) =>
@@ -54,7 +53,6 @@ public class DamlTypeMapperTests
             Version = new Version(1, 0, 0),
             LfVersion = "2.1",
             Modules = [],
-            DependencyReferences = []
         };
 
     [Fact]
@@ -543,7 +541,6 @@ public class DamlTypeMapperTests
                     ],
                 }
             ],
-            DependencyReferences = [],
         };
 
     private static DamlPackage WidgetPackage() =>
@@ -584,7 +581,6 @@ public class DamlTypeMapperTests
                         .ToList(),
                 })
                 .ToList(),
-            DependencyReferences = [],
         };
 
     private static readonly DamlEnumDefinition Colours = new(["Red", "Blue"]);

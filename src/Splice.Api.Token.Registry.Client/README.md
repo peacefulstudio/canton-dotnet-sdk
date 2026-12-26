@@ -43,10 +43,14 @@ One namespace per OpenAPI spec of the Splice release, each with its own `I...Api
 
 A choice context's `choiceContextData` is the registry's JSON `AnyValue` map, surfaced as the `object` Refitter generates for an untyped schema: at runtime a `System.Text.Json.JsonElement`.
 
-`ToDisclosedContract()` turns the disclosed contracts of an allocation instruction V2 or allocation V2 choice context into `Daml.Runtime.Commands.DisclosedContract` for a submission. It throws `FormatException` for a `createdEventBlob` that is empty or not base64.
+`ToDisclosedContract()` turns the disclosed contracts of a choice context into `Daml.Runtime.Commands.DisclosedContract` for a submission. It has one overload per namespace that returns a choice context: `TransferInstructionV1`, `TransferInstructionV2`, `AllocationInstructionV1`, `AllocationInstructionV2`, `AllocationV1` and `AllocationV2`. It throws `FormatException` for a `createdEventBlob` that is empty or not base64.
 
 Non-success responses surface as `Refit.ApiException` carrying the HTTP status, and so does a success response whose body is malformed. Through `AddSpliceTokenRegistryClients`, a success response whose body is empty or the literal `null` does too; an interface built over an `HttpClient` of your own returns `null` for one.
 
 ## Regeneration
 
 The files under `Generated/` are committed and never edited by hand. They are produced from the OpenAPI tarball of the pinned Splice release, whose SHA-256 the repository pins next to the Splice version, and a drift check fails when the committed files differ from a regeneration.
+
+## Trademarks
+
+Canton and Daml are registered trademarks of Digital Asset (Switzerland) GmbH. Digital Asset is not affiliated with, and has not sponsored or endorsed, this SDK.

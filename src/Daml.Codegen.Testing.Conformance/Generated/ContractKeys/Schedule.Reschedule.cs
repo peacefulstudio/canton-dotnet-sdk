@@ -14,6 +14,7 @@ public sealed partial record Schedule
     /// <summary>
     /// Choice argument type for Reschedule.
     /// </summary>
+    [global::Daml.Runtime.Data.DamlEntityAttribute(global::Daml.Codegen.Testing.Conformance.ContractKeys.DamlPackage.Id, "ContractKeys", "Reschedule")]
     public sealed record Reschedule(
         [property: global::Daml.Runtime.Data.DamlFieldAttribute("rescheduled")] string Rescheduled
     ) : global::Daml.Runtime.Data.IDamlRecord<Reschedule>

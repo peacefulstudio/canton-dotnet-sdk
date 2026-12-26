@@ -58,7 +58,7 @@ internal sealed class RestActivityHandler : DelegatingHandler
         }
         catch (Exception exception)
         {
-            activity?.SetStatus(ActivityStatusCode.Error, exception.Message);
+            activity?.SetStatus(ActivityStatusCode.Error, exception.GetType().Name);
             activity?.SetTag(ErrorType, exception.GetType().FullName);
             throw;
         }
@@ -171,7 +171,7 @@ internal sealed class RestActivityHandler : DelegatingHandler
         if (!response.IsSuccessStatusCode)
         {
             var statusCodeText = statusCode.ToString(CultureInfo.InvariantCulture);
-            activity.SetStatus(ActivityStatusCode.Error, response.ReasonPhrase);
+            activity.SetStatus(ActivityStatusCode.Error, statusCodeText);
             activity.SetTag(ErrorType, statusCodeText);
         }
     }

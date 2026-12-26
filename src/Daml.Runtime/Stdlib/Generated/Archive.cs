@@ -12,6 +12,7 @@ namespace Daml.Runtime.Stdlib;
 /// <summary>
 /// Generated from Daml record Archive
 /// </summary>
+[global::Daml.Runtime.Data.DamlEntityAttribute("9e70a8b3510d617f8a136213f33d6a903a10ca0eeec76bb06ba55d1ed9680f69", "DA.Internal.Template", "Archive")]
 public sealed record Archive : global::Daml.Runtime.Data.IDamlRecord<Archive>
 {
     /// <summary>Converts this value to a DamlRecord.</summary>

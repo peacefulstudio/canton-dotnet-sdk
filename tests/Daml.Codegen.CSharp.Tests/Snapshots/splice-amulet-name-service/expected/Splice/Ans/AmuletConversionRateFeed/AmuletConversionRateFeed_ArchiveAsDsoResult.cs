@@ -13,6 +13,7 @@ namespace Splice.Ans.AmuletConversionRateFeed;
 /// <summary>
 /// Generated from Daml enum AmuletConversionRateFeed_ArchiveAsDsoResult
 /// </summary>
+[global::Daml.Runtime.Data.DamlEntityAttribute(global::Splice.Ans.AmuletConversionRateFeed.DamlPackage.Id, "Splice.Ans.AmuletConversionRateFeed", "AmuletConversionRateFeed_ArchiveAsDsoResult")]
 public enum AmuletConversionRateFeed_ArchiveAsDsoResult
 {
     /// <summary>AmuletConversionRateFeed_ArchiveAsDsoResult enum constructor.</summary>

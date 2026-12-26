@@ -4,19 +4,20 @@ This document describes how the Canton .NET SDK fits together: the code-generati
 
 ## The big picture
 
-The SDK lives in one repository, `canton-dotnet-sdk`, and every NuGet package in it ships under one version line.
+The SDK lives in one repository, `canton-dotnet-sdk`, and every NuGet package in it ships under one version line, except `Splice.Api.Token.Registry.Client`, which carries the version of the Splice release its OpenAPI specs come from.
 
 | Area | Packages |
 |---|---|
-| Codegen | `dpm codegen-cs` (the pipeline, distributed as an OCI bundle), `Daml.Codegen.CSharp` (emitter library), `Daml.Codegen.Intermediate` (the Intermediate DAR model), `Daml.Codegen.Testing.Conformance` (conformance corpus) |
+| Codegen | `Daml.Codegen.CSharp.MSBuild` (generates at `dotnet build` time, bundling the .NET DAR decoder and the emitter), `dpm codegen-cs` (the same pipeline with a JVM decoder, distributed as an OCI bundle), `Daml.Codegen.CSharp` (emitter library), `Daml.Codegen.Intermediate` (the Intermediate DAR model), `Daml.Codegen.Testing.Conformance` (conformance corpus) |
 | Runtime | `Daml.Runtime` (value, command and contract vocabulary), `Daml.Ledger.Abstractions` (`ILedgerClient` and its parts) |
 | Ledger client | `Canton.Ledger.Abstractions` (neutral contract layer), `Canton.Ledger.Kernel` (authentication, telemetry, retry, TLS), `Canton.Ledger.Grpc` and `Canton.Ledger.Grpc.Client` (gRPC), `Canton.Ledger.Rest` and `Canton.Ledger.Rest.Client` (JSON Ledger API), `Canton.Ledger.Pqs.Client` (PQS), `Canton.Ledger.AspNetCore` (ProblemDetails for failed ledger commands in ASP.NET Core hosts) |
+| Token Standard registry | `Splice.Api.Token.Registry.Client` (typed HTTP client for the off-ledger API every Splice Token Standard registry serves, generated from the OpenAPI specs of a Splice release; depends on `Daml.Runtime`, not on the ledger clients) |
 | Observability and testing | `Canton.Ledger.OpenTelemetry`, `Canton.Ledger.Testing` (in-memory fakes), `Daml.Ledger.Abstractions.Testing.Conformance` (behavioural test kit for `ILedgerClient` implementations) |
 
 ```mermaid
 flowchart LR
     subgraph "Build time"
-        DAR[".dar archive"] --> CG["dpm codegen-cs\n(JVM helper + Roslyn emitter)"]
+        DAR[".dar archive"] --> CG["Daml.Codegen.CSharp.MSBuild\n(.NET decoder + Roslyn emitter)\nor dpm codegen-cs\n(JVM helper + Roslyn emitter)"]
         CG --> GEN["Generated C# bindings\n(templates, choices, records)"]
     end
 
@@ -29,6 +30,9 @@ flowchart LR
         REST["Canton.Ledger.Rest.Client"] -. implements .-> ABS
         PQS["Canton.Ledger.Pqs.Client"] -. implements .-> ABS
         FAKE["Canton.Ledger.Testing"] -. implements .-> ABS
+        APP --> REG
+        REG --> RT
+        ASP["Canton.Ledger.AspNetCore"] -. maps ledger failures for .-> APP
     end
 
     subgraph "Infrastructure"
@@ -36,6 +40,7 @@ flowchart LR
         REST -- "JSON Ledger API (HTTP)" --> NODE
         PQS -- "SQL" --> PG["PQS PostgreSQL"]
         NODE --> PG
+        REG["Splice.Api.Token.Registry.Client"] -- "HTTP/JSON" --> REGAPI["Token Standard registry"]
     end
 ```
 
@@ -48,26 +53,31 @@ Four layers, four lifecycles:
 
 ## The codegen pipeline
 
-Code generation is a two-stage pipeline bridged by a protobuf intermediate format. The split exists because the authoritative Daml-LF decoder (`daml-lf-archive`) is a JVM library, while the emitter targets the .NET ecosystem.
+Code generation is a two-stage pipeline bridged by a protobuf intermediate format: a decoder reads the `.dar` and writes an `IntermediateDar` proto, and the C# emitter turns that proto into `.cs` files. Two decoders produce the proto, so the same emitter serves both entry points.
 
 ```mermaid
 flowchart LR
-    DAR[".dar"] --> JVM["JVM helper\nDecode.scala + daml-lf-archive"]
-    JVM --> IR["IntermediateDar\n(binary protobuf)"]
+    DAR[".dar"] --> NET[".NET decoder\nDaml.Codegen.DarParser"]
+    DAR --> JVM["JVM helper\nDecode.scala + daml-lf-archive"]
+    NET --> IR["IntermediateDar\n(binary protobuf)"]
+    JVM --> IR
     IR --> READER["IntermediateDarReader\n→ DarModel"]
     READER --> EMIT["CSharpCodeGenerator\n(Roslyn)"]
     EMIT --> CS[".cs files\n(+ optional .csproj)"]
 ```
 
-### Stage 1: the JVM helper
+### Stage 1: the decoders
 
-A small Scala tool wrapping Digital Asset's `daml-lf-archive` library. It reads the `.dar`, decodes every package and emits a single binary-protobuf `IntermediateDar` message carrying the type surface only: choice and update bodies are erased. By default the helper first runs a static party-expression analysis over each template and choice and records a `Static`/`Dynamic` verdict on its signatories, observers and controllers in the Intermediate DAR. That analysis is sensitive to the Daml-LF patch version. `--schema-only` switches to *schema mode*, which skips the analysis and emits `Dynamic` everywhere, making the output insensitive to Daml-LF patch versions: two DARs differing only by patch version produce byte-identical intermediate output. For a given DAR and tool version, either mode is deterministic.
+Both decoders read the `.dar`, decode every package and emit a single binary-protobuf `IntermediateDar` message carrying the type surface only: choice and update bodies are erased. They run a static party-expression analysis over each template and choice and record a `Static`/`Dynamic` verdict on its signatories, observers and controllers in the Intermediate DAR. CI compares the two decoders' output on the conformance corpus.
 
-The intermediate format (`intermediate_dar.proto`) carries the complete type surface: modules, data types (records, variants, enums), templates with their choices, keys, signatories and observers, and interfaces with methods and view types. The JVM helper runs only at codegen time; it is **not** a runtime dependency of generated packages or applications.
+- **The .NET decoder** (`Daml.Codegen.DarParser`, run as `Daml.Codegen.DarParser.Cli dar2intermediate`) is what `Daml.Codegen.CSharp.MSBuild` runs in its default `DamlCodegenMode=Standalone`. It needs only the .NET runtime, and reads Daml-LF 2.1 to 2.4 and 2.5-rc1.
+- **The JVM helper** is a small Scala tool wrapping Digital Asset's `daml-lf-archive` library, bundled in `dpm codegen-cs` and run by `DamlCodegenMode=Dpm`. It also decodes Daml-LF 1.x. The party analysis is sensitive to the Daml-LF patch version; its `--schema-only` flag switches to *schema mode*, which skips the analysis and emits `Dynamic` everywhere, making the output insensitive to Daml-LF patch versions: two DARs differing only by patch version produce byte-identical intermediate output. For a given DAR and tool version, either mode is deterministic.
+
+The intermediate format (`intermediate_dar.proto`) carries the complete type surface: modules, data types (records, variants, enums), templates with their choices, keys, signatories and observers, and interfaces with methods and view types. Neither decoder is a runtime dependency of generated packages or applications.
 
 ### Stage 2: the C# emitter
 
-The .NET side (`Daml.Codegen.CSharp`) parses the `IntermediateDar` protobuf into the in-memory model of the `Daml.Codegen.Intermediate` package, then walks that model with a Roslyn-based generator, emitting:
+The emitter (`Daml.Codegen.CSharp`) parses the `IntermediateDar` protobuf into the in-memory model of the `Daml.Codegen.Intermediate` package, then walks that model with a Roslyn-based generator, emitting:
 
 - **Templates** — sealed records implementing `ITemplate` and `IDamlRecord<TSelf>`, with a static `TemplateId`, typed `ContractId<T>`, and `ToRecord()`/`FromRecord()` serialization.
 - **Keyed templates** — additionally implementing `IHasKey<TSelf, TKey>` with a static `KeyDescriptor<TSelf, TKey>` that encodes and decodes the key. A contract read back with its key materializes as `Contract<T, TKey>`.
@@ -81,7 +91,9 @@ Every type reference in the emitted code is rooted at `global::`, so a Daml name
 
 ### Invocation
 
-The pipeline ships as a `dpm` component (an OCI artifact bundling the JVM helper and a self-contained .NET emitter per platform). The emitter needs no host .NET runtime; the JVM helper needs a JDK 17 or newer on `PATH`:
+`Daml.Codegen.CSharp.MSBuild` runs the pipeline at `dotnet build` time for each `<DamlArchive>` item (or a `<DamlProject>`, which it first builds into a DAR with `dpm build`). In `Standalone` mode it calls the two .NET tools it bundles, `Daml.Codegen.DarParser.Cli dar2intermediate` and then `Daml.Codegen.CSharp.Cli --intermediate`; in `Dpm` mode it calls `dpm codegen-cs`. See the [MSBuild package README](../../src/Daml.Codegen.CSharp.MSBuild/README.md) for the modes and properties.
+
+`dpm codegen-cs` is also a command of its own: a `dpm` component (an OCI artifact bundling the JVM helper and a self-contained .NET emitter per platform). The emitter needs no host .NET runtime; the JVM helper needs a JDK 17 or newer on `PATH`:
 
 ```bash
 dpm codegen-cs --dar ./contracts.dar --out ./Generated -n MyCompany.Contracts
@@ -170,6 +182,14 @@ The read *surface* — `IPqsClient` with `Filter`/`PqsFilter`, `PqsPage` and `In
 
 Filters are built from C# expressions — `Filter.Field<Agreement>(a => a.Initiator, party)` composed with `Filter.And` / `Filter.Or` — and translated to parameterized SQL, so field names come from the generated bindings and values are never string-interpolated into SQL. `FakePqsClient` interprets the same filters in memory with the same three-valued semantics, so a unit test gets back only the staged contracts a live PQS would return.
 
+### `Canton.Ledger.AspNetCore` — ASP.NET Core hosting
+
+`AddCantonLedgerProblemDetails` registers an `IExceptionHandler` that turns a `LedgerOperationException` thrown from an MVC controller or a minimal-API handler into an RFC 9457 `ProblemDetails` response, so an endpoint calls `.OneOrThrow()` on an outcome and needs no catch block. A committed command whose result the handler could not finish answers `202`; a failed one answers `400`, `403`, `404`, `409` or `502` by error category. `ProducesLedgerProblems` declares those responses in OpenAPI metadata, and `UseCantonLedgerProblemDetails` is the middleware form for a host with its own catch-all exception handling. The package registers no ledger client; `AddLedgerClient` and `AddRestLedgerClient` do. See [its README](../../src/Canton.Ledger.AspNetCore/README.md).
+
+### `Splice.Api.Token.Registry.Client` — the Token Standard registry client
+
+A typed HTTP client for the off-ledger API that every Splice Token Standard registry serves: token metadata, transfer instruction, allocation and allocation instruction endpoints, V1 and V2. The interfaces are generated with Refitter from the OpenAPI specs a Splice release publishes, and `AddSpliceTokenRegistryClients` registers them over one named `HttpClient` that refuses redirects, bounds each call to 30 seconds and caps the response body at 16 MiB. It depends on `Daml.Runtime` (a choice context's disclosed contracts convert to `DisclosedContract` for a submission) and on none of the ledger clients, so an application uses it next to whichever transport it runs. Its package version is the Splice release the specs come from followed by a codegen generation ordinal, not the SDK's version. See [its README](../../src/Splice.Api.Token.Registry.Client/README.md).
+
 ## Observability and testing
 
 - **`Canton.Ledger.OpenTelemetry`** is the only package that references the OpenTelemetry SDK. The clients emit plain `System.Diagnostics.Activity` spans from five well-known `ActivitySource` names published by `Canton.Ledger.Kernel`; `AddCantonLedgerInstrumentation()` registers all of them (plus Npgsql's own source) on a `TracerProviderBuilder`. See [Observability](observability.md).
@@ -205,6 +225,6 @@ The read paths mirror it:
 
 ## Versioning and dependencies
 
-- **One version line.** Every published package in the repository carries the same version (`<Version>` in `Directory.Build.props`) and is released from one tag.
+- **One version line.** Every published package in the repository except `Splice.Api.Token.Registry.Client` carries the same version (`<Version>` in `Directory.Build.props`) and is released from one tag.
 - **Canton protos** are pinned by `CantonVersion` in `Directory.Build.props`, currently `3.7.7`; bumping it re-targets the whole stub layer at the next build. The same pin drives the vendored JSON Ledger API spec behind `Canton.Ledger.Rest`, so both transports track one Canton version, and that version is a Canton 3.7 release: the library supports Canton 3.7 only. See the [cross-version matrix](cross-version-matrix.md) for the Canton releases the clients are exercised against.
 - All third-party package versions are managed centrally (NuGet central package management); see `Directory.Packages.props` for the authoritative list.

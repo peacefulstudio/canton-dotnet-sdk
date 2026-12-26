@@ -53,9 +53,16 @@ public static partial class IntermediateDarReader
     [GeneratedRegex(@"\A(?=[._-]*[A-Za-z0-9])[A-Za-z0-9._-]+\z")]
     private static partial Regex PackageCoordinateGrammar();
 
+    internal static bool IsIdentifier(string value) => IdentifierGrammar().IsMatch(value);
+
+    internal static bool IsDottedIdentifier(string value) =>
+        value.Length > 0 && value.Split('.').All(IsIdentifier);
+
+    internal static bool IsPackageId(string value) => PackageIdGrammar().IsMatch(value);
+
     private static string RequireIdentifier(string value, string kind)
     {
-        if (!IdentifierGrammar().IsMatch(value))
+        if (!IsIdentifier(value))
         {
             throw new InvalidDataException(
                 $"IntermediateDar {kind} '{value}' is not a valid Daml-LF identifier " +
@@ -79,7 +86,7 @@ public static partial class IntermediateDarReader
 
     private static string RequireDottedIdentifier(string value, string kind)
     {
-        if (value.Length == 0 || !value.Split('.').All(segment => IdentifierGrammar().IsMatch(segment)))
+        if (!IsDottedIdentifier(value))
         {
             throw new InvalidDataException(
                 $"IntermediateDar {kind} '{value}' is not a valid dotted Daml-LF identifier " +
@@ -94,7 +101,7 @@ public static partial class IntermediateDarReader
 
     private static string RequirePackageId(string value, string kind)
     {
-        if (!PackageIdGrammar().IsMatch(value))
+        if (!IsPackageId(value))
         {
             throw new InvalidDataException(
                 $"IntermediateDar {kind} '{value}' is not a package id: a Daml-LF package id is " +
@@ -141,7 +148,6 @@ public static partial class IntermediateDarReader
             RawVersion = pkg.PackageVersion,
             LfVersion = pkg.LanguageVersion,
             Modules = pkg.Modules.Select(ConvertModule).ToList(),
-            DependencyReferences = [],
             UpgradedPackageId = string.IsNullOrEmpty(pkg.UpgradedPackageId)
                 ? null
                 : RequirePackageId(pkg.UpgradedPackageId, "upgraded package id"),

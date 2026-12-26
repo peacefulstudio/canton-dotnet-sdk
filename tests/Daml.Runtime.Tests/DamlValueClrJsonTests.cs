@@ -96,6 +96,16 @@ public class DamlValueClrJsonTests
         json.Should().Be(JsonSerializer.Serialize<DamlValue>(value, Registered));
     }
 
+    [Theory]
+    [MemberData(nameof(ArmsAndTheirJson))]
+    public void A_value_declared_as_DamlValue_reads_back_as_the_same_arm_on_the_strict_preset(DamlValue value, string json)
+    {
+        var written = JsonSerializer.Serialize<DamlValue>(value, StrictPreset);
+
+        written.Should().Be(json);
+        JsonSerializer.Deserialize<DamlValue>(written, StrictPreset).Should().Be(value);
+    }
+
     [Fact]
     public void A_DamlOptionalChain_does_not_read_back_as_a_DamlOptional()
     {

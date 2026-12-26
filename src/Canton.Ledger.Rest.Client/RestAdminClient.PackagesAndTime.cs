@@ -16,7 +16,7 @@ internal sealed partial class RestAdminClient
     public Task<IReadOnlyList<string>> ListPackagesAsync(CancellationToken cancellationToken = default) =>
         TracedAsync(nameof(ListPackagesAsync), () => _calls.SendAsync<Raw.ListPackagesResponse, IReadOnlyList<string>>(
             Read(PackagesPath, "package ids"),
-            response => (response.PackageIds ?? []).ToList(),
+            response => (response.PackageIds ?? []).Select(packageId => MalformedResponse.RequireNonBlank(packageId, "a package id")).ToList(),
             timeout: null,
             cancellationToken));
 
@@ -24,10 +24,11 @@ internal sealed partial class RestAdminClient
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(packageId);
 
+        var path = $"{PackagesPath}/{RestPathSegment.Of(packageId, nameof(packageId))}/status";
         return TracedAsync(
             nameof(GetPackageStatusAsync),
             () => _calls.SendAsync<Raw.GetPackageStatusResponse, PackageStatus>(
-                Read($"{PackagesPath}/{Uri.EscapeDataString(packageId)}/status", "package status", $"{PackagePathTemplate}/status"),
+                Read(path, "package status", $"{PackagePathTemplate}/status"),
                 response => response.PackageStatus switch
                 {
                     null or Raw.GetPackageStatusResponsePackageStatus.PACKAGE_STATUS_UNSPECIFIED => PackageStatus.Unspecified,
