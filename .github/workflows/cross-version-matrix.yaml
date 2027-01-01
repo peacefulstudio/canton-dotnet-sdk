@@ -189,6 +189,20 @@ jobs:
             esac
           fi
 
+      - name: Assert the synchronizer runs the cell's protocol version
+        env:
+          EXPECTED_PROTOCOL_VERSION: ${{ matrix.protocol-version }}
+        run: |
+          set -euo pipefail
+          running="$({ docker logs canton 2>&1 || true; } \
+            | { grep -aoE 'global-domain::[0-9a-f]+::[0-9]+-[0-9]+' || true; } \
+            | sed -E 's/.*::([0-9]+)-[0-9]+$/\1/' | sort -u | paste -sd, -)"
+          echo "Synchronizer global-domain runs protocol version ${running:-unknown}"
+          if [ -n "${EXPECTED_PROTOCOL_VERSION}" ] && [ "${running}" != "${EXPECTED_PROTOCOL_VERSION}" ]; then
+            echo "::error::this cell targets protocol version ${EXPECTED_PROTOCOL_VERSION} but the canton log shows ${running:-no global-domain synchronizer id}"
+            exit 1
+          fi
+
       - name: Restore
         run: |
           set -euo pipefail
