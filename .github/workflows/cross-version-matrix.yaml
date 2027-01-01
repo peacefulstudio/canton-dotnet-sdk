@@ -22,7 +22,8 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - {order: 1, cell: 'Canton 3.7.7 (SDK baseline)', localnet-ref: v0.10.6-1, image-tag: '', protocol-version: '', expected-canton: 3.7.7, gating: true}
+          - {order: 1, cell: 'Canton 3.8.1 @ PV37 (SDK baseline)', localnet-ref: v0.11.0-1, image-tag: '', protocol-version: '37', expected-canton: 3.8.1, gating: true}
+          - {order: 2, cell: 'Canton 3.8.1 @ PV38', localnet-ref: v0.11.0-1, image-tag: '', protocol-version: '38', expected-canton: 3.8.1, gating: false}
           - {order: 9, cell: 'LocalNet unreleased (dev)', localnet-ref: dev, image-tag: '', protocol-version: '', expected-canton: '', gating: false}
     env:
       LOCALNET_DIR: ${{ github.workspace }}/canton-localnet
@@ -186,6 +187,20 @@ jobs:
                 exit 1
                 ;;
             esac
+          fi
+
+      - name: Assert the synchronizer runs the cell's protocol version
+        env:
+          EXPECTED_PROTOCOL_VERSION: ${{ matrix.protocol-version }}
+        run: |
+          set -euo pipefail
+          running="$({ docker logs canton 2>&1 || true; } \
+            | { grep -aoE 'global-domain::[0-9a-f]+::[0-9]+-[0-9]+' || true; } \
+            | sed -E 's/.*::([0-9]+)-[0-9]+$/\1/' | sort -u | paste -sd, -)"
+          echo "Synchronizer global-domain runs protocol version ${running:-unknown}"
+          if [ -n "${EXPECTED_PROTOCOL_VERSION}" ] && [ "${running}" != "${EXPECTED_PROTOCOL_VERSION}" ]; then
+            echo "::error::this cell targets protocol version ${EXPECTED_PROTOCOL_VERSION} but the canton log shows ${running:-no global-domain synchronizer id}"
+            exit 1
           fi
 
       - name: Restore
@@ -391,5 +406,5 @@ jobs:
             echo ""
             echo "${table}"
             echo ""
-            echo "Gating cells fail the run; LocalNet unreleased never does. Render this table for release notes with \`scripts/cross-version-matrix-table.sh fetch --run ${GITHUB_RUN_ID}\`."
+            echo "Gating cells fail the run; non-gating cells never do. Render this table for release notes with \`scripts/cross-version-matrix-table.sh fetch --run ${GITHUB_RUN_ID}\`."
           } >> "${GITHUB_STEP_SUMMARY}"

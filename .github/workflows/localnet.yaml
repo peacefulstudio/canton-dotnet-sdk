@@ -15,7 +15,7 @@ concurrency:
   cancel-in-progress: false
 
 env:
-  LOCALNET_REF: v0.10.6-1
+  LOCALNET_REF: v0.11.0-1
   LOCALNET_GRPC_URL: http://localhost:11901
   LOCALNET_JSON_API_URL: http://localhost:11975
   LOCALNET_KEYCLOAK_RELAY_URL: http://localhost:18082
@@ -215,7 +215,7 @@ jobs:
             --filter-not-class Canton.Ledger.Grpc.Client.Integration.Tests.ReassignmentRejectionConformanceTests \
             --filter-not-class Canton.Ledger.Grpc.Client.Integration.Tests.ReassignmentRejectionLiveTests \
             --output Detailed 2>&1 | tee "${log}"
-          "$(cygpath -u "${GITHUB_WORKSPACE}")/.github/scripts/assert-tests-ran.sh" "${log}" "gRPC integration tests" 64 0
+          "$(cygpath -u "${GITHUB_WORKSPACE}")/.github/scripts/assert-tests-ran.sh" "${log}" "gRPC integration tests" 69 0
 
       - name: REST conformance tests (JSON Ledger API)
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}
@@ -237,7 +237,7 @@ jobs:
             --filter-not-class Canton.Ledger.Rest.Client.Integration.Tests.RestReassignmentRejectionConformanceTests \
             --filter-not-class Canton.Ledger.Rest.Client.Integration.Tests.RestReassignmentRejectionLiveTests \
             --output Detailed 2>&1 | tee "${log}"
-          "$(cygpath -u "${GITHUB_WORKSPACE}")/.github/scripts/assert-tests-ran.sh" "${log}" "REST conformance tests" 78 0
+          "$(cygpath -u "${GITHUB_WORKSPACE}")/.github/scripts/assert-tests-ran.sh" "${log}" "REST conformance tests" 83 0
 
       - name: Cross-transport parity tests (Fake, gRPC, REST)
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}
@@ -256,7 +256,7 @@ jobs:
             --project tests/Canton.Ledger.Client.Parity.Tests/Canton.Ledger.Client.Parity.Tests.csproj \
             -- --filter-trait "Category=Integration" \
             --output Detailed 2>&1 | tee "${log}"
-          "$(cygpath -u "${GITHUB_WORKSPACE}")/.github/scripts/assert-tests-ran.sh" "${log}" "Cross-transport parity tests" 452 0
+          "$(cygpath -u "${GITHUB_WORKSPACE}")/.github/scripts/assert-tests-ran.sh" "${log}" "Cross-transport parity tests" 473 0
 
       - name: Capture WSL2 LocalNet state on failure
         if: failure()
@@ -344,8 +344,8 @@ jobs:
           set -euo pipefail
           nohup sh -c 'while true; do echo "$(date +%s) $(free -m | awk "/^Mem:/ {print \$3, \$7}")"; sleep 5; done' > "${MEMORY_SAMPLES}" 2>&1 &
 
-      - name: Boot LocalNet with PQS on a-validator-1 (canton-localnet v0.10.6-1, Splice 0.10.6, Canton 3.7.7)
-        uses: peacefulstudio/canton-localnet@c6bd4fa0cbb7cdeb40c57a967ea6217c3f46d5c5 # v0.10.6-1
+      - name: Boot LocalNet with PQS on a-validator-1 (canton-localnet v0.11.0-1, Splice 0.11.0, Canton 3.8.1)
+        uses: peacefulstudio/canton-localnet@cf7a08e33200d2498ebe3853d5e695bc9d4d0d2b # v0.11.0-1
         with:
           validators: a
           pqs: 'true'
@@ -369,7 +369,7 @@ jobs:
             --filter-not-class Canton.Ledger.Grpc.Client.Integration.Tests.ReassignmentRejectionConformanceTests \
             --filter-not-class Canton.Ledger.Grpc.Client.Integration.Tests.ReassignmentRejectionLiveTests \
             --output Detailed 2>&1 | tee "${log}"
-          "${GITHUB_WORKSPACE}/.github/scripts/assert-tests-ran.sh" "${log}" "gRPC integration tests" 64 0
+          "${GITHUB_WORKSPACE}/.github/scripts/assert-tests-ran.sh" "${log}" "gRPC integration tests" 69 0
 
       - name: REST conformance tests (JSON Ledger API)
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}
@@ -383,7 +383,7 @@ jobs:
             --filter-not-class Canton.Ledger.Rest.Client.Integration.Tests.RestReassignmentRejectionConformanceTests \
             --filter-not-class Canton.Ledger.Rest.Client.Integration.Tests.RestReassignmentRejectionLiveTests \
             --output Detailed 2>&1 | tee "${log}"
-          "${GITHUB_WORKSPACE}/.github/scripts/assert-tests-ran.sh" "${log}" "REST conformance tests" 78 0
+          "${GITHUB_WORKSPACE}/.github/scripts/assert-tests-ran.sh" "${log}" "REST conformance tests" 83 0
 
       - name: Cross-transport parity tests (Fake, gRPC, REST)
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}
@@ -394,7 +394,7 @@ jobs:
             --project tests/Canton.Ledger.Client.Parity.Tests/Canton.Ledger.Client.Parity.Tests.csproj \
             -- --filter-trait "Category=Integration" \
             --output Detailed 2>&1 | tee "${log}"
-          "${GITHUB_WORKSPACE}/.github/scripts/assert-tests-ran.sh" "${log}" "Cross-transport parity tests" 452 0
+          "${GITHUB_WORKSPACE}/.github/scripts/assert-tests-ran.sh" "${log}" "Cross-transport parity tests" 473 0
 
       - name: Memory after tests
         if: always()
@@ -443,4 +443,4 @@ jobs:
 
       - name: Tear down LocalNet
         if: always()
-        uses: peacefulstudio/canton-localnet/teardown@c6bd4fa0cbb7cdeb40c57a967ea6217c3f46d5c5 # v0.10.6-1
+        uses: peacefulstudio/canton-localnet/teardown@cf7a08e33200d2498ebe3853d5e695bc9d4d0d2b # v0.11.0-1
